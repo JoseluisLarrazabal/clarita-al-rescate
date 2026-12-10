@@ -6,7 +6,7 @@
 
 | Servicio | Plan | Límite que más pesa (verificar en la página oficial al implementar) | Mitigación |
 |---|---|---|---|
-| Supabase | Free | Pausa tras ~7 días sin actividad; sin backups; 2 proyectos activos; ~500 MB BD, ~1 GB Storage | Pausa: la vigila el CTO, sin keepalive automático (decisión 2026-12-10); `pg_dump` semanal cifrado como artifact privado de Actions; dev en local (CLI), solo staging + prod en la nube; fotos derivadas ≤ 200 KB y originales borrados tras procesar |
+| Supabase | Free | Pausa tras ~7 días sin actividad; sin backups; 2 proyectos activos; ~500 MB BD, ~1 GB Storage | Pausa: la vigila el CTO, sin keepalive automático (decisión 2026-12-10); `pg_dump` semanal cifrado como artifact privado de Actions; dev en local (CLI); **un solo proyecto en la nube** (`clarita-al-rescate`, sa-east-1) porque la org ya usa el otro cupo free (actualización 2026-12-10, ver abajo); fotos derivadas ≤ 200 KB y originales borrados tras procesar |
 | Servicio de visión | Cloud Run free tier (candidato principal) o Modal con crédito gratis | Cuota mensual de CPU/requests; cold start | Scale-to-zero, imagen ONNX pequeña, inferencia asíncrona (el cold start no bloquea) |
 | Expo / EAS | Free | Builds por mes limitados y cola lenta | Builds solo en release; desarrollo con Expo Go / dev client local |
 | Expo Push | Gratis | — | — |
@@ -20,3 +20,10 @@
 - Riesgo aceptado: un free tier puede cambiar condiciones o quedarse corto si el piloto crece. Señal de alarma: uso > 70 % de cualquier cuota (revisar mensual en M4-13).
 - El CTO descartó Supabase Pro. El chairman advirtió del riesgo de pausa y de la falta de backups. El CTO asume la pausa (la vigila; el piloto tendrá uso continuo) y no quiere keepalive automático; los backups propios se mantienen (M0-16).
 - Revertir: subir de plan es un cambio de facturación, sin cambio de arquitectura.
+
+## Actualización 2026-12-10 — un proyecto Supabase en la nube
+- Hallazgo: la organización Supabase del CTO ya tiene otro proyecto free activo, y el free tier permite 2 activos. Solo cabe uno para Clarita.
+- Decisión del CTO (2026-12-10): crear un proyecto, `clarita-al-rescate` (Free, sa-east-1, São Paulo), "que será usado como prod después". Hasta la beta hace de staging; dev sigue en local.
+- Consecuencia: antes de abrir la beta (M4) hay que separar staging de prod: pausar el otro proyecto de la org, o pasar staging a local + preview. Se decide en M4.
+- Project ref y contraseña de BD: solo en `.env.local` (ignorado por git) en la máquina del CTO. Nunca en el repo público.
+- Revertir: borrar el proyecto desde el dashboard (sin datos todavía).

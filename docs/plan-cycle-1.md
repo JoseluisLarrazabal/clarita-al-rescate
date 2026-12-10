@@ -27,4 +27,4 @@ Issues: CLA-18 (M0-01), CLA-19 (M0-02), CLA-20 (M0-03), CLA-24 (M0-07), CLA-31 (
 - `supabase start` levanta local; `supabase db reset` aplica migraciones; script de tipos genera archivo.
 
 ## Estado
-- [x] 1 · [x] 2 · [~] 3 (local listo; cloud: CTO) · [x] 4 (kit; recolección: CTO) · [x] 5 (guion; entrevistas: CTO)
+- [x] 1 · [x] 2 · [x] 3 (local + 1 proyecto cloud) · [x] 4 (kit; recolección: CTO) · [x] 5 (guion; entrevistas: CTO)
