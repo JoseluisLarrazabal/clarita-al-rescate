@@ -2,7 +2,7 @@
 
 ## Reanudación (leer primero)
 - **Hito activo:** cycle 1 (plan: [`plan-cycle-1.md`](plan-cycle-1.md)). CLA-18, CLA-19, CLA-20, CLA-24, CLA-31.
-- **Estado:** CLA-18 monorepo en PR `chore/monorepo` (Expo SDK 58 blank TS, `@clarita/shared` con enums Zod, `services/vision` FastAPI `/health`).
+- **Estado:** CLA-18 mergeado (PR #2). Kits CLA-24 ([`research/kit-set-evaluacion.md`](research/kit-set-evaluacion.md)) y CLA-31 ([`research/guion-entrevistas-m0.md`](research/guion-entrevistas-m0.md)) listos: recolección y entrevistas las hace el CTO. Monorepo (Expo SDK 58 blank TS, `@clarita/shared` con enums Zod, `services/vision` FastAPI `/health`).
 - **Siguiente paso concreto:** CLA-19 (CI + branch protection) → CLA-20 (Supabase local; cloud lo crea el CTO).
 - **Verificación:** `pnpm install --frozen-lockfile && pnpm turbo run typecheck lint test build` · `cd services/vision && uv run ruff check . && uv run pytest`.
 
