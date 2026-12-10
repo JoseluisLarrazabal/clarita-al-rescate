@@ -207,8 +207,12 @@ def cache_save(f: Path, identity: str, have: dict) -> None:
     os.replace(tmp, f)
 
 
-def embed_all(name: str, paths: list[Path], cache_dir: Path):
-    """Embeddings L2-normalizados por foto, con cache por modelo fuera del repo."""
+def embed_all(name: str, paths: list, cache_dir: Path, keys=None, load=open_rgb, lat=True):
+    """Embeddings L2-normalizados por foto, con cache por modelo fuera del repo.
+
+    Por defecto `paths` son archivos y la clave es `file_sig`. La fase 2 (Tulum) pasa trabajos
+    (foto + transformación), sus `keys` (que incluyen la transformación) y su `load`.
+    """
     if name == "random":
         v = np.random.default_rng(SEED).normal(size=(len(paths), 64)).astype(np.float32)
         return v / np.linalg.norm(v, axis=1, keepdims=True), {}
@@ -217,12 +221,12 @@ def embed_all(name: str, paths: list[Path], cache_dir: Path):
     pre, fwd, identity = build_model(name)
     have = cache_load(f, identity)
     meta = {}
-    keys = [file_sig(p) for p in paths]
+    keys = [file_sig(p) for p in paths] if keys is None else keys
     todo = [i for i, k in enumerate(keys) if k not in have]
     print(f"[{name}] {len(keys) - len(todo)} en cache, {len(todo)} por calcular", flush=True)
     for s in range(0, len(todo), BATCH):
         chunk = todo[s : s + BATCH]
-        out = fwd([pre(open_rgb(paths[i])) for i in chunk])
+        out = fwd([pre(load(paths[i])) for i in chunk])
         if not np.isfinite(np.asarray(out, dtype=np.float64)).all():
             files = [str(paths[i]) for i in chunk]
             raise ValueError(f"embeddings no finitos: modelo {name}, archivos {files}")
@@ -238,7 +242,8 @@ def embed_all(name: str, paths: list[Path], cache_dir: Path):
         import torch
 
         meta["threads"] = torch.get_num_threads()
-    meta["latency_ms"] = latency(pre, fwd, open_rgb(paths[0]))
+    if lat:
+        meta["latency_ms"] = latency(pre, fwd, load(paths[0]))
     emb = np.stack([have[k] for k in keys]).astype(np.float64)
     return emb / np.maximum(np.linalg.norm(emb, axis=1, keepdims=True), 1e-12), meta
 

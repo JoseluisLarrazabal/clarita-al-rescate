@@ -70,7 +70,9 @@ def load_tulum(root: Path) -> list[dict]:
             name = photo_file(row["Photo_Label"])
             if name not in files:  # "No Photo", notas de voz, capturas
                 continue
-            p = photos.setdefault(name, dict(path=root / "fotos" / name, dogs=set(), total=0))
+            p = photos.setdefault(
+                name, dict(path=root / "fotos" / name, dogs=set(), total=0, row=row)
+            )  # row: primera fila de la foto (fecha, hora, GPS, atributos) para la fase 2
             p["dogs"].add(row["Dog_ID_No"].strip() or f"?{name}")
             p["total"] = max(p["total"], int(row["Total_Dogs"] or 0))
     return [photos[k] for k in sorted(photos)]
