@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vi un perrito</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0B57D0}a:hover{color:#0A3F9C}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; background: #F2F5F6; color: #11181C; font-family: 'Atkinson Hyperlegible', sans-serif;">
+
+ <div style="display: flex; align-items: center; gap: 8px; padding: 16px 8px 0; flex: none;">
+  <button type="button" aria-label="Volver" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border: none; background: transparent; color: #11181C; cursor: pointer;"><svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+  <h1 style="margin: 0; font: 700 28px/1 'Barlow Condensed', sans-serif;">Vi un perrito</h1>
+ </div>
+
+ <div style="position: relative; margin: 8px 16px 0; height: 250px; border-radius: 8px; overflow: hidden; border: 2px solid #11181C; box-sizing: border-box; flex: none;">
+  <svg viewBox="0 0 80 80" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden="true" style="display:block"><rect width="80" height="80" fill="#DCE9EE"/><path d="M14 80c2-12 12-16 26-16s24 4 26 16z" fill="#B58A5C"/><ellipse cx="21" cy="36" rx="9" ry="17" transform="rotate(18 21 36)" fill="#7A5A3A"/><ellipse cx="59" cy="36" rx="9" ry="17" transform="rotate(-18 59 36)" fill="#7A5A3A"/><ellipse cx="40" cy="44" rx="20" ry="22" fill="#B58A5C"/><ellipse cx="40" cy="54" rx="10" ry="8" fill="#E8D5B8"/><circle cx="33" cy="40" r="2.6" fill="#11181C"/><circle cx="47" cy="40" r="2.6" fill="#11181C"/><ellipse cx="40" cy="51" rx="4" ry="3" fill="#11181C"/></svg>
+  <span style="position: absolute; left: 8px; top: 8px; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border-radius: 4px; background: #fff; border: 2px solid #11181C; font: 700 14px/1 'Atkinson Hyperlegible', sans-serif;"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Foto lista</span>
+  <button type="button" style="position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 12px; border: 2px solid #11181C; border-radius: 8px; background: #fff; color: #11181C; font: 700 16px/1 'Barlow Condensed', sans-serif; cursor: pointer;"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></svg>Otra foto</button>
+ </div>
+
+ <div style="display: flex; align-items: center; gap: 12px; margin: 12px 16px 0; padding: 10px 8px 10px 12px; background: #fff; border: 2px solid #CBD3D8; border-radius: 8px; flex: none;">
+  <svg width="26" height="26" fill="none" stroke="#0B57D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true" style="flex: none;"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>
+  <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+   <span style="font-size: 14px; line-height: 16px; color: #46525B;">Ubicación detectada</span>
+   <span style="font: 700 16px/20px 'Atkinson Hyperlegible', sans-serif;">Av. América y Pando, Cala Cala</span>
+  </div>
+  <button type="button" style="height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 10px; border: 2px solid #11181C; border-radius: 8px; background: #fff; color: #11181C; font: 700 16px/1 'Barlow Condensed', sans-serif; cursor: pointer;"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg>Editar</button>
+ </div>
+
+ <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 14px; padding: 14px 16px 0;">
+
+  <div role="group" aria-labelledby="g-tam" style="display: flex; flex-direction: column; gap: 6px;">
+   <span id="g-tam" style="font: 700 20px/24px 'Barlow Condensed', sans-serif;">Tamaño</span>
+   <div style="display: flex; gap: 8px;">
+    <button type="button" aria-pressed="false" style="flex: 1; height: 48px; border: 2px solid #CBD3D8; border-radius: 8px; background: #fff; color: #11181C; font: 700 16px/1 'Atkinson Hyperlegible', sans-serif; cursor: pointer;">Chico</button>
+    <button type="button" aria-pressed="true" style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 48px; border: 2px solid #11181C; border-radius: 8px; background: #11181C; color: #fff; font: 700 16px/1 'Atkinson Hyperlegible', sans-serif; cursor: pointer;"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Mediano</button>
+    <button type="button" aria-pressed="false" style="flex: 1; height: 48px; border: 2px solid #CBD3D8; border-radius: 8px; background: #fff; color: #11181C; font: 700 16px/1 'Atkinson Hyperlegible', sans-serif; cursor: pointer;">Grande</button>
+   </div>
+  </div>
+
+  <div role="group" aria-labelledby="g-col" style="display: flex; flex-direction: column; gap: 6px;">
+   <span id="g-col" style="font: 700 20px/24px 'Barlow Condensed', sans-serif;">Color</span>
+   <div style="display: flex; gap: 8px;">
+    <button type="button" aria-pressed="true" style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 48px; padding: 0; border: 2px solid #11181C; border-radius: 8px; background: #11181C; color: #fff; font: 700 16px/1 'Atkinson Hyperlegible', sans-serif; cursor: pointer;"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Café</button>
+    <button type="button" aria-pressed="false" style="flex: 1; height: 48px; padding: 0; border: 2px solid #CBD3D8; border-radius: 8px; background: #fff; color: #11181C; font: 700 16px/1 'Atkinson Hyperlegible', sans-serif; cursor: pointer;">Negro</button>
+    <button type="button" aria-pressed="false" style="flex: 1; height: 48px; padding: 0; border: 2px solid #CBD3D8; border-radius: 8px; background: #fff; color: #11181C; font: 700 16px/1 'Atkinson Hyperlegible', sans-serif; cursor: pointer;">Blanco</button>
+    <button type="button" aria-pressed="false" style="flex: 1; height: 48px; padding: 0; border: 2px solid #CBD3D8; border-radius: 8px; background: #fff; color: #11181C; font: 700 16px/1 'Atkinson Hyperlegible', sans-serif; cursor: pointer;">Gris</button>
+   </div>
+  </div>
+
+  <div role="group" aria-labelledby="g-collar" style="display: flex; flex-direction: column; gap: 6px;">
+   <span id="g-collar" style="font: 700 20px/24px 'Barlow Condensed', sans-serif;">¿Tiene collar?</span>
+   <div style="display: flex; gap: 8px;">
+    <button type="button" aria-pressed="false" style="flex: 1; height: 48px; border: 2px solid #CBD3D8; border-radius: 8px; background: #fff; color: #11181C; font: 700 16px/1 'Atkinson Hyperlegible', sans-serif; cursor: pointer;">Sí</button>
+    <button type="button" aria-pressed="true" style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 48px; border: 2px solid #11181C; border-radius: 8px; background: #11181C; color: #fff; font: 700 16px/1 'Atkinson Hyperlegible', sans-serif; cursor: pointer;"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>No</button>
+    <button type="button" aria-pressed="false" style="flex: 1; height: 48px; border: 2px solid #CBD3D8; border-radius: 8px; background: #fff; color: #11181C; font: 700 16px/1 'Atkinson Hyperlegible', sans-serif; cursor: pointer;">No sé</button>
+   </div>
+  </div>
+
+ </div>
+
+ <div style="flex: none; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 16px; background: #fff; border-top: 2px solid #11181C;">
+  <button type="button" style="display: flex; align-items: center; justify-content: center; gap: 10px; height: 56px; border: none; border-radius: 8px; background: #0B57D0; color: #fff; font: 700 22px/1 'Barlow Condensed', sans-serif; cursor: pointer;"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Publicar avistamiento</button>
+  <span style="text-align: center; font-size: 14px; line-height: 16px; color: #46525B;">Se muestra solo la zona, no tu dirección.</span>
+ </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

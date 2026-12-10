@@ -2,8 +2,8 @@
 
 ## Reanudación (leer primero)
 - **Hito activo:** fundación de producto (plan: [`plan-fundacion.md`](plan-fundacion.md)).
-- **Estado:** docs de producto/arquitectura escritos; council hecho; bake-off visual A/B en curso; carga de Linear pendiente.
-- **Siguiente paso concreto:** CTO elige propuesta visual A, B o híbrido → `DESIGN.md` + tokens → cargar `backlog.md` en Linear.
+- **Estado:** docs y council listos · Linear cargado y verificado · bake-off hecho, CTO eligió **A** · iteración de A (impeccable + taste) en curso.
+- **Siguiente paso concreto:** publicar A iterada → `docs/DESIGN.md` (stitch-design-taste) → doc "Brand y Design System" en Linear → cerrar CLA-33 → merge del PR #1 (pide confirmación: sin CI).
 - **Rama:** `docs/fundacion`.
 
 ## Fuentes de verdad
@@ -19,7 +19,8 @@
 | [`backlog.md`](backlog.md) | Fuente única de los issues de Linear |
 
 ## Externos
-- Linear: workspace "Clarita al Rescate", team `CLA`.
+- Linear: workspace "Clarita al Rescate", team `CLA`. Proyectos: [MVP Piloto Cochabamba](https://linear.app/clarita-al-rescate/project/clarita-mvp-piloto-cochabamba-703472a54ea9) (M0–M4, 16 épicas CLA-2…17, 67 issues CLA-18…84, 44 relaciones blocked-by, 4 docs) y [Post-MVP](https://linear.app/clarita-al-rescate/project/clarita-post-mvp-de32347958c9) (CLA-85…93). Mapeo: M0-nn = CLA-(17+nn), M1 = 32+nn, M2 = 40+nn, M3 = 57+nn, M4 = 71+nn.
+- Cycles: no se crean por MCP; activarlos a mano en Linear si se quieren sprints.
 - GitHub: repo público `clarita-al-rescate`.
 
 ## Decisiones (2026-12-09)

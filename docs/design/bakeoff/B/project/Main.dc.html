@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Inicio</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0B57D0}a:hover{color:#0A3F9C}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; background: #F2F5F6; color: #11181C; font-family: 'Atkinson Hyperlegible', sans-serif;">
+
+ <div style="display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 0; height: 52px; box-sizing: content-box; flex: none;">
+  <div style="display: flex; flex-direction: column; gap: 2px;">
+   <h1 style="margin: 0; font: 700 28px/1 'Barlow Condensed', sans-serif;">Hola, Cochabamba</h1>
+   <span style="font-size: 14px; color: #46525B;">4 avisos cerca de ti</span>
+  </div>
+  <svg width="40" height="40" viewBox="0 0 40 40" aria-label="Clarita al Rescate" role="img"><rect width="40" height="40" rx="8" fill="#0B57D0"/><circle cx="20" cy="22" r="9" fill="#fff"/><path d="M9 15l6-3 2 7zM31 15l-6-3-2 7z" fill="#fff"/><circle cx="20" cy="9" r="4" fill="#FFD500"/><circle cx="16.5" cy="21" r="1.7" fill="#11181C"/><circle cx="23.5" cy="21" r="1.7" fill="#11181C"/></svg>
+ </div>
+
+ <div style="position: relative; margin: 10px 16px 0; height: 170px; border-radius: 8px; overflow: hidden; border: 2px solid #11181C; flex: none; box-sizing: border-box;">
+  <svg width="354" height="166" viewBox="0 0 354 166" aria-label="Mapa de la zona con avisos cercanos" role="img" style="display: block;">
+   <rect width="354" height="166" fill="#E3E9EC"/>
+   <rect x="0" y="0" width="100" height="60" fill="#D3DBDF"/><rect x="120" y="0" width="90" height="60" fill="#D3DBDF"/><rect x="230" y="0" width="124" height="60" fill="#D3DBDF"/>
+   <rect x="0" y="82" width="100" height="84" fill="#CFE0CF"/><rect x="120" y="82" width="90" height="84" fill="#D3DBDF"/><rect x="230" y="82" width="124" height="84" fill="#D3DBDF"/>
+   <path d="M0 150 C 80 130 140 160 230 140 S 330 120 354 128" fill="none" stroke="#BCD5DE" stroke-width="12"/>
+   <path d="M0 71h354M110 0v166M220 0v166" stroke="#fff" stroke-width="10" fill="none"/>
+   <g stroke="#fff" stroke-width="3" fill-rule="nonzero">
+    <circle cx="170" cy="112" r="9" fill="#0B57D0"/>
+   </g>
+   <g stroke-width="3" stroke="#fff">
+    <circle cx="70" cy="34" r="16" fill="#9B1C14"/>
+    <circle cx="150" cy="36" r="16" fill="#FFD500"/>
+    <circle cx="280" cy="106" r="16" fill="#62BFDB"/>
+    <circle cx="48" cy="104" r="16" fill="#2E9E4F"/>
+   </g>
+   <g fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(62 26) scale(.667)" stroke="#fff"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></g>
+    <g transform="translate(142 28) scale(.667)" stroke="#11181C"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></g>
+    <g transform="translate(272 98) scale(.667)" stroke="#11181C"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></g>
+    <g transform="translate(40 96) scale(.667)" stroke="#11181C"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></g>
+   </g>
+  </svg>
+  <span style="position: absolute; left: 8px; bottom: 8px; background: #fff; border: 2px solid #11181C; border-radius: 4px; padding: 3px 8px; font: 700 14px/1.2 'Atkinson Hyperlegible', sans-serif;">Estás en Cala Cala</span>
+ </div>
+
+ <h2 style="margin: 12px 16px 0; font: 700 20px/26px 'Barlow Condensed', sans-serif; flex: none;">Avisos cercanos</h2>
+
+ <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 8px; padding: 8px 16px 0;">
+
+  <a href="#" style="display: flex; gap: 12px; height: 108px; box-sizing: border-box; padding: 8px; background: #fff; border: 2px solid #CBD3D8; border-radius: 8px; text-decoration: none; color: #11181C; flex: none;">
+   <div style="width: 88px; height: 88px; border-radius: 6px; overflow: hidden; flex: none;"><svg viewBox="0 0 80 80" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden="true" style="display:block"><rect width="80" height="80" fill="#DCE9EE"/><path d="M20 80c2-10 10-14 20-14s18 4 20 14z" fill="#C98B4F"/><ellipse cx="21" cy="36" rx="9" ry="17" transform="rotate(18 21 36)" fill="#8A5A2B"/><ellipse cx="59" cy="36" rx="9" ry="17" transform="rotate(-18 59 36)" fill="#8A5A2B"/><ellipse cx="40" cy="44" rx="20" ry="22" fill="#C98B4F"/><ellipse cx="40" cy="54" rx="10" ry="8" fill="#EBD2B0"/><circle cx="33" cy="40" r="2.6" fill="#11181C"/><circle cx="47" cy="40" r="2.6" fill="#11181C"/><ellipse cx="40" cy="51" rx="4" ry="3" fill="#11181C"/></svg></div>
+   <div style="display: flex; flex-direction: column; justify-content: space-between; min-width: 0; flex: 1;">
+    <span style="display: inline-flex; align-self: flex-start; align-items: center; gap: 4px; height: 24px; padding: 0 8px 0 6px; border-radius: 4px; background: #9B1C14; color: #fff; font: 700 16px/1 'Barlow Condensed', sans-serif;"><svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Perdido</span>
+    <span style="font: 700 20px/22px 'Barlow Condensed', sans-serif;">Toby</span>
+    <span style="font: 700 16px/18px 'Atkinson Hyperlegible', sans-serif;">1,2 km · hace 20 min</span>
+    <span style="font-size: 14px; line-height: 16px; color: #46525B;">Cala Cala</span>
+   </div>
+  </a>
+
+  <a href="#" style="display: flex; gap: 12px; height: 108px; box-sizing: border-box; padding: 8px; background: #fff; border: 2px solid #CBD3D8; border-radius: 8px; text-decoration: none; color: #11181C; flex: none;">
+   <div style="width: 88px; height: 88px; border-radius: 6px; overflow: hidden; flex: none;"><svg viewBox="0 0 80 80" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden="true" style="display:block"><rect width="80" height="80" fill="#E8ECD9"/><path d="M20 80c2-10 10-14 20-14s18 4 20 14z" fill="#2B2B2E"/><ellipse cx="21" cy="36" rx="9" ry="17" transform="rotate(18 21 36)" fill="#1A1A1C"/><ellipse cx="59" cy="36" rx="9" ry="17" transform="rotate(-18 59 36)" fill="#1A1A1C"/><ellipse cx="40" cy="44" rx="20" ry="22" fill="#2B2B2E"/><ellipse cx="40" cy="54" rx="10" ry="8" fill="#55555C"/><circle cx="33" cy="40" r="2.6" fill="#fff"/><circle cx="47" cy="40" r="2.6" fill="#fff"/><ellipse cx="40" cy="51" rx="4" ry="3" fill="#0B0B0C"/></svg></div>
+   <div style="display: flex; flex-direction: column; justify-content: space-between; min-width: 0; flex: 1;">
+    <span style="display: inline-flex; align-self: flex-start; align-items: center; gap: 4px; height: 24px; padding: 0 8px 0 6px; border-radius: 4px; background: #FFD500; color: #11181C; font: 700 16px/1 'Barlow Condensed', sans-serif;"><svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Avistado</span>
+    <span style="font: 700 20px/22px 'Barlow Condensed', sans-serif;">Sin nombre</span>
+    <span style="font: 700 16px/18px 'Atkinson Hyperlegible', sans-serif;">0,4 km · hace 8 min</span>
+    <span style="font-size: 14px; line-height: 16px; color: #46525B;">Queru Queru</span>
+   </div>
+  </a>
+
+  <a href="#" style="display: flex; gap: 12px; height: 108px; box-sizing: border-box; padding: 8px; background: #fff; border: 2px solid #CBD3D8; border-radius: 8px; text-decoration: none; color: #11181C; flex: none;">
+   <div style="width: 88px; height: 88px; border-radius: 6px; overflow: hidden; flex: none;"><svg viewBox="0 0 80 80" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden="true" style="display:block"><rect width="80" height="80" fill="#D9E4EF"/><path d="M20 80c2-10 10-14 20-14s18 4 20 14z" fill="#F0E6D2"/><ellipse cx="21" cy="36" rx="9" ry="17" transform="rotate(18 21 36)" fill="#C9B48A"/><ellipse cx="59" cy="36" rx="9" ry="17" transform="rotate(-18 59 36)" fill="#C9B48A"/><ellipse cx="40" cy="44" rx="20" ry="22" fill="#F0E6D2"/><ellipse cx="40" cy="54" rx="10" ry="8" fill="#fff"/><circle cx="33" cy="40" r="2.6" fill="#11181C"/><circle cx="47" cy="40" r="2.6" fill="#11181C"/><ellipse cx="40" cy="51" rx="4" ry="3" fill="#11181C"/></svg></div>
+   <div style="display: flex; flex-direction: column; justify-content: space-between; min-width: 0; flex: 1;">
+    <span style="display: inline-flex; align-self: flex-start; align-items: center; gap: 4px; height: 24px; padding: 0 8px 0 6px; border-radius: 4px; background: #62BFDB; color: #11181C; font: 700 16px/1 'Barlow Condensed', sans-serif;"><svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>En refugio</span>
+    <span style="font: 700 20px/22px 'Barlow Condensed', sans-serif;">Firulais</span>
+    <span style="font: 700 16px/18px 'Atkinson Hyperlegible', sans-serif;">2,8 km · hace 1 h</span>
+    <span style="font-size: 14px; line-height: 16px; color: #46525B;">Temporal</span>
+   </div>
+  </a>
+
+  <a href="#" style="display: flex; gap: 12px; height: 108px; box-sizing: border-box; padding: 8px; background: #fff; border: 2px solid #CBD3D8; border-radius: 8px; text-decoration: none; color: #11181C; flex: none;">
+   <div style="width: 88px; height: 88px; border-radius: 6px; overflow: hidden; flex: none;"><svg viewBox="0 0 80 80" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden="true" style="display:block"><rect width="80" height="80" fill="#EFE3E3"/><path d="M20 80c2-10 10-14 20-14s18 4 20 14z" fill="#8C8F93"/><ellipse cx="21" cy="36" rx="9" ry="17" transform="rotate(18 21 36)" fill="#5E6166"/><ellipse cx="59" cy="36" rx="9" ry="17" transform="rotate(-18 59 36)" fill="#5E6166"/><ellipse cx="40" cy="44" rx="20" ry="22" fill="#8C8F93"/><ellipse cx="40" cy="54" rx="10" ry="8" fill="#D8DADD"/><circle cx="33" cy="40" r="2.6" fill="#11181C"/><circle cx="47" cy="40" r="2.6" fill="#11181C"/><ellipse cx="40" cy="51" rx="4" ry="3" fill="#11181C"/></svg></div>
+   <div style="display: flex; flex-direction: column; justify-content: space-between; min-width: 0; flex: 1;">
+    <span style="display: inline-flex; align-self: flex-start; align-items: center; gap: 4px; height: 24px; padding: 0 8px 0 6px; border-radius: 4px; background: #2E9E4F; color: #11181C; font: 700 16px/1 'Barlow Condensed', sans-serif;"><svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>Reunido</span>
+    <span style="font: 700 20px/22px 'Barlow Condensed', sans-serif;">Luna</span>
+    <span style="font: 700 16px/18px 'Atkinson Hyperlegible', sans-serif;">3,5 km · hace 3 h</span>
+    <span style="font-size: 14px; line-height: 16px; color: #46525B;">El Prado</span>
+   </div>
+  </a>
+ </div>
+
+ <div style="flex: none; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 16px; background: #fff; border-top: 2px solid #11181C;">
+  <button type="button" style="display: flex; align-items: center; justify-content: center; gap: 10px; height: 56px; border: none; border-radius: 8px; background: #0B57D0; color: #fff; font: 700 22px/1 'Barlow Condensed', sans-serif; cursor: pointer;"><svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></svg>Vi un perrito</button>
+  <div style="display: flex; gap: 10px;">
+   <button type="button" style="flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; height: 48px; padding: 0 8px; border: 2px solid #11181C; border-radius: 8px; background: #fff; color: #11181C; font: 700 16px/1 'Barlow Condensed', sans-serif; cursor: pointer;"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Buscar con foto</button>
+   <button type="button" style="flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; height: 48px; padding: 0 8px; border: 2px solid #11181C; border-radius: 8px; background: #fff; color: #11181C; font: 700 16px/1 'Barlow Condensed', sans-serif; cursor: pointer;"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Perdí a mi perrito</button>
+  </div>
+ </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

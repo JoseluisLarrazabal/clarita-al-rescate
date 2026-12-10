@@ -22,8 +22,10 @@
 
 ## Bake-off visual (M1-01)
 Dos direcciones generadas con un brief común; la decisión es del CTO.
-- **A:** (pendiente de entrega)
-- **B:** (pendiente de entrega)
-- **Decisión del CTO:** pendiente.
+Brief y fuentes: [`design/bakeoff/`](design/bakeoff/). Canvases privados en claude.ai (dueño: CTO).
+
+- **A — "Luz de tarde sobre el valle"** (taste-skill + high-end): verde eucalipto #1E5B50 dominante sobre blanco verdoso #EFF2EE, acento sol #F2B544; Gabarito + Figtree; radios generosos (pill, 20 px), sombras tintadas. Estados: Perdido ají #8F1D2C · En refugio cielo #3A6EA5 · Avistado sol #F2B544 · Reunido hoja #D4EDDC. Fuerte: cálido, premium, local. Débil: el CTA y "Reunido" comparten familia verde; menos legible a pleno sol.
+- **B — "Señalética cívica"** (impeccable): fondo acera #F2F5F6, tinta asfalto #11181C, CTA único azul #0B57D0; Barlow Condensed + Atkinson Hyperlegible; bordes de 2 px, sin sombras. Estados: Perdido #9B1C14 · Reunido #2E9E4F · En refugio #62BFDB · Avistado #FFD500, ordenados por luminosidad. Fuerte: legibilidad en la calle, accesibilidad, estados inequívocos. Débil: más frío/institucional, menos "cariño".
+- **Decisión del CTO (2026-12-09):** propuesta **A**, a iterar con `impeccable` (crítica/auditoría) + `design-taste-frontend` (refinamiento). Puntos a resolver en la iteración: separar CTA de "Reunido", legibilidad a pleno sol, calidad de ilustraciones de perro.
 
 El design system final (tokens, componentes) va en `DESIGN.md` tras la decisión.
