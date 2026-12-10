@@ -26,15 +26,18 @@ Decisiones en [`adr/`](adr/). Council en [`council-2026-12-09-arquitectura.md`](
 
 | Tabla | Campos clave | Notas |
 |---|---|---|
-| `profiles` | id (= auth.uid), display_name, whatsapp (privado), is_anonymous | WhatsApp solo visible al dueño |
-| `reports` | id, author_id, kind (`lost`·`sighted`·`sheltered`·`community`), status (`active`·`reunited`·`closed`·`hidden`), name, description, verification_question, location (geography Point, exacta), public_location (aprox. ~300 m), seen_at, public_after, created_at | `public_after` = retraso público de avistamientos |
-| `report_photos` | id, report_id, storage_path, public_path, bbox, embedding vector(384 o según modelo), model_version, quality, process_status (`pending`·`done`·`failed`·`rejected`), attempts | HNSW sobre embedding |
-| `report_attributes` | report_id, size, colors[], sex, collar, breed_guess | Filtros y score híbrido |
-| `matches` | id, lost_report_id, other_report_id, score, status (`suggested`·`confirmed`·`rejected`), decided_by | Unique (lost, other). Confirmados = dataset futuro |
-| `contact_requests` | id, report_id, requester_id, answer, status (`pending`·`accepted`·`declined`) | El WhatsApp se revela solo en `accepted` |
-| `zone_subscriptions` | user_id, center geography, radius_m, daily_cap | Alertas por zona |
-| `devices` | user_id, expo_push_token, platform | |
-| `flags` | target_type, target_id, reporter_id, reason | Ocultamiento automático por umbral |
+| `profiles` | id (= auth.uid, cascade), display_name (≤60), whatsapp (E.164, privado) | Se crea sola al crear el usuario. Sin `is_anonymous`: ya está en `auth.users` y en el token |
+| `reports` | id, author_id, kind (`lost`·`sighted`·`sheltered`·`community`), status (`active`·`reunited`·`closed`), hidden_at (solo moderación), name, description, verification_question, location (exacta), public_location, seen_at, public_after, created_at | `public_location` = centro de la celda fija de 0,003° (~330 m, ≤ ~235 m de error; 0,01° y ≤ ~800 m para `community`), columna generada. **Toda búsqueda, alerta y distancia usa `public_location`**; `location` no tiene índice. `created_at` y `public_after` los fija un trigger al insertar: `public_after` = `created_at` + 30 min para `sighted` y `community`. `location`, `kind`, `created_at` y `public_after` son inmutables tras crear; `seen_at` futuro se recorta a `now()`. `author_id` se protege con permisos, no con trigger. El feed filtra `status = 'active' and hidden_at is null` |
+| `report_attributes` | report_id, size, sex, colors[], has_collar (null = no se sabe), breed_guess | Filtros y score híbrido |
+| `report_photos` | id, report_id, storage_path, public_path, bbox, embedding vector(384), model_version, quality, process_status (`pending`·`done`·`failed`·`rejected`), attempts (0–5), next_attempt_at | HNSW coseno sobre embedding. Embedding y model_version van juntos; `done` exige embedding y public_path. Reintentos por `next_attempt_at`. Otra dimensión = migración + reproceso |
+| `matches` | id, lost_report_id, other_report_id, score, status (`suggested`·`confirmed`·`rejected`), decided_by, decided_at | Unique (lost, other). Confirmados = dataset futuro |
+| `contact_requests` | id, report_id, requester_id, message, answer, status (`pending`·`accepted`·`declined`), decided_at | Unique (report, requester): un rechazo no se insiste. El WhatsApp se revela solo en `accepted` |
+| `zone_subscriptions` | user_id (PK: una zona por persona), center geography, radius_m (500–10000), daily_cap (1–20) | Alertas por zona |
+| `devices` | user_id, expo_push_token (unique), platform (`ios`·`android`) | |
+| `flags` | target_type (`report`·`contact_request`), target_id, reporter_id (null si se borra la cuenta), reason, target_author_id, target_snapshot | Unique por reporter y objetivo. Un trigger copia autor y contenido denunciado (nunca ubicación exacta ni WhatsApp): la prueba sobrevive al borrado de cuentas y avisos. Ocultamiento automático por umbral |
+| `storage_deletions` | id, created_at, storage_path, public_path | Cola: un trigger anota los archivos de cada `report_photos` borrada (también en cascada); la consume un job con service_role |
+
+Las 10 tablas tienen RLS activada y **ningún grant** a `anon`/`authenticated` hasta CLA-22; los privilegios por defecto de `postgres` en `public` están cerrados (tablas, secuencias y funciones futuras), `service_role` con grants explícitos. Borrar la cuenta borra todo en cascada. Valores cerrados = enums de Postgres, verificados contra los de `@clarita/shared` en `tsc`.
 
 ## Flujos de sistema
 
@@ -46,13 +49,13 @@ Decisiones en [`adr/`](adr/). Council en [`council-2026-12-09-arquitectura.md`](
 
 ## Seguridad
 - RLS en todas las tablas; políticas con tests (pgTAP o SQL en CI).
-- Lectura pública solo por vistas que exponen `public_location` y respetan `public_after` y `status <> hidden`.
+- Lectura pública solo por vistas que exponen `public_location` y respetan `public_after` y `hidden_at is null`.
 - Service-role solo en Edge Functions. Secreto compartido rota entre Supabase y visión.
 - Rate limit en Edge Functions por uid + dispositivo + IP.
 - Storage: originales privados; derivadas públicas sin EXIF.
 
 ## Entornos
-`dev` (local con Supabase CLI, sin proyecto en la nube) · `cloud` (un proyecto Supabase free, `clarita-al-rescate`: hace de staging hasta la beta y será prod; se separa en M4, ADR-0007). Migraciones solo vía CLI y PR. `pg_dump` semanal cifrado de prod como artifact privado de GitHub Actions (nunca en el repo, que es público). Todo en free tier: ADR-0007.
+`dev` (local con Supabase CLI, sin proyecto en la nube) · `cloud` (un proyecto Supabase free, `clarita-al-rescate`: hace de staging hasta la beta y será prod; se separa en M4, ADR-0007). Migraciones solo vía CLI y PR. `pg_dump` semanal cifrado de prod a un repo privado aparte, nunca como artifact de este repo, que es público (ADR-0007). Todo en free tier: ADR-0007.
 
 ## No verificado
 Tamaños de embedding de MegaDescriptor/CLIP, latencias de CPU, costos de hosting: se miden en M0.

@@ -35,7 +35,7 @@ Gate go/no-go: Recall@10 del mejor modelo en el subconjunto de calle.
 
 - **M0-16 · Backups propios de Supabase (free tier)** — `infra` `backend` `must` · 2 · 1 pt · bloqueado por M0-03
   - Sin keepalive: la pausa por inactividad la vigila el CTO (decisión 2026-12-10).
-  - `pg_dump` semanal cifrado de prod, guardado como artifact privado de Actions con retención 90 días; nunca en el repo público.
+  - `pg_dump` semanal cifrado de prod, guardado en un repo privado aparte con 90 días de retención; nunca en este repo ni como artifact suyo (es público, ADR-0007).
   - Restauración probada una vez en local con el último dump.
 
 #### E0.2 · Validación ML — `ml` · 1
