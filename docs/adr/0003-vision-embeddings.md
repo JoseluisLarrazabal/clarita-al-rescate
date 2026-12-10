@@ -13,3 +13,10 @@
 - Evaluación (gate M0): set propio de ~150–200 perros con ≥2 fotos de días o contextos distintos, con subconjunto de fotos de calle; galería con distractores de tamaño realista ya filtrada por geo/tiempo; Recall@1/5/10 y mAP. **Umbral propuesto: Recall@10 ≥ 0,6 en el subconjunto de calle.** Si no llega: se replantea (más atributos, búsqueda guiada por filtros, o fine-tune adelantado) antes de construir la UI de búsqueda.
 - Post-MVP: fine-tune métrico (triplet/ArcFace) con pares confirmados por usuarios.
 - Riesgo: Recall real desconocido hasta el spike. Ningún número de este ADR está verificado.
+
+## Actualización 2026-12-10 — detector, licencias y primer benchmark
+- **Detector:** D-FINE-S (Apache 2.0) en lugar de YOLO. Ultralytics YOLO es AGPL-3.0 y obligaría a publicar bajo esa licencia el servicio que lo use. Medición: [`../ml/detector.md`](../ml/detector.md).
+- **"Sin perro" no bloquea (propuesta, por confirmar en M2):** si el detector no ve un animal, la app avisa "No vemos un perro en la foto. ¿La subes igual?" en vez de rechazarla. El detector cuenta como perro cualquiera de seis clases COCO (perro, gato, caballo, oveja, vaca, oso), porque en Tulum el modelo suele llamar caballo u oveja a un perro callejero; quien reporta ya dijo que es un perro. Con el umbral calibrado (D-FINE-S, 0,148), en Tulum se marca el 3 % de las fotos y pasa el 10 % de las fotos sin animales de COCO (15 de 150; IC 6-16 %). La elección del modo se hizo mirando Tulum, así que esas cifras son optimistas. El umbral definitivo sale de fotos de Cochabamba.
+- **Embedding candidato:** DINOv2 ViT-S/14 (Apache 2.0, código y pesos). Mejor Recall@10 en Sibetan, 0,67 (0,60–0,76), pero 0,42 con cámara distinta y solo 7 perros. Informe: [`../ml/benchmark-preliminar.md`](../ml/benchmark-preliminar.md).
+- **MegaDescriptor queda como referencia:** su ficha dice CC BY-NC 4.0 (no comercial) y rinde menos en esta prueba.
+- El modelo definitivo se decide en el gate M0 (CLA-28) con el set de Cochabamba.

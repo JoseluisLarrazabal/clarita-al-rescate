@@ -1,0 +1,830 @@
+{
+ "protocol": "docs/plan-benchmark-preliminar.md",
+ "seed": 0,
+ "max_false_reject_calibration": 0.05,
+ "data": {
+  "tulum_photos": 291,
+  "tulum_dogs": 150,
+  "tulum_single_dog_photos": 228,
+  "calibration_photos": 156,
+  "heldout_photos": 135,
+  "negatives": 300,
+  "negatives_confusable": 150
+ },
+ "detectors": {
+  "dfine-s": {
+   "hf": "ustc-community/dfine-small-coco",
+   "revision": "f79e65b5fbb33ceb9d3ebba042955d7410c608f8",
+   "licence": "ficha HF: license: apache-2.0",
+   "latency_ms": 211.7,
+   "threads": 8,
+   "modes": {
+    "dog": {
+     "threshold": 0.0833,
+     "calibration": {
+      "false_reject": {
+       "k": 7,
+       "n": 156,
+       "rate": 0.0449,
+       "ci95": [
+        0.0219,
+        0.0897
+       ]
+      }
+     },
+     "false_reject_heldout": {
+      "k": 5,
+      "n": 135,
+      "rate": 0.037,
+      "ci95": [
+       0.0159,
+       0.0838
+      ]
+     },
+     "false_reject_heldout_single_dog": {
+      "k": 3,
+      "n": 108,
+      "rate": 0.0278,
+      "ci95": [
+       0.0095,
+       0.0785
+      ]
+     },
+     "false_reject_by_rel_size_heldout_single_dog": {
+      "<2%": {
+       "k": 1,
+       "n": 45,
+       "rate": 0.0222,
+       "ci95": [
+        0.0039,
+        0.1157
+       ]
+      },
+      "2-10%": {
+       "k": 1,
+       "n": 36,
+       "rate": 0.0278,
+       "ci95": [
+        0.0049,
+        0.1417
+       ]
+      },
+      ">=10%": {
+       "k": 1,
+       "n": 27,
+       "rate": 0.037,
+       "ci95": [
+        0.0066,
+        0.1828
+       ]
+      },
+      "sin caja >=0.01": {
+       "k": 0,
+       "n": 0,
+       "rate": null,
+       "ci95": [
+        null,
+        null
+       ]
+      }
+     },
+     "false_accept_all": {
+      "k": 96,
+      "n": 300,
+      "rate": 0.32,
+      "ci95": [
+       0.2698,
+       0.3748
+      ]
+     },
+     "false_accept_confusable": {
+      "k": 76,
+      "n": 150,
+      "rate": 0.5067,
+      "ci95": [
+       0.4275,
+       0.5855
+      ]
+     },
+     "false_accept_other": {
+      "k": 20,
+      "n": 150,
+      "rate": 0.1333,
+      "ci95": [
+       0.088,
+       0.197
+      ]
+     },
+     "single_dog_photos_with_multiple_boxes": {
+      "all": {
+       "k": 111,
+       "n": 228,
+       "rate": 0.4868,
+       "ci95": [
+        0.4227,
+        0.5514
+       ]
+      },
+      "heldout": {
+       "k": 55,
+       "n": 108,
+       "rate": 0.5093,
+       "ci95": [
+        0.4163,
+        0.6016
+       ]
+      }
+     },
+     "sensitivity": {
+      "0.3": {
+       "false_reject_heldout": {
+        "k": 18,
+        "n": 135,
+        "rate": 0.1333,
+        "ci95": [
+         0.086,
+         0.2009
+        ]
+       },
+       "false_accept_all": {
+        "k": 15,
+        "n": 300,
+        "rate": 0.05,
+        "ci95": [
+         0.0305,
+         0.0808
+        ]
+       },
+       "false_accept_confusable": {
+        "k": 14,
+        "n": 150,
+        "rate": 0.0933,
+        "ci95": [
+         0.0564,
+         0.1506
+        ]
+       },
+       "false_accept_other": {
+        "k": 1,
+        "n": 150,
+        "rate": 0.0067,
+        "ci95": [
+         0.0012,
+         0.0368
+        ]
+       }
+      },
+      "0.5": {
+       "false_reject_heldout": {
+        "k": 38,
+        "n": 135,
+        "rate": 0.2815,
+        "ci95": [
+         0.2125,
+         0.3626
+        ]
+       },
+       "false_accept_all": {
+        "k": 6,
+        "n": 300,
+        "rate": 0.02,
+        "ci95": [
+         0.0092,
+         0.0429
+        ]
+       },
+       "false_accept_confusable": {
+        "k": 6,
+        "n": 150,
+        "rate": 0.04,
+        "ci95": [
+         0.0185,
+         0.0845
+        ]
+       },
+       "false_accept_other": {
+        "k": 0,
+        "n": 150,
+        "rate": 0.0,
+        "ci95": [
+         0.0,
+         0.025
+        ]
+       }
+      }
+     }
+    },
+    "animal": {
+     "threshold": 0.1478,
+     "calibration": {
+      "false_reject": {
+       "k": 7,
+       "n": 156,
+       "rate": 0.0449,
+       "ci95": [
+        0.0219,
+        0.0897
+       ]
+      }
+     },
+     "false_reject_heldout": {
+      "k": 4,
+      "n": 135,
+      "rate": 0.0296,
+      "ci95": [
+       0.0116,
+       0.0737
+      ]
+     },
+     "false_reject_heldout_single_dog": {
+      "k": 3,
+      "n": 108,
+      "rate": 0.0278,
+      "ci95": [
+       0.0095,
+       0.0785
+      ]
+     },
+     "false_reject_by_rel_size_heldout_single_dog": {
+      "<2%": {
+       "k": 1,
+       "n": 45,
+       "rate": 0.0222,
+       "ci95": [
+        0.0039,
+        0.1157
+       ]
+      },
+      "2-10%": {
+       "k": 1,
+       "n": 36,
+       "rate": 0.0278,
+       "ci95": [
+        0.0049,
+        0.1417
+       ]
+      },
+      ">=10%": {
+       "k": 1,
+       "n": 27,
+       "rate": 0.037,
+       "ci95": [
+        0.0066,
+        0.1828
+       ]
+      },
+      "sin caja >=0.01": {
+       "k": 0,
+       "n": 0,
+       "rate": null,
+       "ci95": [
+        null,
+        null
+       ]
+      }
+     },
+     "false_accept_all": {
+      "k": 163,
+      "n": 300,
+      "rate": 0.5433,
+      "ci95": [
+       0.4868,
+       0.5988
+      ]
+     },
+     "false_accept_confusable": {
+      "k": 148,
+      "n": 150,
+      "rate": 0.9867,
+      "ci95": [
+       0.9527,
+       0.9963
+      ]
+     },
+     "false_accept_other": {
+      "k": 15,
+      "n": 150,
+      "rate": 0.1,
+      "ci95": [
+       0.0615,
+       0.1584
+      ]
+     },
+     "single_dog_photos_with_multiple_boxes": {
+      "all": {
+       "k": 91,
+       "n": 228,
+       "rate": 0.3991,
+       "ci95": [
+        0.3377,
+        0.4639
+       ]
+      },
+      "heldout": {
+       "k": 41,
+       "n": 108,
+       "rate": 0.3796,
+       "ci95": [
+        0.2937,
+        0.4738
+       ]
+      }
+     },
+     "sensitivity": {
+      "0.3": {
+       "false_reject_heldout": {
+        "k": 6,
+        "n": 135,
+        "rate": 0.0444,
+        "ci95": [
+         0.0205,
+         0.0936
+        ]
+       },
+       "false_accept_all": {
+        "k": 148,
+        "n": 300,
+        "rate": 0.4933,
+        "ci95": [
+         0.4372,
+         0.5496
+        ]
+       },
+       "false_accept_confusable": {
+        "k": 144,
+        "n": 150,
+        "rate": 0.96,
+        "ci95": [
+         0.9155,
+         0.9815
+        ]
+       },
+       "false_accept_other": {
+        "k": 4,
+        "n": 150,
+        "rate": 0.0267,
+        "ci95": [
+         0.0104,
+         0.0666
+        ]
+       }
+      },
+      "0.5": {
+       "false_reject_heldout": {
+        "k": 14,
+        "n": 135,
+        "rate": 0.1037,
+        "ci95": [
+         0.0628,
+         0.1666
+        ]
+       },
+       "false_accept_all": {
+        "k": 142,
+        "n": 300,
+        "rate": 0.4733,
+        "ci95": [
+         0.4175,
+         0.5298
+        ]
+       },
+       "false_accept_confusable": {
+        "k": 142,
+        "n": 150,
+        "rate": 0.9467,
+        "ci95": [
+         0.8983,
+         0.9727
+        ]
+       },
+       "false_accept_other": {
+        "k": 0,
+        "n": 150,
+        "rate": 0.0,
+        "ci95": [
+         0.0,
+         0.025
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "rtdetrv2-r18": {
+   "hf": "PekingU/rtdetr_v2_r18vd",
+   "revision": "5650961749fa93567c0d46fc7f43ea4f9e914107",
+   "licence": "ficha HF: license: apache-2.0",
+   "latency_ms": 261.3,
+   "threads": 8,
+   "modes": {
+    "dog": {
+     "threshold": 0.0976,
+     "calibration": {
+      "false_reject": {
+       "k": 7,
+       "n": 156,
+       "rate": 0.0449,
+       "ci95": [
+        0.0219,
+        0.0897
+       ]
+      }
+     },
+     "false_reject_heldout": {
+      "k": 3,
+      "n": 135,
+      "rate": 0.0222,
+      "ci95": [
+       0.0076,
+       0.0633
+      ]
+     },
+     "false_reject_heldout_single_dog": {
+      "k": 3,
+      "n": 108,
+      "rate": 0.0278,
+      "ci95": [
+       0.0095,
+       0.0785
+      ]
+     },
+     "false_reject_by_rel_size_heldout_single_dog": {
+      "<2%": {
+       "k": 1,
+       "n": 42,
+       "rate": 0.0238,
+       "ci95": [
+        0.0042,
+        0.1232
+       ]
+      },
+      "2-10%": {
+       "k": 1,
+       "n": 37,
+       "rate": 0.027,
+       "ci95": [
+        0.0048,
+        0.1382
+       ]
+      },
+      ">=10%": {
+       "k": 1,
+       "n": 29,
+       "rate": 0.0345,
+       "ci95": [
+        0.0061,
+        0.1718
+       ]
+      },
+      "sin caja >=0.01": {
+       "k": 0,
+       "n": 0,
+       "rate": null,
+       "ci95": [
+        null,
+        null
+       ]
+      }
+     },
+     "false_accept_all": {
+      "k": 83,
+      "n": 300,
+      "rate": 0.2767,
+      "ci95": [
+       0.2291,
+       0.3299
+      ]
+     },
+     "false_accept_confusable": {
+      "k": 69,
+      "n": 150,
+      "rate": 0.46,
+      "ci95": [
+       0.3822,
+       0.5398
+      ]
+     },
+     "false_accept_other": {
+      "k": 14,
+      "n": 150,
+      "rate": 0.0933,
+      "ci95": [
+       0.0564,
+       0.1506
+      ]
+     },
+     "single_dog_photos_with_multiple_boxes": {
+      "all": {
+       "k": 105,
+       "n": 228,
+       "rate": 0.4605,
+       "ci95": [
+        0.397,
+        0.5253
+       ]
+      },
+      "heldout": {
+       "k": 54,
+       "n": 108,
+       "rate": 0.5,
+       "ci95": [
+        0.4073,
+        0.5927
+       ]
+      }
+     },
+     "sensitivity": {
+      "0.3": {
+       "false_reject_heldout": {
+        "k": 14,
+        "n": 135,
+        "rate": 0.1037,
+        "ci95": [
+         0.0628,
+         0.1666
+        ]
+       },
+       "false_accept_all": {
+        "k": 18,
+        "n": 300,
+        "rate": 0.06,
+        "ci95": [
+         0.0383,
+         0.0928
+        ]
+       },
+       "false_accept_confusable": {
+        "k": 15,
+        "n": 150,
+        "rate": 0.1,
+        "ci95": [
+         0.0615,
+         0.1584
+        ]
+       },
+       "false_accept_other": {
+        "k": 3,
+        "n": 150,
+        "rate": 0.02,
+        "ci95": [
+         0.0068,
+         0.0571
+        ]
+       }
+      },
+      "0.5": {
+       "false_reject_heldout": {
+        "k": 29,
+        "n": 135,
+        "rate": 0.2148,
+        "ci95": [
+         0.1539,
+         0.2915
+        ]
+       },
+       "false_accept_all": {
+        "k": 8,
+        "n": 300,
+        "rate": 0.0267,
+        "ci95": [
+         0.0136,
+         0.0517
+        ]
+       },
+       "false_accept_confusable": {
+        "k": 8,
+        "n": 150,
+        "rate": 0.0533,
+        "ci95": [
+         0.0273,
+         0.1017
+        ]
+       },
+       "false_accept_other": {
+        "k": 0,
+        "n": 150,
+        "rate": 0.0,
+        "ci95": [
+         0.0,
+         0.025
+        ]
+       }
+      }
+     }
+    },
+    "animal": {
+     "threshold": 0.2132,
+     "calibration": {
+      "false_reject": {
+       "k": 7,
+       "n": 156,
+       "rate": 0.0449,
+       "ci95": [
+        0.0219,
+        0.0897
+       ]
+      }
+     },
+     "false_reject_heldout": {
+      "k": 7,
+      "n": 135,
+      "rate": 0.0519,
+      "ci95": [
+       0.0253,
+       0.1032
+      ]
+     },
+     "false_reject_heldout_single_dog": {
+      "k": 6,
+      "n": 108,
+      "rate": 0.0556,
+      "ci95": [
+       0.0257,
+       0.1159
+      ]
+     },
+     "false_reject_by_rel_size_heldout_single_dog": {
+      "<2%": {
+       "k": 3,
+       "n": 41,
+       "rate": 0.0732,
+       "ci95": [
+        0.0252,
+        0.1943
+       ]
+      },
+      "2-10%": {
+       "k": 1,
+       "n": 39,
+       "rate": 0.0256,
+       "ci95": [
+        0.0045,
+        0.1318
+       ]
+      },
+      ">=10%": {
+       "k": 2,
+       "n": 28,
+       "rate": 0.0714,
+       "ci95": [
+        0.0198,
+        0.2265
+       ]
+      },
+      "sin caja >=0.01": {
+       "k": 0,
+       "n": 0,
+       "rate": null,
+       "ci95": [
+        null,
+        null
+       ]
+      }
+     },
+     "false_accept_all": {
+      "k": 149,
+      "n": 300,
+      "rate": 0.4967,
+      "ci95": [
+       0.4405,
+       0.5529
+      ]
+     },
+     "false_accept_confusable": {
+      "k": 145,
+      "n": 150,
+      "rate": 0.9667,
+      "ci95": [
+       0.9243,
+       0.9857
+      ]
+     },
+     "false_accept_other": {
+      "k": 4,
+      "n": 150,
+      "rate": 0.0267,
+      "ci95": [
+       0.0104,
+       0.0666
+      ]
+     },
+     "single_dog_photos_with_multiple_boxes": {
+      "all": {
+       "k": 62,
+       "n": 228,
+       "rate": 0.2719,
+       "ci95": [
+        0.2183,
+        0.3331
+       ]
+      },
+      "heldout": {
+       "k": 32,
+       "n": 108,
+       "rate": 0.2963,
+       "ci95": [
+        0.2184,
+        0.3882
+       ]
+      }
+     },
+     "sensitivity": {
+      "0.3": {
+       "false_reject_heldout": {
+        "k": 8,
+        "n": 135,
+        "rate": 0.0593,
+        "ci95": [
+         0.0303,
+         0.1126
+        ]
+       },
+       "false_accept_all": {
+        "k": 146,
+        "n": 300,
+        "rate": 0.4867,
+        "ci95": [
+         0.4306,
+         0.543
+        ]
+       },
+       "false_accept_confusable": {
+        "k": 143,
+        "n": 150,
+        "rate": 0.9533,
+        "ci95": [
+         0.9068,
+         0.9772
+        ]
+       },
+       "false_accept_other": {
+        "k": 3,
+        "n": 150,
+        "rate": 0.02,
+        "ci95": [
+         0.0068,
+         0.0571
+        ]
+       }
+      },
+      "0.5": {
+       "false_reject_heldout": {
+        "k": 14,
+        "n": 135,
+        "rate": 0.1037,
+        "ci95": [
+         0.0628,
+         0.1666
+        ]
+       },
+       "false_accept_all": {
+        "k": 142,
+        "n": 300,
+        "rate": 0.4733,
+        "ci95": [
+         0.4175,
+         0.5298
+        ]
+       },
+       "false_accept_confusable": {
+        "k": 142,
+        "n": 150,
+        "rate": 0.9467,
+        "ci95": [
+         0.8983,
+         0.9727
+        ]
+       },
+       "false_accept_other": {
+        "k": 0,
+        "n": 150,
+        "rate": 0.0,
+        "ci95": [
+         0.0,
+         0.025
+        ]
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "choice": {
+  "dog": {
+   "mode": "dog",
+   "group": "false_accept_all",
+   "chosen": "dfine-s",
+   "reason": "IC 95 % de false_accept_all se solapan: gana el más rápido en CPU",
+   "ci_overlap": true
+  },
+  "animal": {
+   "mode": "animal",
+   "group": "false_accept_other",
+   "chosen": "dfine-s",
+   "reason": "IC 95 % de false_accept_other se solapan: gana el más rápido en CPU",
+   "ci_overlap": true
+  }
+ }
+}
