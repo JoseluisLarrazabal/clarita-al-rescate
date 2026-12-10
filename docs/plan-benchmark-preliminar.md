@@ -33,3 +33,16 @@ Datos: 376 fotos completas de celular, 150 perros callejeros, CSV con `Dog_ID_No
 - **Trampa de la distancia:** solo 1 de 150 perros aparece en más de una zona de muestreo, y un perro perdido se mueve más. El híbrido de Tulum es un techo, no una predicción.
 - **Multi-pose (MPDD)** ya viene recortado y es casi todo de raza en una misma sesión: se usa como distractor, no como métrica.
 - **Detalles del archivo de Tulum (vistos al revisar las fotos, sin correr modelos):** las etiquetas `X(0)` del CSV corresponden al archivo `X_0_.jpg`; hay fotos sin fila en el CSV, que se ignoran; hay fotos giradas sin marca EXIF, que se dejan como están porque a la app también van a llegar así. Muchas muestran al perro lejos, movido o acostado.
+
+## Detector de perro (CLA-26), reglas fijadas antes de medir (2026-12-10)
+- **Licencia primero:** Ultralytics YOLO es AGPL-3.0 y obligaría a publicar bajo esa licencia el servicio que lo use. Se descarta. Candidatos con Apache 2.0 y clase `dog` de COCO: **D-FINE-S** y **RT-DETRv2 (R18)**, los dos por Hugging Face `transformers`.
+- **Positivos:** todas las fotos de Tulum con fila en el CSV (todas muestran al menos un perro). **Negativos:** 300 fotos de COCO val2017 sin perro, 150 de ellas con animales que se confunden (gato, caballo, oveja, vaca, oso), semilla fija.
+- **Umbral:** el más alto que deja los falsos rechazos en ≤ 5 % sobre la mitad de calibración de Tulum, separada por perro; se informa el resultado en la otra mitad. Preferimos dejar pasar una foto dudosa antes que rechazar a un perro real: la persona que avisa está en la calle y no va a repetir la foto.
+- **Elección:** menos falsos aceptados con ese umbral; si empatan dentro del margen, el más rápido en CPU.
+- **Recorte:** la caja `dog` con mayor puntaje × raíz del área, con 10 % de margen. Con varios perros se devuelven todas las cajas.
+- Límite conocido: COCO val puede haber influido en cómo se entrenaron los modelos; los falsos aceptados pueden salir optimistas.
+- **Cambios tras medir el detector (2026-12-10). Se decidieron después de ver sus resultados, pero antes de calcular ningún Recall en Tulum:**
+  1. El supuesto "todas las fotos con fila muestran un perro" es falso: hay fotos de manubrio, de camino vacío y con notas escritas.
+  2. Causa principal de los puntajes bajos: el modelo ve al perro callejero, pero lo llama caballo, oveja o vaca (comprobado en 12 fotos con un perro evidente). Cambio: el puntaje de animal es el máximo entre `dog`, `cat`, `horse`, `sheep`, `cow` y `bear`. Quien reporta ya dijo que es un perro, así que confundirlo con otra especie importa menos que no verlo.
+  3. La regla del recorte elegía a veces una caja grande y dudosa (un manubrio) antes que el perro. Cambio: solo compiten por tamaño las cajas con puntaje ≥ 70 % del mejor.
+  4. Se informan las dos versiones, `solo dog` y `animal`. Como el cambio se eligió mirando Tulum, sus números en Tulum son optimistas; se confirma con fotos de Cochabamba.

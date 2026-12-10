@@ -24,6 +24,7 @@ bench = [
     "pillow>=11.0",
     "safetensors>=0.5",
     "huggingface_hub>=0.30",
+    "transformers>=5.0",
 ]
 
 [tool.uv.sources]
