@@ -46,3 +46,20 @@ Datos: 376 fotos completas de celular, 150 perros callejeros, CSV con `Dog_ID_No
   2. Causa principal de los puntajes bajos: el modelo ve al perro callejero, pero lo llama caballo, oveja o vaca (comprobado en 12 fotos con un perro evidente). Cambio: el puntaje de animal es el máximo entre `dog`, `cat`, `horse`, `sheep`, `cow` y `bear`. Quien reporta ya dijo que es un perro, así que confundirlo con otra especie importa menos que no verlo.
   3. La regla del recorte elegía a veces una caja grande y dudosa (un manubrio) antes que el perro. Cambio: solo compiten por tamaño las cajas con puntaje ≥ 70 % del mejor.
   4. Se informan las dos versiones, `solo dog` y `animal`. Como el cambio se eligió mirando Tulum, sus números en Tulum son optimistas; se confirma con fotos de Cochabamba.
+
+## Fase 2 — ajustes fijados antes de calcular ningún Recall en Tulum (2026-12-10)
+- **Control "solo fondo":** se tapan todas las cajas de animal (con su margen) con el color medio de la foto y se calcula el embedding. Si el fondo solo acierta casi igual que la foto completa, la foto completa reconoce el lugar y no al perro.
+- **Cuatro entradas visuales por modelo:** foto completa, recorte, solo fondo, y histograma de color del recorte como piso.
+- **Sin foto:** solo distancia y tiempo.
+- **Híbrido:** recorte + distancia + tiempo, con los pesos ya fijados. Se informa también foto completa + distancia + tiempo.
+- **Comparación principal para CLA-27:** recorte contra foto completa, y recorte contra híbrido, en Recall@10, con diferencia pareada por perro e IC 95 %.
+- **Detector:** D-FINE-S en modo animal, umbral 0,148, caja principal de `app/crop.py`. Sin caja: foto completa, contando cuántas.
+- **Segundo análisis (exploratorio):** pares con más de 200 m entre consulta y positivo, si hay al menos 5 perros.
+
+## Correcciones tras revisión (2026-12-10; hechas DESPUÉS de ver los primeros resultados de la fase 2)
+Una revisión de código encontró cinco problemas de datos. No se tocaron pesos, modelos, k ni umbrales. Detalle y números antes/después en [`ml/benchmark-preliminar.md`](ml/benchmark-preliminar.md).
+1. La hora del CSV ignoraba la columna AM/PM ("5:40" PM es 17:40). Corregido y contrastado con la hora del nombre de archivo (21 discrepancias de más de 5 minutos antes, 0 después).
+2. Fotos de un perro sin perro visible: lista explícita de exclusión (4 fotos: manubrio con nota, manubrio con texto, camino vacío, patio movido), revisada a ojo sobre todas las fotos con las cajas dibujadas y sin mirar rangos.
+3. Una coordenada inválida (latitud 87,47 en una zona a 20° N) sin forma inequívoca de corregirla: se saca el ítem de todos los rankings (1 ítem, 2 fotos); las coordenadas se validan contra un rectángulo de Tulum.
+4. Confusión entre recorte y foto completa por el recorte central del preproceso: se añaden `full_letterbox` y `crop_letterbox` (relleno cuadrado con el color medio). `full` y `crop` siguen siendo las entradas preregistradas; se informan ambas diferencias.
+5. El montaje de revisión incluía otras pasadas del mismo perro entre los candidatos: ahora se enmascaran.
