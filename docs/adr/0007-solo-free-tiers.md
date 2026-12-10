@@ -6,7 +6,7 @@
 
 | Servicio | Plan | Límite que más pesa (verificar en la página oficial al implementar) | Mitigación |
 |---|---|---|---|
-| Supabase | Free | Pausa tras ~7 días sin actividad; sin backups; 2 proyectos activos; ~500 MB BD, ~1 GB Storage | Pausa: la vigila el CTO, sin keepalive automático (decisión 2026-12-10); `pg_dump` semanal cifrado como artifact privado de Actions; dev en local (CLI); **un solo proyecto en la nube** (`clarita-al-rescate`, sa-east-1) porque la org ya usa el otro cupo free (actualización 2026-12-10, ver abajo); fotos derivadas ≤ 200 KB y originales borrados tras procesar |
+| Supabase | Free | Pausa tras ~7 días sin actividad; sin backups; 2 proyectos activos; ~500 MB BD, ~1 GB Storage | Pausa: la vigila el CTO, sin keepalive automático (decisión 2026-12-10); `pg_dump` semanal cifrado en un **repo privado aparte** (ver corrección abajo); dev en local (CLI); **un solo proyecto en la nube** (`clarita-al-rescate`, sa-east-1) porque la org ya usa el otro cupo free (actualización 2026-12-10, ver abajo); fotos derivadas ≤ 200 KB y originales borrados tras procesar |
 | Servicio de visión | Cloud Run free tier (candidato principal) o Modal con crédito gratis | Cuota mensual de CPU/requests; cold start | Scale-to-zero, imagen ONNX pequeña, inferencia asíncrona (el cold start no bloquea) |
 | Expo / EAS | Free | Builds por mes limitados y cola lenta | Builds solo en release; desarrollo con Expo Go / dev client local |
 | Expo Push | Gratis | — | — |
@@ -27,3 +27,9 @@
 - Consecuencia: antes de abrir la beta (M4) hay que separar staging de prod: pausar el otro proyecto de la org, o pasar staging a local + preview. Se decide en M4.
 - Project ref y contraseña de BD: solo en `.env.local` (ignorado por git) en la máquina del CTO. Nunca en el repo público.
 - Revertir: borrar el proyecto desde el dashboard (sin datos todavía).
+
+## Corrección 2026-12-10 — dónde van los backups
+- Error original: se dijo que los `pg_dump` irían como artifact "privado" de GitHub Actions. En un repo público los artifacts los puede descargar cualquier persona con cuenta de GitHub; el cifrado habría sido la única barrera sobre ubicaciones y teléfonos.
+- Corrección: el dump cifrado va a un **repositorio privado aparte** (gratis), nunca como artifact de este repo. Se implementa en CLA-94. No se llegó a generar ningún backup.
+- Detectado por la revisión de seguridad del esquema (CLA-21).
+- **Límite de Storage:** 1 GB gratis son unas 5.000 fotos de 200 KB. CLA-23 define un tamaño menor.
