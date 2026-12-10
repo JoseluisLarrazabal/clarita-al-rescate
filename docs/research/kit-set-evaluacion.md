@@ -49,6 +49,8 @@ set-eval/
 | `color` | `negro;blanco` | colores principales |
 | `consentimiento` | `R01` | código del consentimiento firmado (ver abajo) |
 
+Exportar el CSV desde Google Sheets (Archivo > Descargar > CSV): usa comas. Excel en español usa `;` y no sirve.
+
 ## Privacidad y consentimiento
 - El set **no va al repo** (es público). Se guarda en una carpeta privada de Drive del CTO; al repo solo llegan métricas agregadas.
 - Cada refugio o persona que aporta fotos da su consentimiento por escrito (texto de abajo). Se guarda un código, no el nombre, en el CSV.
@@ -64,6 +66,13 @@ set-eval/
 - [ ] ≥ 40 % de filas con `contexto=calle`.
 - [ ] Sin direcciones exactas en `zona`.
 - [ ] Cada fila tiene código de consentimiento.
+
+## Validación automática
+Antes de entregar, desde `services/vision`:
+```
+uv run python -m app.eval_set /ruta/a/set-eval
+```
+Revisa los criterios de CLA-24: ≥ 150 perros, ≥ 2 fotos por perro de fecha o contexto distintos, ≥ 40 % de calle, consentimiento y metadatos válidos, fotos sin fila o filas sin foto, y `zona` con pinta de dirección exacta. Sale con código 1 si hay errores. No revisa que un `perro_id` no se repita para perros distintos: eso es revisión humana.
 
 ## Siguiente paso tras la entrega
 M0-08 (protocolo de evaluación) y M0-10 (benchmark) usan este set. Resultado en `docs/ml/benchmark-m0.md`.
