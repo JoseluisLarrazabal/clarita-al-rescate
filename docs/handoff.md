@@ -1,11 +1,10 @@
 # Handoff — Clarita al Rescate
 
 ## Reanudación (leer primero)
-- **Hito activo:** fundación de producto (plan: [`plan-fundacion.md`](plan-fundacion.md)).
-- **Estado:** plan de fundación completo salvo merge. Docs, council, Linear (77 issues + 5 docs), bake-off (CTO eligió A), A v2 iterada y `DESIGN.md` v1. CLA-33 Done.
-- **Siguiente paso concreto:** merge del PR #1 (confirmación del CTO: no hay CI) → arrancar M0 por CLA-18 (monorepo) y CLA-19 (CI + branch protection), y en paralelo CLA-24 (set de evaluación con refugios) y CLA-31 (entrevistas), que no son código.
-- **Verificación:** `gh pr view 1` · Linear: proyecto MVP con M0–M4 · `docs/DESIGN.md`.
-- **Rama:** `docs/fundacion`.
+- **Hito activo:** cycle 1 (plan: [`plan-cycle-1.md`](plan-cycle-1.md)). CLA-18, CLA-19, CLA-20, CLA-24, CLA-31.
+- **Estado:** CLA-18 monorepo en PR `chore/monorepo` (Expo SDK 58 blank TS, `@clarita/shared` con enums Zod, `services/vision` FastAPI `/health`).
+- **Siguiente paso concreto:** CLA-19 (CI + branch protection) → CLA-20 (Supabase local; cloud lo crea el CTO).
+- **Verificación:** `pnpm install --frozen-lockfile && pnpm turbo run typecheck lint test build` · `cd services/vision && uv run ruff check . && uv run pytest`.
 
 ## Fuentes de verdad
 | Doc | Qué |
@@ -40,4 +39,5 @@
 Recall real del matching · precios actuales de proveedores · APIs/versiones de librerías · normativa boliviana de datos · render real de los canvases de diseño (solo revisión de markup y contrastes calculados) · Codex: no corrió (PR solo de docs, sin diff de código).
 
 ## Planes cerrados
-- `plan-fundacion.md` — completo al mergear PR #1. Resultado: backlog MVP en Linear, arquitectura y design system definidos; cambio vs plan aprobado: web pública por Edge Function (council).
+- `plan-fundacion.md` — cerrado 2026-12-10 con merge del PR #1 (d443f1d).
+  Resultado: backlog MVP en Linear, arquitectura y design system definidos; cambio vs plan aprobado: web pública por Edge Function (council).
