@@ -2,10 +2,10 @@
 
 ## Reanudación (leer primero)
 - **Hito activo:** cycle 1 (plan: [`plan-cycle-1.md`](plan-cycle-1.md)). CLA-18, CLA-19, CLA-20, CLA-24, CLA-31.
-- **Estado:** CLA-18 mergeado (PR #2). Kits CLA-24 ([`research/kit-set-evaluacion.md`](research/kit-set-evaluacion.md)) y CLA-31 ([`research/guion-entrevistas-m0.md`](research/guion-entrevistas-m0.md)) listos: recolección y entrevistas las hace el CTO. Monorepo (Expo SDK 58 blank TS, `@clarita/shared` con enums Zod, `services/vision` FastAPI `/health`).
-- **CI:** `.github/workflows/ci.yml`, jobs `js` y `python`, requeridos en branch protection de `main` (PR obligatorio).
-- **Siguiente paso concreto:** CLA-20 (Supabase local; cloud lo crea el CTO).
-- **Verificación:** `pnpm install --frozen-lockfile && pnpm turbo run typecheck lint test build` · `cd services/vision && uv run ruff check . && uv run pytest`.
+- **Estado:** CLA-18 (PR #2) y CLA-19 (PR #4) Done. CLA-20: parte local en PR `chore/supabase` (CLI 3.5.0, migración de extensiones, tipos en `@clarita/shared`); falta que el CTO cree staging y prod (free) — pasos en [`../supabase/README.md`](../supabase/README.md). CLA-24 y CLA-31: kits listos ([`research/`](research/)); recolección y entrevistas las hace el CTO.
+- **CI:** `.github/workflows/ci.yml`, jobs `js` y `python`, requeridos en `main`.
+- **Siguiente paso concreto:** con los project refs del CTO: `supabase link` + `db push` a staging/prod y secretos en GitHub → cerrar CLA-20. Sin eso, cycle 2 (CLA-21 esquema v1) ya puede empezar en local.
+- **Verificación:** `pnpm install --frozen-lockfile && pnpm turbo run typecheck lint test build` · `cd services/vision && uv run ruff check . && uv run pytest` · `pnpm db:start && pnpm db:reset && pnpm db:types && pnpm db:stop`.
 
 ## Fuentes de verdad
 | Doc | Qué |
@@ -30,6 +30,11 @@
 - CTO 2026-12-10: solo free tiers (ADR-0007) · sin keepalive (vigila la pausa él mismo) · Google Play pagado, Apple al final · cycles semanales activos · **autoriza mergear todo PR que pase los gates de revisión**, aunque no haya CI con checks requeridos (excepción a la regla 4 para este proyecto).
 - CTO: Expo iOS+Android + web pública · repo público · piloto Cochabamba · Linear workspace propio.
 - Council: web pública vía Edge Function (Next.js a post-MVP) · benchmark DINOv2/MegaDescriptor/CLIP con eval realista · `model_version` · privacidad y anti-abuso en MVP.
+
+## Infra (2026-12-10)
+- Branch protection en `main` (vía `gh api`): PR obligatorio (0 aprobaciones, 1 dev), checks `js` y `python` requeridos con `strict`, sin force-push ni borrado. `enforce_admins: false` para que el CTO pueda mergear de emergencia; el agente mergea con `gh pr merge --auto --squash`. Repo: auto-merge y borrado de rama al mergear activados. Revertir: `gh api -X DELETE repos/<owner>/clarita-al-rescate/branches/main/protection`.
+- El CTO otorgó el scope `workflow` al token de `gh` (`gh auth refresh -s workflow`) para poder subir workflows.
+- Supabase local en puertos 553xx (55321 API, 55322 DB, 55323 Studio): los 543xx están ocupados por otros proyectos de la máquina.
 
 ## Costos (decisión del CTO 2026-12-10, ADR-0007)
 - Solo free tiers en todo el stack. Supabase Pro descartado. Pausa por inactividad: la vigila el CTO, sin keepalive. Backups propios: M0-16 (CLA-94).
