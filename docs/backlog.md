@@ -18,8 +18,9 @@ Gate go/no-go: Recall@10 del mejor modelo en el subconjunto de calle.
 - **M0-02 · CI con checks requeridos y branch protection** — `infra` `must` · 1 · 3 pts · bloqueado por M0-01
   - GitHub Actions: typecheck, lint, test, build (JS) + lint/test (Python).
   - Branch protection en `main` con esos checks requeridos y PR obligatorio (habilita auto-merge, regla 4).
-- **M0-03 · Proyectos Supabase dev/staging/prod y CLI local** — `backend` `infra` `must` · 2 · 2 pts
-  - Supabase CLI local levanta stack; migraciones versionadas en `supabase/migrations`.
+- **M0-03 · Proyectos Supabase staging/prod (free) y dev local** — `backend` `infra` `must` · 2 · 2 pts
+  - Dev 100 % local con Supabase CLI; en la nube solo staging y prod (2 proyectos, máximo del free tier, ADR-0007).
+  - Migraciones versionadas en `supabase/migrations`.
   - Tipos TS generados a `packages/shared`.
 - **M0-04 · Esquema v1 de datos** — `backend` `must` · 1 · 5 pts · bloqueado por M0-03
   - Tablas de `docs/architecture.md` con PostGIS, pgvector (HNSW), `model_version`, `public_location`, `public_after`.
@@ -30,6 +31,12 @@ Gate go/no-go: Recall@10 del mejor modelo en el subconjunto de calle.
 - **M0-06 · Storage: buckets, paths por usuario y límites** — `backend` `must` · 2 · 2 pts · bloqueado por M0-03
   - Bucket privado de originales y público de derivadas; límite de tamaño y tipo (jpeg/png/webp/heic→jpeg).
   - Política: un usuario solo escribe en su prefijo.
+  - Presupuesto free tier: derivadas ≤ 200 KB; originales borrados tras procesar; alerta al 70 % de la cuota de Storage.
+
+- **M0-16 · Backups propios de Supabase (free tier)** — `infra` `backend` `must` · 2 · 1 pt · bloqueado por M0-03
+  - Sin keepalive: la pausa por inactividad la vigila el CTO (decisión 2026-12-10).
+  - `pg_dump` semanal cifrado de prod, guardado como artifact privado de Actions con retención 90 días; nunca en el repo público.
+  - Restauración probada una vez en local con el último dump.
 
 #### E0.2 · Validación ML — `ml` · 1
 - **M0-07 · Set de evaluación con refugios y voluntarios** — `ml` `product` `spike` `must` · 1 · 5 pts
@@ -49,7 +56,7 @@ Gate go/no-go: Recall@10 del mejor modelo en el subconjunto de calle.
   - FastAPI + ONNX Runtime en contenedor; `POST /embed` devuelve bbox, embedding, model_version o `rejected`.
   - Autenticación por secreto compartido; tests con 10 fotos fijas.
 - **M0-13 · ADR de hosting del servicio de visión** — `infra` `docs` `must` · 2 · 2 pts · bloqueado por M0-12
-  - Cloud Run vs Modal: costo medido a 1.000 y 10.000 fotos/mes, cold start, límites. Gasto aprobado por el CTO.
+  - Cloud Run vs Modal dentro de free tier (ADR-0007): consumo medido a 1.000 y 10.000 fotos/mes frente a la cuota gratis, cold start, límites.
 
 #### E0.3 · Descubrimiento de producto — `product` · 2
 - **M0-14 · Entrevistas de descubrimiento** — `product` `must` · 2 · 3 pts
@@ -177,9 +184,9 @@ Gate go/no-go: Recall@10 del mejor modelo en el subconjunto de calle.
 - **M4-06 · PostHog y embudo** — `product` `must` · 2 · 3 pts · bloqueado por M0-15
 - **M4-07 · EAS Build, perfiles y OTA** — `infra` `mobile` `must` · 1 · 3 pts
 - **M4-08 · Fichas de stores y cuentas de desarrollador** — `product` `must` · 1 · 3 pts
-  - Textos, capturas, declaración de privacidad. Gasto Apple (USD 99/año) y Google (USD 25) aprobado por el CTO.
-- **M4-09 · Beta cerrada con 30 personas de Cochabamba** — `product` `must` · 1 · 3 pts · bloqueado por M4-07, M3-13
-  - TestFlight + Play internal; feedback consolidado; bugs críticos cerrados.
+  - Google Play: cuenta ya pagada; ficha, capturas y declaración de seguridad de datos. Apple queda para M4-14.
+- **M4-09 · Beta cerrada Android con 30 personas de Cochabamba** — `product` `must` · 1 · 3 pts · bloqueado por M4-07, M3-13
+  - Play internal testing (iOS fuera hasta M4-14); feedback consolidado; bugs críticos cerrados.
 
 #### E4.3 · Lanzamiento piloto — `product` · 1
 - **M4-10 · Alianzas locales** — `product` `must` · 1 · 5 pts
@@ -189,6 +196,10 @@ Gate go/no-go: Recall@10 del mejor modelo en el subconjunto de calle.
 - **M4-12 · Soporte y moderación humana (4 semanas)** — `product` `must` · 2 · 2 pts
 - **M4-13 · Revisión post-lanzamiento** — `product` `must` · 3 · 1 pt
   - Métricas norte y leading a 2 y 6 semanas; decisión sobre PWA/Next.js y siguiente fase.
+
+- **M4-14 · iOS: cuenta Apple, TestFlight y App Store** — `mobile` `product` `must` · 3 · 3 pts · bloqueado por M4-09
+  - Al final del MVP, con aprobación del gasto de Apple Developer por el CTO.
+  - Build iOS por EAS, TestFlight con el grupo beta, ficha de App Store y revisión aprobada.
 
 ## Proyecto "Clarita · Post-MVP"
 - **PM-01 · Fine-tune métrico con pares confirmados** — `ml` `could` · 3

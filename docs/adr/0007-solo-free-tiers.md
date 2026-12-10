@@ -1,0 +1,22 @@
+# ADR-0007 — Solo free tiers en todo el stack
+
+- Estado: aceptado · 2026-12-10 · decisión del CTO
+- Contexto: presupuesto cero para infraestructura durante el piloto. La cuenta de Google Play ya está pagada; la de Apple se compra al final.
+- Decisión: cada servicio se usa en su plan gratuito. Ningún gasto recurrente sin nueva decisión del CTO.
+
+| Servicio | Plan | Límite que más pesa (verificar en la página oficial al implementar) | Mitigación |
+|---|---|---|---|
+| Supabase | Free | Pausa tras ~7 días sin actividad; sin backups; 2 proyectos activos; ~500 MB BD, ~1 GB Storage | Pausa: la vigila el CTO, sin keepalive automático (decisión 2026-12-10); `pg_dump` semanal cifrado como artifact privado de Actions; dev en local (CLI), solo staging + prod en la nube; fotos derivadas ≤ 200 KB y originales borrados tras procesar |
+| Servicio de visión | Cloud Run free tier (candidato principal) o Modal con crédito gratis | Cuota mensual de CPU/requests; cold start | Scale-to-zero, imagen ONNX pequeña, inferencia asíncrona (el cold start no bloquea) |
+| Expo / EAS | Free | Builds por mes limitados y cola lenta | Builds solo en release; desarrollo con Expo Go / dev client local |
+| Expo Push | Gratis | — | — |
+| Sentry | Developer (free) | Eventos por mes | Sample rate bajo en prod |
+| PostHog | Free | Eventos por mes | Solo eventos del embudo |
+| GitHub Actions | Gratis (repo público) | — | — |
+| Mapas | react-native-maps con SDK nativo | Google Maps SDK móvil: verificar condiciones de uso sin costo | Alternativa MapLibre + tiles OSM si cambia |
+| Google Play | Cuenta ya pagada | — | — |
+| Apple Developer | No se compra hasta el final | Sin iOS en beta | Beta solo Android; iOS en un issue al final de M4 |
+
+- Riesgo aceptado: un free tier puede cambiar condiciones o quedarse corto si el piloto crece. Señal de alarma: uso > 70 % de cualquier cuota (revisar mensual en M4-13).
+- El CTO descartó Supabase Pro. El chairman advirtió del riesgo de pausa y de la falta de backups. El CTO asume la pausa (la vigila; el piloto tendrá uso continuo) y no quiere keepalive automático; los backups propios se mantienen (M0-16).
+- Revertir: subir de plan es un cambio de facturación, sin cambio de arquitectura.

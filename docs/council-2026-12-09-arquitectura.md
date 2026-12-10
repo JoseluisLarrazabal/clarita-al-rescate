@@ -17,6 +17,6 @@ Formato: 4 voces (Arquitecto = chairman; Escéptico y Pragmático en Sonnet; Cr�
   3. **`model_version` en cada embedding**; cambiar de modelo = re-embeber.
   4. **Hosting de visión se decide tras el spike** (contenedor scale-to-zero: Cloud Run o Modal). (ADR-0003)
   5. **Seguridad de producto en MVP:** ubicación aproximada + retraso público en avistamientos; contacto por solicitud en la app con pregunta de verificación (el teléfono solo se comparte si el dueño acepta); rate limit en sesiones anónimas; estado "comunitario"; copys anti-estafa. (ADR-0006)
-  6. **Supabase Pro antes del piloto público.** Gasto: **pendiente de aprobación del CTO**.
+  6. ~~Supabase Pro antes del piloto público~~ — **descartado por el CTO (2026-12-10): solo free tiers** (ADR-0007). Mitigación: backups propios; la pausa por inactividad la vigila el CTO.
 
 Aprobación: pendiente de revisión del CTO al cierre de esta iteración.

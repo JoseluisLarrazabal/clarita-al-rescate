@@ -52,7 +52,7 @@ Decisiones en [`adr/`](adr/). Council en [`council-2026-12-09-arquitectura.md`](
 - Storage: originales privados; derivadas públicas sin EXIF.
 
 ## Entornos
-`dev` (local con Supabase CLI) · `preview` (proyecto Supabase de staging + build preview EAS) · `prod`. Migraciones solo vía CLI y PR.
+`dev` (local con Supabase CLI, sin proyecto en la nube) · `staging` (proyecto Supabase free + build preview EAS) · `prod` (proyecto Supabase free). Dos proyectos en la nube: el máximo del free tier. Migraciones solo vía CLI y PR. `pg_dump` semanal cifrado de prod como artifact privado de GitHub Actions (nunca en el repo, que es público). Todo en free tier: ADR-0007.
 
 ## No verificado
 Tamaños de embedding de MegaDescriptor/CLIP, latencias de CPU, costos de hosting: se miden en M0.

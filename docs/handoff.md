@@ -12,7 +12,7 @@
 |---|---|
 | [`prd.md`](prd.md) | Problema, usuarios, alcance, métricas |
 | [`architecture.md`](architecture.md) | Sistema, datos, flujos, seguridad |
-| [`adr/`](adr/) | Decisiones 0001–0006 |
+| [`adr/`](adr/) | Decisiones 0001–0007 |
 | [`council-2026-12-09-arquitectura.md`](council-2026-12-09-arquitectura.md) | Council y cambios al plan |
 | [`mvp-prioritization.md`](mvp-prioritization.md) | Riesgo primero, RICE, MoSCoW, Kano |
 | [`ux-flows.md`](ux-flows.md) | Flujos F1–F6, estados y vacíos |
@@ -22,19 +22,19 @@
 | [`backlog.md`](backlog.md) | Fuente única de los issues de Linear |
 
 ## Externos
-- Linear: workspace "Clarita al Rescate", team `CLA`. Proyectos: [MVP Piloto Cochabamba](https://linear.app/clarita-al-rescate/project/clarita-mvp-piloto-cochabamba-703472a54ea9) (M0–M4, 16 épicas CLA-2…17, 67 issues CLA-18…84, 44 relaciones blocked-by, 4 docs) y [Post-MVP](https://linear.app/clarita-al-rescate/project/clarita-post-mvp-de32347958c9) (CLA-85…93). Mapeo: M0-nn = CLA-(17+nn), M1 = 32+nn, M2 = 40+nn, M3 = 57+nn, M4 = 71+nn.
-- Cycles: no se crean por MCP; activarlos a mano en Linear si se quieren sprints.
+- Linear: workspace "Clarita al Rescate", team `CLA`. Proyectos: [MVP Piloto Cochabamba](https://linear.app/clarita-al-rescate/project/clarita-mvp-piloto-cochabamba-703472a54ea9) (M0–M4, 16 épicas CLA-2…17, 67 issues CLA-18…84, 44 relaciones blocked-by, 4 docs) y [Post-MVP](https://linear.app/clarita-al-rescate/project/clarita-post-mvp-de32347958c9) (CLA-85…93). Mapeo: M0-nn = CLA-(17+nn), M1 = 32+nn, M2 = 40+nn, M3 = 57+nn, M4 = 71+nn; excepciones agregadas el 2026-12-10: M0-16 = CLA-94, M4-14 = CLA-95.
+- Cycles: semanales, activados por el CTO (cycle 1 empieza 2026-12-10). Cycle 1: CLA-18, CLA-19, CLA-20, CLA-24, CLA-31. Cycle 2: CLA-21, CLA-22, CLA-23, CLA-25, CLA-26, CLA-94.
 - GitHub: repo público `clarita-al-rescate`.
 
-## Decisiones (2026-12-09)
+## Decisiones
+- CTO 2026-12-10: solo free tiers (ADR-0007) · sin keepalive (vigila la pausa él mismo) · Google Play pagado, Apple al final · cycles semanales activos · **autoriza mergear todo PR que pase los gates de revisión**, aunque no haya CI con checks requeridos (excepción a la regla 4 para este proyecto).
 - CTO: Expo iOS+Android + web pública · repo público · piloto Cochabamba · Linear workspace propio.
 - Council: web pública vía Edge Function (Next.js a post-MVP) · benchmark DINOv2/MegaDescriptor/CLIP con eval realista · `model_version` · privacidad y anti-abuso en MVP.
 
-## Pendiente de aprobación del CTO (gastos)
-- Supabase Pro antes del piloto público.
-- Hosting del servicio de visión (tras spike M0).
-- Cuentas Apple Developer (USD 99/año) y Google Play (USD 25).
-Ningún gasto ejecutado.
+## Costos (decisión del CTO 2026-12-10, ADR-0007)
+- Solo free tiers en todo el stack. Supabase Pro descartado. Pausa por inactividad: la vigila el CTO, sin keepalive. Backups propios: M0-16 (CLA-94).
+- Google Play: cuenta ya pagada. Apple Developer: al final (M4-14); beta solo Android.
+- Ningún gasto ejecutado por el agente.
 
 ## No verificado
 Recall real del matching · precios actuales de proveedores · APIs/versiones de librerías · normativa boliviana de datos · render real de los canvases de diseño (solo revisión de markup y contrastes calculados) · Codex: no corrió (PR solo de docs, sin diff de código).
