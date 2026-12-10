@@ -1,0 +1,14 @@
+node_modules/
+.turbo/
+dist/
+.expo/
+coverage/
+__pycache__/
+.venv/
+.env*
+!.env.example
+*.tsbuildinfo
+expo-env.d.ts
+.pytest_cache/
+.ruff_cache/
+.DS_Store

@@ -1,0 +1,25 @@
+[project]
+name = "clarita-vision"
+version = "0.1.0"
+description = "Servicio de visión de Clarita al Rescate (detección y embeddings)"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.166.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
