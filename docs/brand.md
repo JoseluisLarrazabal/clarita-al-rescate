@@ -28,4 +28,12 @@ Brief y fuentes: [`design/bakeoff/`](design/bakeoff/). Canvases privados en clau
 - **B — "Señalética cívica"** (impeccable): fondo acera #F2F5F6, tinta asfalto #11181C, CTA único azul #0B57D0; Barlow Condensed + Atkinson Hyperlegible; bordes de 2 px, sin sombras. Estados: Perdido #9B1C14 · Reunido #2E9E4F · En refugio #62BFDB · Avistado #FFD500, ordenados por luminosidad. Fuerte: legibilidad en la calle, accesibilidad, estados inequívocos. Débil: más frío/institucional, menos "cariño".
 - **Decisión del CTO (2026-12-09):** propuesta **A**, a iterar con `impeccable` (crítica/auditoría) + `design-taste-frontend` (refinamiento). Puntos a resolver en la iteración: separar CTA de "Reunido", legibilidad a pleno sol, calidad de ilustraciones de perro.
 
-El design system final (tokens, componentes) va en `DESIGN.md` tras la decisión.
+### Resultado de la iteración (A v2, 2026-12-10)
+Crítica `impeccable` + refinamiento `design-taste-frontend`. Fuentes: [`design/A-v2/`](design/A-v2/) (incluye `CRITIQUE.md` y `RATIONALE.md`).
+- CTA = única píldora sólida eucalipto; Reunido pasa a lima claro con aro, nunca botón.
+- Mínimo 14 px; controles con aro de 2 px (≥ 3,7:1) para leer a pleno sol.
+- 5.º estado "Comunitario"; estados distinguibles en grises.
+- Detalle: "Solicitar contacto", "Zona aproximada", aviso anti-estafa.
+- 5 ilustraciones de perros criollos en 3 tamaños.
+
+Design system final: [`DESIGN.md`](DESIGN.md).
