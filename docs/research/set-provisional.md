@@ -35,3 +35,20 @@ Ribeiro Neto et al., "Background-invariant re-identification of dogs from camera
 
 ## Revertir
 Borrar `~/datasets/clarita-proxy/`.
+
+## Sets para completar CLA-27 (búsqueda del 2026-12-10)
+CLA-27 compara con y sin recorte (exige fotos completas) y con y sin score híbrido (exige lugar, fecha o atributos). Sibetan no trae ninguna de las dos cosas.
+
+| Set | Qué aporta | Licencia | Estado |
+|---|---|---|---|
+| **Tulum, México** (Lyons et al., PLOS ONE 2022, doi 10.1371/journal.pone.0276880; datos en doi 10.7302/yncp-6w10) | 376 fotos completas de celular, 150 perros callejeros. CSV con número de perro, fecha, hora, GPS, sexo, color y tamaño. 41 perros reaparecen en ≥ 2 días. Permite medir recorte e híbrido | **CC BY-NC 4.0** (no comercial) | Descargado en `~/datasets/clarita-proxy/tulum/` |
+| **Multi-pose (MPDD)** (He, 2023, doi 10.17632/v5j6m8dzhv.1) | 1.657 fotos de 192 perros según la página (191 en los nombres de archivo), varias poses. Ya recortadas, casi todos de raza, misma sesión: solo distractores | CC BY 4.0 | Descargado en `~/datasets/clarita-proxy/mpdd/`. SHA-256 de `MPDD.zip` verificado: 6c800c1b4aa67629544dec7444dee85bc57781abde1ae1d077ea9ef1804284cd |
+| DogFaceNet | Solo caras alineadas | Sin verificar | Descartado: no se parece a fotos de calle |
+| PetFace | Solo caras; acceso por formulario | Sin verificar | Descartado por lo mismo |
+| Pet911 (arXiv 2603.02270) | Avisos reales de perdidos y encontrados | No publicado | Descartado: los autores no liberan los datos |
+
+Ambos se bajaron con un navegador (Playwright) a pedido del CTO, sin captcha ni registro; los clientes sin navegador reciben 403.
+
+**Licencia de Tulum:** CC BY-NC permite usarlo para evaluar en un proyecto sin fines de lucro, con atribución. No se entrena con él ningún modelo que vaya a la app, y si Clarita pasa a ser comercial se deja de usar.
+
+Trampas de Tulum: pocos reencuentros; identidades asignadas a ojo usando color, sexo y tamaño, así que esos atributos coinciden por construcción; casi ningún perro sale de su zona, así que la distancia ayuda más que en la vida real. Cómo se controla: [`../plan-benchmark-preliminar.md`](../plan-benchmark-preliminar.md), fase 2.

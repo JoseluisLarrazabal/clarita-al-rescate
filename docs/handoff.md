@@ -3,8 +3,9 @@
 ## Reanudación (leer primero)
 - **Hito activo:** cycle 1 (plan: [`plan-cycle-1.md`](plan-cycle-1.md)). CLA-18, CLA-19, CLA-20, CLA-24, CLA-31.
 - **Estado:** CLA-18 (PR #2), CLA-19 (PR #4) y CLA-20 Done. CLA-20: local (PR #5) + proyecto cloud `clarita-al-rescate` (Free, sa-east-1) creado, linkeado y con la migración de extensiones aplicada; un solo proyecto por cupo free (ADR-0007, actualización). CLA-24 y CLA-31: kits listos ([`research/`](research/)); validador del set: `cd services/vision && uv run python -m app.eval_set <carpeta>`. Recolección y entrevistas las hace el CTO. Set provisional de internet ya descargado: [`research/set-provisional.md`](research/set-provisional.md) (no cierra CLA-24).
+- **ML en curso (pedido del CTO, 2026-12-10):** CLA-25 (protocolo) y CLA-27 (benchmark). Plan: [`plan-benchmark-preliminar.md`](plan-benchmark-preliminar.md). Fase 1 (Sibetan) medida: DINOv2 ViT-S/14 primero, Recall@10 0,67 (0,60–0,76), pero 0,42 con cámara distinta y solo 7 perros. Informe: [`ml/benchmark-preliminar.md`](ml/benchmark-preliminar.md). Fase 2 (Tulum: recorte e híbrido) necesita el detector, CLA-26. Datos en `~/datasets/clarita-proxy/`, fuera del repo. El gate M0 (CLA-28) sigue esperando el set de Cochabamba.
 - **CI:** `.github/workflows/ci.yml`, jobs `js` y `python`, requeridos en `main`.
-- **Siguiente paso concreto:** cycle 2: CLA-21 (esquema v1) en local, luego `db push --remote`. Pendiente humano del cycle 1: CLA-24 (fotos) y CLA-31 (entrevistas).
+- **Siguiente paso concreto:** CLA-26 (detector y recorte) y fase 2 del benchmark en Tulum. Después, cycle 2: CLA-21 (esquema v1) en local y `db push --remote`. Pendiente humano: CLA-24 (fotos) y CLA-31 (entrevistas).
 - **Verificación:** `pnpm install --frozen-lockfile && pnpm turbo run typecheck lint test build` · `cd services/vision && uv run ruff check . && uv run pytest` · `pnpm db:start && pnpm db:reset && pnpm db:types && pnpm db:stop`.
 
 ## Fuentes de verdad
