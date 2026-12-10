@@ -2,8 +2,9 @@
 
 ## Reanudación (leer primero)
 - **Hito activo:** fundación de producto (plan: [`plan-fundacion.md`](plan-fundacion.md)).
-- **Estado:** docs y council listos · Linear cargado y verificado · bake-off hecho, CTO eligió **A** · iteración de A (impeccable + taste) en curso.
-- **Siguiente paso concreto:** publicar A iterada → `docs/DESIGN.md` (stitch-design-taste) → doc "Brand y Design System" en Linear → cerrar CLA-33 → merge del PR #1 (pide confirmación: sin CI).
+- **Estado:** plan de fundación completo salvo merge. Docs, council, Linear (77 issues + 5 docs), bake-off (CTO eligió A), A v2 iterada y `DESIGN.md` v1. CLA-33 Done.
+- **Siguiente paso concreto:** merge del PR #1 (confirmación del CTO: no hay CI) → arrancar M0 por CLA-18 (monorepo) y CLA-19 (CI + branch protection), y en paralelo CLA-24 (set de evaluación con refugios) y CLA-31 (entrevistas), que no son código.
+- **Verificación:** `gh pr view 1` · Linear: proyecto MVP con M0–M4 · `docs/DESIGN.md`.
 - **Rama:** `docs/fundacion`.
 
 ## Fuentes de verdad
@@ -16,6 +17,8 @@
 | [`mvp-prioritization.md`](mvp-prioritization.md) | Riesgo primero, RICE, MoSCoW, Kano |
 | [`ux-flows.md`](ux-flows.md) | Flujos F1–F6, estados y vacíos |
 | [`brand.md`](brand.md) | Marca, voz, decisión del bake-off |
+| [`DESIGN.md`](DESIGN.md) | Design system v1: tokens, componentes, anti-patrones |
+| [`design/`](design/) | Fuentes del bake-off (A, B) y A v2 iterada |
 | [`backlog.md`](backlog.md) | Fuente única de los issues de Linear |
 
 ## Externos
@@ -34,7 +37,7 @@
 Ningún gasto ejecutado.
 
 ## No verificado
-Recall real del matching · precios actuales de proveedores · APIs/versiones de librerías · normativa boliviana de datos.
+Recall real del matching · precios actuales de proveedores · APIs/versiones de librerías · normativa boliviana de datos · render real de los canvases de diseño (solo revisión de markup y contrastes calculados) · Codex: no corrió (PR solo de docs, sin diff de código).
 
 ## Planes cerrados
-(ninguno)
+- `plan-fundacion.md` — completo al mergear PR #1. Resultado: backlog MVP en Linear, arquitectura y design system definidos; cambio vs plan aprobado: web pública por Edge Function (council).
