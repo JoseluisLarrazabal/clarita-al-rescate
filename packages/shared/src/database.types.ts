@@ -197,14 +197,14 @@ isOneToOne: false
                   ]
                 },"storage_deletions": {
                   Row: {
-                    "created_at": string,"id": string,"public_path": string | null,"storage_path": string
+                    "created_at": string,"id": string,"public_path": string | null,"storage_path": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"public_path"?: string | null,"storage_path": string
+                    "created_at"?: string,"id"?: string,"public_path"?: string | null,"storage_path"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"public_path"?: string | null,"storage_path"?: string
+                    "created_at"?: string,"id"?: string,"public_path"?: string | null,"storage_path"?: string | null
                   }
                   Relationships: [
                     

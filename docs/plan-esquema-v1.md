@@ -29,7 +29,7 @@ La migración no se aplicó a ninguna base con datos, así que se edita en el mi
 **Entran en este PR**
 - A. `hidden` sale de `status` y pasa a `hidden_at`, que solo escribe moderación. Si compartiera columna, un estafador oculto se pondría `active` solo.
 - B. `location` y `kind` no se pueden cambiar después de crear el aviso. Mover el pin de a poco revela en qué borde de la cuadrícula está la casa, y mover un aviso viejo publicaba la posición nueva del perro sin retraso. Para corregir se crea otro aviso.
-- C. Los perros `community` usan una cuadrícula más gruesa, de 0,01° (~1,1 km): 30 minutos de retraso no protegen a un perro que siempre está en el mismo lugar. Se decide ahora porque publicar después una segunda cuadrícula permitiría cruzar las dos.
+- C. Los perros `community` usan una cuadrícula más gruesa, de 0,009° (~1 km, error máx. ~690 m): 30 minutos de retraso no protegen a un perro que siempre está en el mismo lugar. Se decide ahora porque publicar después una segunda cuadrícula permitiría cruzar las dos. 0,009 es múltiplo exacto de 0,003 (mismo origen): la celda fina cae entera en la gruesa y publicar el mismo perro con dos kinds no se puede intersectar.
 - D. Se elimina el índice sobre `location`. **Toda búsqueda, coincidencia y alerta usa `public_location`, también en el servidor.** Si las alertas probaran el punto exacto, variando centro y radio se ubica una casa con unas 40 consultas.
 - E. Una sola zona de alerta por persona.
 - F. `flags` sobrevive al borrado de cuentas: `reporter_id` queda en null y se guarda una copia del contenido denunciado. Sin eso, el estafador borra su cuenta y desaparece la prueba.

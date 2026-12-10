@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(75);
+select plan(81);
 
 -- Helpers (viven en pg_temp: se van con el rollback).
 create function pg_temp.mk_user(n int) returns uuid language sql as $$
@@ -54,20 +54,21 @@ select is(
   (select public_location::text from pts), 'dos puntos de la misma celda dan la misma public_location');
 select isnt((select public_location::text from pts), (select location::text from pts), 'public_location difiere de location');
 insert into reports (author_id, kind, location, seen_at)
+-- Puntos fuera de las líneas de la cuadrícula (un punto exacto sobre el borde cae a un lado u otro por redondeo).
 select 'b0000000-0000-4000-8000-000000000001', 'lost',
-  st_setsrid(st_makepoint(-66.20 + 0.08 * ((i * 104729) % 1000) / 1000.0, -17.43 + 0.08 * ((i * 7919) % 1000) / 1000.0), 4326)::geography,
+  st_setsrid(st_makepoint(-66.1999987 + 0.08 * ((i * 104729) % 1000) / 1000.0, -17.4299987 + 0.08 * ((i * 7919) % 1000) / 1000.0), 4326)::geography,
   now()
 from generate_series(1, 3000) i;
 select ok((select max(st_distance(location, public_location)) from reports) < 300, 'public_location a menos de 300 m (3000 puntos)');
 select diag('distancia máxima observada (m): ' || (select max(st_distance(location, public_location)) from reports)::text);
 select is((select count(*)::int from reports where st_distance(location, public_location) = 0), 0, 'nunca coincide con location');
 select throws_ok($$update reports set public_location = location$$, '428C9', null, 'public_location no se puede escribir');
--- Comunitarios: celda de 0,01°
+-- Comunitarios: celda de 0,009°
 insert into reports (author_id, kind, location, seen_at)
 select 'b0000000-0000-4000-8000-000000000001', 'community',
   st_setsrid(st_makepoint(-66.20 + 0.08 * ((i * 104729) % 1000) / 1000.0, -17.43 + 0.08 * ((i * 7919) % 1000) / 1000.0), 4326)::geography, now()
 from generate_series(1, 3000) i;
-select ok((select max(st_distance(location, public_location)) from reports where kind = 'community') < 800, 'community: public_location a menos de 800 m');
+select ok((select max(st_distance(location, public_location)) from reports where kind = 'community') < 700, 'community: public_location a menos de 700 m');
 select diag('distancia máxima community (m): ' || (select max(st_distance(location, public_location)) from reports where kind = 'community')::text);
 select ok((select max(st_distance(location, public_location)) from reports where kind = 'community') > 300, 'community usa celda más gruesa que el resto');
 select is((select count(*)::int from reports where kind = 'community' and st_distance(location, public_location) = 0), 0, 'community: nunca coincide con location');
@@ -76,6 +77,11 @@ create temp table cm as select
   (select public_location::text from pg_temp.mk_report('b0000000-0000-4000-8000-000000000001', 'community', -17.3915, -66.1520)) b,
   (select public_location::text from pg_temp.mk_report('b0000000-0000-4000-8000-000000000001', 'lost', -17.3938, -66.1570)) c;
 select is((select a from cm), (select b from cm), 'community: dos puntos a ~500 m comparten celda');
+-- La celda fina cae entera dentro de la gruesa: mismo índice de celda gruesa para centro fino y punto.
+select is((select count(*)::int from reports where kind = 'lost'
+  and (floor(st_x(location::geometry) / 0.009) <> floor(st_x(public_location::geometry) / 0.009)
+    or floor(st_y(location::geometry) / 0.009) <> floor(st_y(public_location::geometry) / 0.009))), 0,
+  'celda fina de 0,003 dentro de la gruesa de 0,009 (3000 puntos)');
 select isnt((select a from cm), (select c from cm), 'celda de lost distinta de la de community');
 select ok(not exists (select 1 from pg_indexes where schemaname = 'public' and indexdef ilike '%(location)%'), 'D: sin índice sobre location');
 select ok(col_description('public.reports'::regclass, (select attnum from pg_attribute where attrelid = 'public.reports'::regclass and attname = 'location')) like '%public_location%', 'D: comentario de columna con la regla');
@@ -163,6 +169,19 @@ select is((select storage_path from report_photos where embedding is not null or
 select is((select array_agg(storage_path order by embedding <=> pg_temp.v(1, 2)) from report_photos where embedding is not null),
   array['knn-a', 'knn-b', 'knn-c'], 'kNN: orden por distancia coseno');
 
+-- G: cola al cambiar rutas
+select is((select count(*)::int from storage_deletions), 0, 'G: aún sin cola');
+update report_photos set quality = 0.5 where storage_path = 'knn-a';
+select is((select count(*)::int from storage_deletions), 0, 'G: update ajeno no encola nada');
+update report_photos set public_path = 'pub-a2' where storage_path = 'knn-a';
+select results_eq($$select storage_path, public_path from storage_deletions$$, $$values (null::text, 'pub-a'::text)$$, 'G: public_path reemplazado encola solo el viejo');
+insert into report_photos (report_id, storage_path) values ((select id from rid), 'np');
+update report_photos set public_path = 'np-pub' where storage_path = 'np';
+select is((select count(*)::int from storage_deletions), 1, 'G: public_path nuevo desde null no encola');
+delete from report_photos where storage_path = 'np';
+select is((select count(*)::int from storage_deletions where storage_path = 'np' and public_path = 'np-pub'), 1, 'G: borrar encola las rutas actuales');
+delete from storage_deletions;
+
 -- Contactos duplicados
 insert into contact_requests (report_id, requester_id, message) values ((select id from rid), 'b0000000-0000-4000-8000-000000000002', 'Hola');
 select throws_ok(format($$insert into contact_requests (report_id, requester_id, message) values (%L, 'b0000000-0000-4000-8000-000000000002', 'Otra vez')$$, (select id from rid)),
@@ -195,7 +214,7 @@ select is((select count(*)::int from profiles where id = 'b0000000-0000-4000-800
 select is((select count(*)::int from reports where author_id = 'b0000000-0000-4000-8000-000000000001'), 0, 'cascada: avisos');
 select is((select count(*)::int from report_photos) + (select count(*)::int from contact_requests), 0, 'cascada: fotos y solicitudes');
 select is((select count(*)::int from storage_deletions), 3, 'G: cada foto borrada en cascada queda en storage_deletions');
-select is((select array_agg(public_path order by public_path) from storage_deletions), array['pub-a', 'pub-b', 'pub-c'], 'G: guarda public_path');
+select is((select array_agg(public_path order by public_path) from storage_deletions), array['pub-a2', 'pub-b', 'pub-c'], 'G: guarda public_path');
 select is((select count(*)::int from storage_deletions where storage_path in ('knn-a', 'knn-b', 'knn-c')), 3, 'G: guarda storage_path');
 select is((select count(*)::int from flags), 2, 'F: las denuncias sobreviven al borrado de cuentas y avisos');
 select is((select count(*)::int from flags where reporter_id is null), 1, 'F: reporter_id queda en null al borrar al denunciante');

@@ -3,9 +3,11 @@
 -- Los WhatsApp usan el patrón +5910000000N: ningún número boliviano empieza con 0 tras el prefijo 591, no pueden existir.
 
 -- 5 usuarios sin contraseña usable (encrypted_password nulo). El trigger crea sus profiles.
-insert into auth.users (id, instance_id, aud, role, email, created_at, updated_at)
+-- GoTrue lee estos tokens como texto no nulo: con null, el listado admin de usuarios responde 500.
+insert into auth.users (id, instance_id, aud, role, email, created_at, updated_at,
+  confirmation_token, recovery_token, email_change, email_change_token_new)
 select ('a0000000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
-  'authenticated', 'authenticated', 'usuario' || n || '@example.com', now(), now()
+  'authenticated', 'authenticated', 'usuario' || n || '@example.com', now(), now(), '', '', '', ''
 from generate_series(1, 5) n;
 
 update public.profiles p set display_name = v.name, whatsapp = '+5910000000' || v.n

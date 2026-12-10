@@ -40,18 +40,19 @@ create table public.reports (
   location extensions.geography(Point, 4326) not null
     check (not extensions.st_isempty(location::extensions.geometry)),
   -- Centro de la celda fija que contiene `location`: 0,003° (~330 m, error máx. ~235 m) o, para
-  -- `community`, 0,01° (~1,1 km, ~800 m): un perro de barrio está siempre en el mismo sitio y 30 min
-  -- de retraso no lo protegen. Determinista a propósito: un desvío aleatorio se promedia con varios
-  -- avisos y revela el punto; y una sola celda por tipo, porque dos cuadrículas se podrían cruzar.
+  -- `community`, 0,009° (~1 km, error máx. ~690 m): un perro de barrio está siempre en el mismo sitio
+  -- y 30 min de retraso no lo protegen. Determinista a propósito: un desvío aleatorio se promedia con
+  -- varios avisos y revela el punto. 0,009 = 3 x 0,003 con el mismo origen: la celda fina cae entera
+  -- dentro de la gruesa, así que publicar el mismo perro con dos kinds no permite intersectar celdas.
   -- Inline (sin función auxiliar): una columna generada exige EXECUTE al rol que inserta y la
   -- función no puede quedar abierta a anon/authenticated.
   public_location extensions.geography(Point, 4326) generated always as (
     extensions.st_setsrid(
       extensions.st_makepoint(
-        (floor(extensions.st_x(location::extensions.geometry) / (case when kind = 'community' then 0.01 else 0.003 end)) + 0.5)
-          * (case when kind = 'community' then 0.01 else 0.003 end),
-        (floor(extensions.st_y(location::extensions.geometry) / (case when kind = 'community' then 0.01 else 0.003 end)) + 0.5)
-          * (case when kind = 'community' then 0.01 else 0.003 end)
+        (floor(extensions.st_x(location::extensions.geometry) / (case when kind = 'community' then 0.009 else 0.003 end)) + 0.5)
+          * (case when kind = 'community' then 0.009 else 0.003 end),
+        (floor(extensions.st_y(location::extensions.geometry) / (case when kind = 'community' then 0.009 else 0.003 end)) + 0.5)
+          * (case when kind = 'community' then 0.009 else 0.003 end)
       ), 4326
     )::extensions.geography
   ) stored,
@@ -147,8 +148,9 @@ create table public.flags (
 create table public.storage_deletions (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
-  storage_path text not null,
-  public_path text
+  storage_path text,
+  public_path text,
+  check (storage_path is not null or public_path is not null)
 );
 
 -- Índices (las FK ya cubiertas por un unique/PK no se repiten).
@@ -232,16 +234,26 @@ end $$;
 create trigger flags_before_insert before insert on public.flags
   for each row execute function public.flags_before_insert();
 
--- Trigger: al borrar una foto (también en cascada) se anotan sus archivos para borrarlos de Storage.
-create function public.report_photos_after_delete() returns trigger
+-- Trigger: al borrar una foto (también en cascada) o reemplazar su ruta se anotan los archivos
+-- que dejan de usarse, para borrarlos de Storage. Solo el reemplazado, nunca uno aún en uso.
+create function public.report_photos_queue_deletions() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  insert into public.storage_deletions (storage_path, public_path) values (old.storage_path, old.public_path);
-  return old;
+  if tg_op = 'DELETE' then
+    insert into public.storage_deletions (storage_path, public_path) values (old.storage_path, old.public_path);
+    return old;
+  end if;
+  if new.storage_path is distinct from old.storage_path
+     or (old.public_path is not null and new.public_path is distinct from old.public_path) then
+    insert into public.storage_deletions (storage_path, public_path) values (
+      case when new.storage_path is distinct from old.storage_path then old.storage_path end,
+      case when old.public_path is not null and new.public_path is distinct from old.public_path then old.public_path end);
+  end if;
+  return new;
 end $$;
 
-create trigger report_photos_after_delete after delete on public.report_photos
-  for each row execute function public.report_photos_after_delete();
+create trigger report_photos_queue_deletions after update or delete on public.report_photos
+  for each row execute function public.report_photos_queue_deletions();
 
 -- RLS sin políticas + sin grants: CLA-22 concede lo que cada política necesite.
 alter table public.profiles enable row level security;
