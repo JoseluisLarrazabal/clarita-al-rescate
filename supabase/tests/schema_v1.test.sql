@@ -153,25 +153,25 @@ select throws_ok($$insert into zone_subscriptions (user_id, center) values ('b00
 
 -- Fotos
 create temp table rid as select (l).id from r;
-select throws_ok(format($$insert into report_photos (report_id, storage_path, embedding) values (%L, 'x1', pg_temp.v(1))$$, (select id from rid)),
+select throws_ok(format($$insert into report_photos (report_id, storage_path, position, embedding) values (%L, 'x1', 0, pg_temp.v(1))$$, (select id from rid)),
   '23514', null, 'embedding sin model_version rechazado');
-select throws_ok(format($$insert into report_photos (report_id, storage_path, model_version) values (%L, 'x2', 'dinov2-s')$$, (select id from rid)),
+select throws_ok(format($$insert into report_photos (report_id, storage_path, position, model_version) values (%L, 'x2', 0, 'dinov2-s')$$, (select id from rid)),
   '23514', null, 'model_version sin embedding rechazado');
-select throws_ok(format($$insert into report_photos (report_id, storage_path, process_status) values (%L, 'x3', 'done')$$, (select id from rid)),
+select throws_ok(format($$insert into report_photos (report_id, storage_path, position, process_status) values (%L, 'x3', 0, 'done')$$, (select id from rid)),
   '23514', null, 'done sin embedding rechazado');
-select throws_ok(format($$insert into report_photos (report_id, storage_path, embedding, model_version, process_status) values (%L, 'x3b', pg_temp.v(1), 'dinov2-s', 'done')$$, (select id from rid)),
+select throws_ok(format($$insert into report_photos (report_id, storage_path, position, embedding, model_version, process_status) values (%L, 'x3b', 0, pg_temp.v(1), 'dinov2-s', 'done')$$, (select id from rid)),
   '23514', null, 'K: done sin public_path rechazado');
 select col_not_null('report_photos', 'next_attempt_at', 'K: next_attempt_at not null');
 select col_default_is('report_photos', 'next_attempt_at', 'now()', 'K: next_attempt_at default now()');
 select ok((select indexdef from pg_indexes where indexname = 'report_photos_retry_idx') like '%(next_attempt_at)%', 'K: índice de reintentos por next_attempt_at');
-select throws_ok(format($$insert into report_photos (report_id, storage_path, bbox) values (%L, 'x4', '{0,0,1}')$$, (select id from rid)),
+select throws_ok(format($$insert into report_photos (report_id, storage_path, position, bbox) values (%L, 'x4', 0, '{0,0,1}')$$, (select id from rid)),
   '23514', null, 'bbox de 3 valores rechazado');
 
 -- kNN
-insert into report_photos (report_id, storage_path, public_path, embedding, model_version, process_status) values
-  ((select id from rid), 'knn-a', 'pub-a', pg_temp.v(1), 'dinov2-s', 'done'),
-  ((select id from rid), 'knn-b', 'pub-b', pg_temp.v(2), 'dinov2-s', 'done'),
-  ((select id from rid), 'knn-c', 'pub-c', pg_temp.v(3), 'dinov2-s', 'done');
+insert into report_photos (report_id, storage_path, position, public_path, embedding, model_version, process_status) values
+  ((select id from rid), 'knn-a', 0, 'pub-a', pg_temp.v(1), 'dinov2-s', 'done'),
+  ((select id from rid), 'knn-b', 1, 'pub-b', pg_temp.v(2), 'dinov2-s', 'done'),
+  ((select id from rid), 'knn-c', 2, 'pub-c', pg_temp.v(3), 'dinov2-s', 'done');
 select is((select storage_path from report_photos where embedding is not null order by embedding <=> pg_temp.v(1, 2) limit 1), 'knn-a', 'kNN: vecino más cercano');
 select is((select array_agg(storage_path order by embedding <=> pg_temp.v(1, 2)) from report_photos where embedding is not null),
   array['knn-a', 'knn-b', 'knn-c'], 'kNN: orden por distancia coseno');
@@ -182,7 +182,7 @@ update report_photos set quality = 0.5 where storage_path = 'knn-a';
 select is((select count(*)::int from storage_deletions), 0, 'G: update ajeno no encola nada');
 update report_photos set public_path = 'pub-a2' where storage_path = 'knn-a';
 select results_eq($$select storage_path, public_path from storage_deletions$$, $$values (null::text, 'pub-a'::text)$$, 'G: public_path reemplazado encola solo el viejo');
-insert into report_photos (report_id, storage_path) values ((select id from rid), 'np');
+insert into report_photos (report_id, storage_path, position) values ((select id from rid), 'np', 3);
 update report_photos set public_path = 'np-pub' where storage_path = 'np';
 select is((select count(*)::int from storage_deletions), 1, 'G: public_path nuevo desde null no encola');
 delete from report_photos where storage_path = 'np';
@@ -208,7 +208,7 @@ alter table reports enable trigger reports_before_write;
 insert into flags (target_type, target_id, reporter_id, reason, target_author_id, target_snapshot)
 select 'report', id, 'b0000000-0000-4000-8000-000000000002', 'estafa', '00000000-0000-0000-0000-000000000000', '{"falso": true}' from fid;
 select is((select target_author_id from flags where target_type = 'report'), 'b0000000-0000-4000-8000-000000000001'::uuid, 'F: target_author_id sale de la fila real');
-select is((select target_snapshot from flags where target_type = 'report'), '{"name": "Fido", "description": "Descripción original", "kind": "lost", "verification_question": null, "breed_guess": null}'::jsonb, 'F: snapshot del aviso ignora lo que manda el cliente');
+select is((select target_snapshot from flags where target_type = 'report'), '{"name": "Fido", "description": "Descripción original", "kind": "lost", "verification_question": null, "breed_guess": null, "photos": []}'::jsonb, 'F: snapshot del aviso ignora lo que manda el cliente');
 select ok((select target_snapshot::text from flags where target_type = 'report') !~* 'location|whatsapp|\+591|POINT', 'F: snapshot sin ubicación exacta ni WhatsApp');
 insert into flags (target_type, target_id, reporter_id, reason)
 select 'contact_request', id, 'b0000000-0000-4000-8000-000000000001', 'acoso' from contact_requests;

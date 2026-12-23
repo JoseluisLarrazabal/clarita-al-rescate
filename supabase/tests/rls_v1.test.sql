@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(152);
+select plan(151);
 
 create function pg_temp.mk_user(n int, anon boolean default false) returns void language sql as $$
   insert into auth.users (id, instance_id, aud, role, email, is_anonymous)
@@ -56,10 +56,11 @@ select is((select count(*)::int from pg_publication_tables where pubname = 'supa
 
 -- Privilegios por columna ----------------------------------------------------------------------------
 select is((select count(*)::int from (values ('report_photos', 'storage_path'), ('report_photos', 'embedding'), ('matches', 'score'),
-    ('report_photos', 'public_path'), ('storage_deletions', 'storage_path')) v (t, c)
+    ('report_photos', 'quality'), ('storage_deletions', 'storage_path')) v (t, c)
   cross join unnest(array['anon', 'authenticated']) r
-  where has_column_privilege(r, 'public.' || t, c, 'select') or has_column_privilege(r, 'public.' || t, c, 'update') or has_column_privilege(r, 'public.' || t, c, 'insert')), 0,
-  'storage_path, embedding y score sin grant para nadie');
+  where has_column_privilege(r, 'public.' || t, c, 'select') or has_column_privilege(r, 'public.' || t, c, 'update')
+    or (t || c <> 'report_photosstorage_path' and has_column_privilege(r, 'public.' || t, c, 'insert'))), 0,
+  'storage_path, embedding y score: nadie los lee ni cambia');
 select is((select count(*)::int from (values ('reports', 'location'), ('reports', 'author_id'), ('profiles', 'whatsapp'), ('reports', 'public_location')) v (t, c)
   where has_column_privilege('anon', 'public.' || t, c, 'select')), 0, 'anon no lee location, author_id, whatsapp ni public_location');
 select is((select count(*)::int from (values ('reports', 'id'), ('reports', 'author_id'), ('reports', 'status'), ('reports', 'hidden_at'), ('reports', 'created_at'), ('reports', 'public_after'),
@@ -70,7 +71,7 @@ select is((select count(*)::int from (values ('reports', 'id'), ('reports', 'aut
 select is((select count(*)::int from (values ('location'), ('kind'), ('seen_at'), ('public_after'), ('created_at'), ('hidden_at'), ('author_id'), ('id'), ('public_location')) v (c)
   where has_column_privilege('authenticated', 'public.reports', c, 'update')), 0, 'UPDATE de reports: sin grant en location, kind, seen_at, fechas, hidden_at ni author_id');
 select ok(has_column_privilege('authenticated', 'public.reports', 'name', 'insert') and not has_table_privilege('authenticated', 'public.reports', 'insert'), 'INSERT de reports solo por lista de columnas');
-select is((select count(*)::int from (values ('report_photos'), ('matches'), ('zone_subscriptions'), ('devices'), ('storage_deletions')) v (t)
+select is((select count(*)::int from (values ('matches'), ('zone_subscriptions'), ('devices'), ('storage_deletions')) v (t)
   where has_any_column_privilege('authenticated', 'public.' || t, 'select, insert, update') or has_table_privilege('authenticated', 'public.' || t, 'delete')), 0, 'tablas cerradas siguen cerradas');
 select is((select count(*)::int from pg_proc p, unnest(p.proargnames, p.proargmodes) a (n, m)
   where p.pronamespace = 'public'::regnamespace and p.proname in ('search_reports', 'get_report') and a.m = 't'
@@ -169,7 +170,6 @@ select throws_ok($$select count(*) from flags$$, '42501', null, 'cuenta: flags s
 select is((select count(*)::int from report_attributes where report_id = 'c2000000-0000-4000-8000-000000000001'), 0, 'cuenta: no lee atributos de avisos ajenos');
 select throws_ok($$insert into report_attributes (report_id, size) values ('c2000000-0000-4000-8000-000000000001', 'small')$$, '42501', null, 'cuenta: no escribe atributos de avisos ajenos');
 select lives_ok($$insert into report_attributes (report_id, size) values ('c2000000-0000-4000-8000-000000000007', 'small')$$, 'cuenta: atributos de su aviso');
-select throws_ok($$select count(*) from report_photos$$, '42501', null, 'cuenta: report_photos cerrada');
 select throws_ok($$select count(*) from matches$$, '42501', null, 'cuenta: matches cerrada');
 reset role;
 

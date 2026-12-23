@@ -157,14 +157,14 @@ isOneToOne: true
                   ]
                 },"report_photos": {
                   Row: {
-                    "attempts": number,"bbox": (number)[] | null,"created_at": string,"embedding": string | null,"id": string,"model_version": string | null,"next_attempt_at": string,"process_status": Database["public"]['Enums']["process_status"],"public_path": string | null,"quality": number | null,"report_id": string,"storage_path": string
+                    "attempts": number,"bbox": (number)[] | null,"created_at": string,"embedding": string | null,"id": string,"model_version": string | null,"next_attempt_at": string,"position": number,"process_status": Database["public"]['Enums']["process_status"],"public_path": string | null,"quality": number | null,"report_id": string,"storage_path": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempts"?: number,"bbox"?: (number)[] | null,"created_at"?: string,"embedding"?: string | null,"id"?: string,"model_version"?: string | null,"next_attempt_at"?: string,"process_status"?: Database["public"]['Enums']["process_status"],"public_path"?: string | null,"quality"?: number | null,"report_id": string,"storage_path": string
+                    "attempts"?: number,"bbox"?: (number)[] | null,"created_at"?: string,"embedding"?: string | null,"id"?: string,"model_version"?: string | null,"next_attempt_at"?: string,"position": number,"process_status"?: Database["public"]['Enums']["process_status"],"public_path"?: string | null,"quality"?: number | null,"report_id": string,"storage_path": string
                   }
                   Update: {
-                    "attempts"?: number,"bbox"?: (number)[] | null,"created_at"?: string,"embedding"?: string | null,"id"?: string,"model_version"?: string | null,"next_attempt_at"?: string,"process_status"?: Database["public"]['Enums']["process_status"],"public_path"?: string | null,"quality"?: number | null,"report_id"?: string,"storage_path"?: string
+                    "attempts"?: number,"bbox"?: (number)[] | null,"created_at"?: string,"embedding"?: string | null,"id"?: string,"model_version"?: string | null,"next_attempt_at"?: string,"position"?: number,"process_status"?: Database["public"]['Enums']["process_status"],"public_path"?: string | null,"quality"?: number | null,"report_id"?: string,"storage_path"?: string
                   }
                   Relationships: [
                     {
@@ -240,7 +240,7 @@ isOneToOne: true
                            },
 "get_report":
 { Args: { "id": string }; Returns: {
-              "breed_guess": string,"colors": (Database["public"]['Enums']["dog_color"])[],"description": string,"has_collar": boolean,"id": string,"kind": Database["public"]['Enums']["report_kind"],"lat": number,"lng": number,"name": string,"published_at": string,"seen_at": string,"sex": Database["public"]['Enums']["dog_sex"],"size": Database["public"]['Enums']["dog_size"],"verification_question": string
+              "breed_guess": string,"colors": (Database["public"]['Enums']["dog_color"])[],"description": string,"has_collar": boolean,"id": string,"kind": Database["public"]['Enums']["report_kind"],"lat": number,"lng": number,"name": string,"photo_paths": (string)[],"published_at": string,"seen_at": string,"sex": Database["public"]['Enums']["dog_sex"],"size": Database["public"]['Enums']["dog_size"],"verification_question": string
             }[]
                            },
 "respond_contact_request":
@@ -248,7 +248,7 @@ isOneToOne: true
                            },
 "search_reports":
 { Args: { "center_lat": number,"center_lng": number,"kinds"?: (Database["public"]['Enums']["report_kind"])[],"max"?: number,"radius_m": number,"skip"?: number }; Returns: {
-              "breed_guess": string,"colors": (Database["public"]['Enums']["dog_color"])[],"description": string,"distance_m": number,"has_collar": boolean,"id": string,"kind": Database["public"]['Enums']["report_kind"],"lat": number,"lng": number,"name": string,"published_at": string,"seen_at": string,"sex": Database["public"]['Enums']["dog_sex"],"size": Database["public"]['Enums']["dog_size"],"verification_question": string
+              "breed_guess": string,"colors": (Database["public"]['Enums']["dog_color"])[],"description": string,"distance_m": number,"has_collar": boolean,"id": string,"kind": Database["public"]['Enums']["report_kind"],"lat": number,"lng": number,"name": string,"photo_path": string,"published_at": string,"seen_at": string,"sex": Database["public"]['Enums']["dog_sex"],"size": Database["public"]['Enums']["dog_size"],"verification_question": string
             }[]
                            }
           }
