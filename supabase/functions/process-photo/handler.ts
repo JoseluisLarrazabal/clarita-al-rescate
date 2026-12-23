@@ -11,12 +11,10 @@ const LIMITS = { budgetMs: 50_000, visionMs: 40_000, supabaseMs: 10_000 }
 
 const Vision = z.object({
   bbox: z.array(z.number()).length(4).nullable(),
-  score: z.number().nullable(),
-  // Un vector todo ceros da coseno NaN, que Postgres ordena por encima de todo.
-  embedding: z.array(z.number()).length(384).refine((v) => v.some((x) => Math.fround(x) !== 0)),
+  // Visión normaliza a 1. Fuera de eso el coseno engaña, y un vector en ceros da NaN, que Postgres ordena
+  // por encima de todo.
+  embedding: z.array(z.number()).length(384).refine((v) => Math.abs(Math.hypot(...v) - 1) <= 0.01),
   model_version: z.string().min(1).max(100),
-  width: z.int().positive(),
-  height: z.int().positive(),
   photo: z.base64().max(Math.ceil(MAX_WEBP / 3) * 4),
 })
 
@@ -33,42 +31,65 @@ function isCleanWebp(b: Buffer): boolean {
   return true
 }
 
-type Photo = { id: string; storage_path: string }
+type Photo = { id: string; storage_path: string; attempts: number }
 type Config = { visionUrl: string; visionSecret: string; visionMs: number }
 
 const mark = (db: SupabaseClient, id: string, status: 'failed' | 'rejected') =>
   db.from('report_photos').update({ process_status: status }).eq('id', id).in('process_status', ['pending', 'failed'])
 
-// Lanza = falla pasajera (se reintenta con el backoff que ya dejó claim_photos).
+// Falla general (no es culpa de la foto): sin conexión o con estos códigos. No gasta el intento.
+class Outage extends Error {}
+const OUTAGE = [401, 403, 429, 503]
+const failure = (step: string, code: number) => (OUTAGE.includes(code) ? new Outage(step) : new Error(step))
+
+type StorageFailure = { status?: number; statusCode?: string; originalError?: unknown }
+// Sin código no hubo respuesta: sin conexión es general; el tiempo agotado puede ser culpa de la foto.
+function storageFailure(step: string, error: StorageFailure) {
+  const code = Number(error.statusCode ?? error.status)
+  if (code) return failure(step, code)
+  return (error.originalError as Error | undefined)?.name === 'TimeoutError' ? new Error(step) : new Outage(step)
+}
+
+// Lanza = se reintenta con el backoff que ya dejó claim_photos (o en 15 min si es Outage).
 async function processPhoto(db: SupabaseClient, photo: Photo, config: Config) {
   const originals = db.storage.from('originals')
   const photos = db.storage.from('photos')
+  // Nunca va a funcionar: sin reintento, y el original (con su GPS) se borra.
+  const reject = async () => {
+    if ((await mark(db, photo.id, 'rejected')).error) throw new Error('reject')
+    await originals.remove([photo.storage_path])
+    return 'rejected' as const
+  }
 
   const original = await originals.download(photo.storage_path)
-  if (original.error) throw new Error('download')
+  if (original.error) {
+    // Solo "no existe el objeto": un bucket o una clave mal puestos también responden 404.
+    if ((original.error as { code?: string }).code === 'NoSuchKey') return reject()
+    throw storageFailure('download', original.error)
+  }
 
   const res = await fetch(`${config.visionUrl}/embed`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${config.visionSecret}`, 'Content-Type': 'application/octet-stream' },
     body: original.data,
     signal: AbortSignal.timeout(config.visionMs),
+  }).catch((e: Error) => {
+    throw e.name === 'TimeoutError' ? e : new Outage('vision sin conexión')
   })
   if (res.status !== 200) {
     await res.body?.cancel()
-    if (![413, 415, 422].includes(res.status)) throw new Error(`vision ${res.status}`)
-    // Nunca va a funcionar: sin reintento, y el original (con su GPS) se borra.
-    if ((await mark(db, photo.id, 'rejected')).error) throw new Error('reject')
-    await originals.remove([photo.storage_path])
-    return 'rejected'
+    if ([413, 415, 422].includes(res.status)) return reject()
+    throw failure(`vision ${res.status}`, res.status)
   }
   const vision = Vision.parse(await res.json())
   const webp = Buffer.from(vision.photo, 'base64')
   if (!isCleanWebp(webp)) throw new Error('vision photo')
 
   const name = `${crypto.randomUUID()}.webp` // al azar: sin uid ni id del aviso
-  if ((await photos.upload(name, webp, { contentType: 'image/webp' })).error) {
+  const upload = await photos.upload(name, webp, { contentType: 'image/webp' })
+  if (upload.error) {
     await photos.remove([name])
-    throw new Error('upload')
+    throw storageFailure('upload', upload.error)
   }
   const done = await db.rpc('complete_photo', {
     photo_id: photo.id,
@@ -81,7 +102,8 @@ async function processPhoto(db: SupabaseClient, photo: Photo, config: Config) {
     // Solo un error de la base garantiza que no hubo commit. Sin respuesta, borrar podría romper una
     // foto publicada: si quedó huérfana, la limpieza por hora la borra.
     if (done.status !== 0 && done.error.code) await photos.remove([name])
-    throw new Error(`complete ${done.status}`)
+    const offline = done.status === 0 && !done.error.message.startsWith('TimeoutError')
+    throw offline ? new Outage('complete 0') : failure(`complete ${done.status}`, done.status)
   }
   if (!done.data) {
     await photos.remove([name])
@@ -96,20 +118,29 @@ async function processPhoto(db: SupabaseClient, photo: Photo, config: Config) {
 async function processPending(db: SupabaseClient, config: Config, budgetMs: number) {
   const counts = { done: 0, rejected: 0, discarded: 0, failed: 0 }
   const start = Date.now()
-  while (Date.now() - start < budgetMs) {
+  let streak = 0 // fallas seguidas que sí cuentan: con 2 ya no parece culpa de una foto
+  while (streak < 2 && Date.now() - start < budgetMs) {
     const claim = await db.rpc('claim_photos', { n: 1 })
     if (claim.error) return Response.json({ error: 'claim', ...counts }, { status: 500 })
     const photo = (claim.data as Photo[])[0]
     if (!photo) break
     try {
       counts[await processPhoto(db, photo, config)]++
+      streak = 0
     } catch (e) {
       counts.failed++
       // Los errores ajenos (SyntaxError, ZodError) pueden citar la respuesta: solo su nombre.
       const { name, message } = e as Error
       console.error('process-photo', photo.id, name === 'Error' ? message : name)
+      if (e instanceof Outage) {
+        // Devuelve el intento y corta: el resto de la cola fallaría igual.
+        await db.from('report_photos')
+          .update({ attempts: photo.attempts - 1, next_attempt_at: new Date(Date.now() + 15 * 60_000).toISOString() })
+          .eq('id', photo.id).eq('attempts', photo.attempts).in('process_status', ['pending', 'failed'])
+        break
+      }
       await mark(db, photo.id, 'failed')
-      break // puede ser una caída general: no gastar intentos del resto de la cola
+      streak++
     }
   }
   return Response.json(counts)

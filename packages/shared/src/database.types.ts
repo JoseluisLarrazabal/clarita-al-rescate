@@ -237,7 +237,7 @@ isOneToOne: true
           Functions: {
             "claim_photos":
 { Args: { "n": number }; Returns: {
-              "id": string,"storage_path": string
+              "attempts": number,"id": string,"storage_path": string
             }[]
                            },
 "complete_photo":

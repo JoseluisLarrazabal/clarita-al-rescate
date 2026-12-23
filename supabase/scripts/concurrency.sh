@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Concurrencia del pipeline con dos conexiones reales contra la base LOCAL (pgTAP solo tiene una):
 #  1. un perdido y un avistamiento que terminan a la vez no pierden la coincidencia;
-#  2. dos reclamos a la vez no toman la misma foto ni se esperan.
+#  2. dos reclamos a la vez no toman la misma foto ni se esperan;
+#  3. reabrir un aviso mientras se completa otro no pierde la coincidencia ni traba la base;
+#  4. borrar avisos mientras se completa una foto no da error ni deadlock.
 # Deja la base como la encontró. Uso: bash supabase/scripts/concurrency.sh
 set -euo pipefail
 export PGPASSWORD=postgres
@@ -38,16 +40,27 @@ insert into public.report_photos (id, report_id, position, storage_path) values
 SQL
 }
 
-# $1 corre en una transacción que queda abierta 3 s; $2 arranca cuando la primera ya hizo su trabajo.
-race() {
-  sql -c "set application_name = 'cc-first'" -c "begin; $1 select pg_sleep(3); commit;" >/dev/null &
-  local first=$!
+# Espera a que la conexión con ese application_name esté en ese estado.
+waiting() {
   for _ in $(seq 100); do
-    [ "$(sql -c "select count(*) from pg_stat_activity where application_name = 'cc-first' and wait_event = 'PgSleep'")" = 1 ] && break
+    [ "$(sql -c "select count(*) from pg_stat_activity where application_name = '$1' and wait_event = '$2'")" = 1 ] && return
     sleep 0.1
   done
-  second=$(sql -c "$2")
-  wait "$first"
+  echo "not ok - $1 nunca llegó a $2"
+  exit 1
+}
+
+# $1 corre en una transacción que queda abierta 3 s; $2 arranca cuando la primera ya hizo su trabajo.
+# Deja en second la salida de $2, en elapsed sus segundos y en failed cuántas de las dos dieron error.
+race() {
+  sql -c "set application_name = 'cc-first'" -c "begin; $1 select pg_sleep(3); commit;" >/dev/null &
+  local first=$! start
+  waiting cc-first PgSleep
+  failed=0
+  start=$(date +%s)
+  second=$(sql -c "$2") || failed=$((failed + 1))
+  elapsed=$(($(date +%s) - start))
+  wait "$first" || failed=$((failed + 1))
 }
 
 check() { [ "$2" = "$3" ] && echo "ok - $1" || { echo "not ok - $1: tiene '$2', quiere '$3'"; exit 1; }; }
@@ -69,10 +82,7 @@ start=$(date +%s)
 sql -c "set application_name = 'cc-first'" -c "begin" -c "\\o $first_claim" -c "select id from public.claim_photos(1)" \
   -c "\\o" -c "select pg_sleep(3)" -c "commit" >/dev/null &
 pid=$!
-for _ in $(seq 100); do
-  [ "$(sql -c "select count(*) from pg_stat_activity where application_name = 'cc-first' and wait_event = 'PgSleep'")" = 1 ] && break
-  sleep 0.1
-done
+waiting cc-first PgSleep
 second=$(sql -c "select id from public.claim_photos(1)")
 elapsed=$(($(date +%s) - start))
 wait $pid
@@ -82,3 +92,35 @@ rm -f "$first_claim"
 check 'dos reclamos a la vez: fotos distintas' "$distinct" si
 [ "$elapsed" -lt 3 ] && waited=no || waited=si
 check 'el segundo reclamo no espera al primero (skip locked)' "$waited" no
+
+status() { echo "update public.reports set status = '$2' where id = '$1';"; }
+
+setup
+sql -c "$(status $seen closed)" -c "$(complete $p2)" >/dev/null
+race "$(complete $p1)" "$(status $seen active)"
+check 'reabrir mientras se completa el otro: la coincidencia no se pierde' "$(matches)" 1
+
+# Una transacción que reabre dos avisos, con otra que reabre el segundo en el medio.
+setup
+sql -c "$(status $seen closed) $(status $lost closed)"
+race "$(status $seen active) select pg_sleep(3); $(status $lost active)" "$(status $lost active)"
+check 'reapertura de dos avisos a la vez: sin deadlock' "$failed" 0
+
+setup
+sql -c "$(complete $p2)" >/dev/null
+race "delete from public.reports where id = '$seen';" "$(complete $p1)"
+[ "$elapsed" -lt 2 ] && waited=no || waited=si
+check 'borrar el candidato a la vez: completa sin error ni espera' "$failed $second $waited $(matches)" '0 t no 0'
+
+# complete_photo retiene su aviso (for key share) antes de hacer cola: un borrado lo espera.
+setup
+sql -c "set application_name = 'cc-first'" \
+  -c "begin; select pg_advisory_xact_lock(hashtextextended('clarita/complete_photo', 0)); select pg_sleep(3); commit;" >/dev/null &
+first=$!
+waiting cc-first PgSleep
+sql -c "set application_name = 'cc-second'" -c "$(complete $p1)" >/dev/null &
+pid=$!
+waiting cc-second advisory
+sql -c "set lock_timeout = '500ms'" -c "delete from public.reports where id = '$lost'" 2>/dev/null && deleted=si || deleted=no
+wait $first $pid
+check 'borrar el aviso de una foto que se está completando espera' "$deleted" no

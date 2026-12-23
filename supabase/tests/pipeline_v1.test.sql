@@ -1,39 +1,40 @@
--- Pipeline v1 (CLA-63 a CLA-66). La concurrencia real (dos conexiones) está en supabase/scripts/concurrency.sh.
+-- Pipeline v1 (CLA-46 a CLA-49). La concurrencia real (dos conexiones) está en supabase/scripts/concurrency.sh.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(62);
+select plan(84);
 
 delete from reports;
 delete from flags;
 delete from storage_deletions;
 delete from vault.secrets where name like 'process\_photo%';
+set constraints all immediate; -- el trigger de reapertura es diferido: aquí no hay commit
 
 insert into auth.users (id, instance_id, aud, role, email)
-select ('b4000000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
+select ('b4000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
   'authenticated', 'pl' || n || '@example.com'
-from generate_series(1, 2) n;
+from generate_series(1, 90) n;
 
 -- Ayudantes. Los avisos se crean por SQL; public_after se adelanta con el trigger apagado.
 create function pg_temp.u(n int) returns uuid language sql as $$
-  select ('b4000000-0000-4000-8000-00000000000' || n)::uuid $$;
+  select ('b4000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 create function pg_temp.r(n int) returns uuid language sql as $$
   select ('c4000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 create function pg_temp.p(n int) returns uuid language sql as $$
   select ('e4000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 -- cells: celdas de 0,003° (~332 m) al norte del punto base.
 create function pg_temp.report(n int, k report_kind, author int default 2, cells int default 0,
-  seen timestamptz default now() - interval '2 days') returns void language sql as $$
+  seen timestamptz default now() - interval '2 days', off float8 default 0) returns void language sql as $$
   insert into reports (id, author_id, kind, location, seen_at)
   values (pg_temp.r(n), pg_temp.u(author), k,
-    st_setsrid(st_makepoint(-66.1575, -17.3955 + cells * 0.003), 4326)::geography, seen) $$;
+    st_setsrid(st_makepoint(-66.1575, -17.3955 + cells * 0.003 + off), 4326)::geography, seen) $$;
 create function pg_temp.age(n int, after timestamptz default now() - interval '1 hour') returns void language sql as $$
   alter table reports disable trigger reports_before_write;
   update reports set public_after = after where id = pg_temp.r(n);
   alter table reports enable trigger reports_before_write $$;
 create function pg_temp.public(n int, k report_kind, author int default 2, cells int default 0,
-  seen timestamptz default now() - interval '2 days') returns void language sql as $$
-  select pg_temp.report(n, k, author, cells, seen);
+  seen timestamptz default now() - interval '2 days', off float8 default 0) returns void language sql as $$
+  select pg_temp.report(n, k, author, cells, seen, off);
   select pg_temp.age(n) $$;
 create function pg_temp.photo(n int, report int, pos int default 0) returns void language sql as $$
   insert into report_photos (id, report_id, position, storage_path)
@@ -53,7 +54,7 @@ create function pg_temp.matched(a int, b int) returns boolean language sql as $$
 select is((select count(*)::int
   from unnest(array['public.claim_photos(integer)', 'public.complete_photo(uuid,text,real[],extensions.vector,text)',
       'public.storage_cleanup()', 'private.match_reports(uuid)', 'private.create_matches(uuid)',
-      'private.call_process_photo(text)', 'private.process_photos_tick()']) f,
+      'private.reports_rematch()', 'private.call_process_photo(text)', 'private.process_photos_tick()']) f,
     unnest(array['anon', 'authenticated']) role
   where has_function_privilege(role, f, 'execute')), 0, 'anon y authenticated no ejecutan nada del pipeline');
 select ok(has_function_privilege('service_role', 'public.claim_photos(integer)', 'execute')
@@ -63,8 +64,11 @@ set local role authenticated;
 select throws_ok($$select * from claim_photos(1)$$, '42501', null, 'authenticated: claim_photos denegado');
 select throws_ok($$select private.process_photos_tick()$$, '42501', null, 'authenticated: el tick denegado');
 reset role;
-select results_eq($$select jobname::text, schedule::text from cron.job where jobname in ('process-photos', 'storage-cleanup') order by 1$$,
-  $$values ('process-photos', '* * * * *'), ('storage-cleanup', '23 * * * *')$$, 'trabajos de pg_cron programados');
+select results_eq($$select jobname::text, schedule::text, command from cron.job where jobname in ('process-photos', 'storage-cleanup') order by 1$$,
+  $v$values ('process-photos', '* * * * *', 'select private.process_photos_tick()'),
+    ('storage-cleanup', '23 * * * *', $c$delete from cron.job_run_details where end_time < now() - interval '7 days';
+    select private.call_process_photo('?task=cleanup')$c$)$v$, 'trabajos de pg_cron: horario y orden');
+select hasnt_index('public', 'report_photos', 'report_photos_embedding_idx', 'sin índice vectorial: nada lo usa');
 
 -- claim_photos ----------------------------------------------------------------------------------
 select pg_temp.public(n, 'lost') from generate_series(1, 9) n;
@@ -92,16 +96,36 @@ select is((select count(*)::int from claim_photos(10)), 0, 'no reclama dos veces
 update report_photos set next_attempt_at = now() where id = pg_temp.p(9);
 select is((select id from claim_photos(10)), pg_temp.p(9), 'next_attempt_at = ahora ya se toma');
 
--- Backoff: el intento k deja la siguiente fecha a 1, 5, 15, 60 y 240 minutos.
+-- Orden: tanda de 15 min y después id; nunca la hora exacta de inserción. Las filas se actualizan en
+-- un orden distinto al esperado, para que tampoco salga solo por el orden físico o el del índice.
+update report_photos set process_status = 'rejected';
+create temp table bins as select date_bin('15 minutes', now(), timestamptz '2000-01-01Z') as b;
+create function pg_temp.due(n int, at timestamptz) returns void language sql as $$
+  update report_photos set process_status = 'pending', attempts = 0, next_attempt_at = at where id = pg_temp.p(n) $$;
+select pg_temp.due(9, b - interval '1 hour' + interval '1 minute') from bins; -- misma tanda, id mayor, llegó antes
+select pg_temp.due(8, b - interval '1 hour' + interval '2 minutes') from bins;
+select pg_temp.due(1, b - interval '30 minutes') from bins; -- tanda posterior, id menor
+create temp table claimed (turn serial, id uuid);
+insert into claimed (id) select id from claim_photos(1);
+insert into claimed (id) select id from claim_photos(1);
+insert into claimed (id) select id from claim_photos(1);
+select is((select array_agg(id order by turn) from claimed), array[pg_temp.p(8), pg_temp.p(9), pg_temp.p(1)],
+  'orden: tanda de next_attempt_at y después id, no la hora exacta');
+update report_photos set process_status = 'rejected' where id in (pg_temp.p(8), pg_temp.p(9));
+
+-- Backoff: tras el intento k, la siguiente fecha queda a 5, 15, 60 y 240 min (5.º: en 0, 5, 20, 80 y 320).
 create function pg_temp.backoff(prev int) returns interval language sql as $$
   update report_photos set process_status = 'pending', attempts = prev, next_attempt_at = now() where id = pg_temp.p(1);
   select * from claim_photos(1);
   select next_attempt_at - now() from report_photos where id = pg_temp.p(1) $$;
-select is(pg_temp.backoff(0), interval '1 minute', 'intento 1: 1 min');
-select is(pg_temp.backoff(1), interval '5 minutes', 'intento 2: 5 min');
-select is(pg_temp.backoff(2), interval '15 minutes', 'intento 3: 15 min');
-select is(pg_temp.backoff(3), interval '60 minutes', 'intento 4: 60 min');
+select is(pg_temp.backoff(0), interval '5 minutes', 'intento 1: 5 min');
+select is(pg_temp.backoff(1), interval '15 minutes', 'intento 2: 15 min');
+select is(pg_temp.backoff(2), interval '60 minutes', 'intento 3: 60 min');
+select is(pg_temp.backoff(3), interval '240 minutes', 'intento 4: 240 min');
 select is(pg_temp.backoff(4), interval '240 minutes', 'intento 5: 240 min');
+update report_photos set attempts = 2, next_attempt_at = now() where id = pg_temp.p(1);
+select is((select attempts::int from claim_photos(1)), 3, 'devuelve el intento ya contado');
+update report_photos set attempts = 5 where id = pg_temp.p(1);
 select is((select attempts::int from report_photos where id = pg_temp.p(1)), 5, 'cuenta el intento al reclamar');
 update report_photos set next_attempt_at = now() where id = pg_temp.p(1);
 select is((select count(*)::int from claim_photos(10)), 0, 'con 5 intentos no se vuelve a tomar');
@@ -127,6 +151,14 @@ update report_photos set process_status = 'rejected';
 update queued set n = (select count(*) from net.http_request_queue);
 select private.process_photos_tick();
 select is((select count(*) from net.http_request_queue), (select n from queued), 'sin fotos listas no llama');
+update report_photos set process_status = 'pending', attempts = 0, next_attempt_at = now() where id = pg_temp.p(3); -- aviso oculto
+update queued set n = (select count(*) from net.http_request_queue);
+select private.process_photos_tick();
+select is((select count(*) from net.http_request_queue), (select n from queued), 'foto de un aviso no público: no llama');
+update report_photos set process_status = 'rejected' where id = pg_temp.p(3);
+update report_photos set process_status = 'failed', attempts = 5, next_attempt_at = now() where id = pg_temp.p(1); -- aviso público
+select private.process_photos_tick();
+select is((select count(*) from net.http_request_queue), (select n from queued), 'foto sin intentos: no llama');
 select private.call_process_photo('?task=cleanup');
 select is((select url from net.http_request_queue order by id desc limit 1), 'http://fn.invalid/process-photo?task=cleanup', 'limpieza: misma función');
 
@@ -163,8 +195,8 @@ select pg_temp.public(1, 'lost', 1, 0, now() - interval '100 days');
 select pg_temp.done(1, 1);
 create temp table d as select now() - interval '100 days' as lost;
 create function pg_temp.cand(n int, k report_kind default 'sighted', cells int default 0,
-  after_loss interval default '1 day', author int default 2, model text default 'm1') returns boolean language sql as $$
-  select pg_temp.public(n, k, author, cells, (select lost from d) + after_loss);
+  after_loss interval default '1 day', author int default null, model text default 'm1') returns boolean language sql as $$
+  select pg_temp.public(n, k, coalesce(author, n), cells, (select lost from d) + after_loss);
   select pg_temp.done(n, n, 1, model);
   select pg_temp.matched(1, n) $$;
 
@@ -192,7 +224,8 @@ select is((select array_agg(right(other_report_id::text, 2)::int order by other_
 update matches set status = 'rejected' where other_report_id = pg_temp.r(10);
 select private.create_matches(pg_temp.r(1));
 select private.create_matches(pg_temp.r(10));
-select results_eq($$select count(*)::int, count(*) filter (where status = 'rejected')::int from matches$$,
+select results_eq($$select count(*)::int, count(*) filter (where status = 'rejected')::int from matches
+    where lost_report_id = pg_temp.r(1)$$,
   $$values (5, 1)$$, 'idempotente: ni duplica ni pisa la decisión');
 
 -- El otro aviso debe ser público y tener foto procesada.
@@ -210,6 +243,36 @@ select pg_temp.public(33, 'sighted', 1, 0, (select lost from d));
 select pg_temp.done(33, 33);
 select ok(not pg_temp.matched(32, 33), 'perdido que aún no es público: sin coincidencia');
 
+-- "Público" va en línea en match_reports: el mismo límite de tanda que private.is_public.
+delete from reports where id <> pg_temp.r(1);
+select pg_temp.public(34, 'sighted', 34, 0, (select lost from d));
+select pg_temp.public(35, 'sighted', 35, 0, (select lost from d));
+select pg_temp.age(34, date_bin('15 minutes', now(), timestamptz '2000-01-01Z') - interval '1 second');
+select pg_temp.age(35, date_bin('15 minutes', now(), timestamptz '2000-01-01Z'));
+select pg_temp.done(34, 34);
+select pg_temp.done(35, 35);
+select private.create_matches(pg_temp.r(1)); -- con las dos fotos ya procesadas
+select ok(pg_temp.matched(1, 34) and not pg_temp.matched(1, 35), 'público: la tanda anterior sí, la actual todavía no');
+
+-- Distancia con public_location, nunca con el punto exacto (delataría dónde está la casa).
+delete from reports;
+select pg_temp.public(1, 'lost', 1, 0, now() - interval '100 days', -0.0014); -- borde sur de su celda
+select pg_temp.done(1, 1);
+select ok(st_distance(a.location, b.location) > 10000 and st_distance(a.public_location, b.public_location) < 10000,
+    'el par está dentro de 10 km por celdas y fuera por punto exacto')
+  from reports a, (select st_setsrid(st_makepoint(-66.1575, -17.3955 + 30 * 0.003 + 0.0014), 4326)::geography as location,
+    st_setsrid(st_makepoint(-66.1575, -17.3955 + 30 * 0.003), 4326)::geography as public_location) b
+  where a.id = pg_temp.r(1);
+select pg_temp.public(36, 'sighted', 36, 30, (select lost from d), 0.0014);
+select pg_temp.done(36, 36);
+select ok(pg_temp.matched(1, 36), 'el límite de 10 km se mide entre celdas');
+select pg_temp.public(37, 'sighted', 37, 2, (select lost from d), -0.0014);
+select pg_temp.public(38, 'sighted', 38, 2, (select lost from d), 0.0014);
+select pg_temp.done(37, 37);
+select pg_temp.done(38, 38);
+select is((select score from matches where other_report_id = pg_temp.r(37)),
+  (select score from matches where other_report_id = pg_temp.r(38)), 'dos puntos de la misma celda: mismo score');
+
 -- Coseno = el máximo entre las fotos; distancia y tiempo bajan el score.
 delete from reports where id <> pg_temp.r(1);
 select pg_temp.public(40, 'sighted', 2, 30, (select lost from d) + interval '14 days');
@@ -223,14 +286,79 @@ select is((select score from matches where other_report_id = pg_temp.r(40)),
     from reports a, reports b where a.id = pg_temp.r(1) and b.id = pg_temp.r(40)),
   'máximo coseno entre fotos, decaimiento por 2 km y 14 días');
 
--- 10 mejores: 11 candidatos, el peor (el más lejano) queda fuera.
-delete from reports where id <> pg_temp.r(1);
-delete from report_photos;
-select pg_temp.public(50 + n, 'sighted', 2, n, (select lost from d)) from generate_series(0, 10) n;
-select pg_temp.done(50 + n, 50 + n) from generate_series(0, 10) n;
+-- Score: sube con una foto mejor mientras nadie haya decidido; la decisión no se toca.
+delete from reports;
+select pg_temp.public(1, 'lost', 1, 0, now() - interval '100 days');
 select pg_temp.done(1, 1);
+select pg_temp.public(n, 'sighted', n, 0, (select lost from d)) from unnest(array[41, 42]) n;
+select pg_temp.done(n, n, 2) from unnest(array[41, 42]) n; -- primera foto: nada que ver
+update matches set status = 'confirmed', decided_by = pg_temp.u(1), decided_at = '2026-01-01Z'
+  where other_report_id = pg_temp.r(42);
+create temp table before as select other_report_id, score from matches;
+select pg_temp.done(n + 100, n, 1, 'm1', 1) from unnest(array[41, 42]) n; -- segunda foto: idéntica
+select is((select score from matches where other_report_id = pg_temp.r(41)), 1::real, 'sugerida: sube al mejor score');
+select results_eq($$select status::text, decided_by, decided_at, score from matches where other_report_id = pg_temp.r(42)$$,
+  $$select 'confirmed', pg_temp.u(1), '2026-01-01Z'::timestamptz, score from before where other_report_id = pg_temp.r(42)$$,
+  'decidida: ni estado, ni autor, ni fecha, ni score');
+delete from report_photos where id = pg_temp.p(141);
+select private.create_matches(pg_temp.r(1));
+select is((select score from matches where other_report_id = pg_temp.r(41)), 1::real, 'un score peor no lo baja');
+
+-- Reapertura: cerrado u oculto al completar no genera coincidencias; al volver, sí.
+delete from reports where id <> pg_temp.r(1);
+select pg_temp.public(43, 'sighted', 43, 0, (select lost from d));
+select pg_temp.public(44, 'sighted', 44, 0, (select lost from d));
+select pg_temp.photo(43, 43);
+select pg_temp.photo(44, 44);
+update reports set status = 'closed' where id = pg_temp.r(43);
+update reports set hidden_at = now() where id = pg_temp.r(44);
+select pg_temp.complete(43);
+select pg_temp.complete(44);
+select ok(not pg_temp.matched(1, 43) and not pg_temp.matched(1, 44), 'cerrado u oculto: nada todavía');
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(43), 'role', 'authenticated')::text, true),
+  set_config('clarita.rid', pg_temp.r(43)::text, true);
+set local role authenticated; -- como lo hace la app: el trigger corre con sus propios permisos
+update reports set status = 'active' where id = current_setting('clarita.rid')::uuid;
+reset role;
+select set_config('request.jwt.claims', '', true); -- sin sesión: lo demás no cuenta para el tope
+select ok(pg_temp.matched(1, 43), 'su autor lo reabre: aparece la coincidencia');
+update reports set hidden_at = null where id = pg_temp.r(44);
+select ok(pg_temp.matched(1, 44), 'moderación lo muestra de nuevo: aparece la coincidencia');
+delete from matches;
+update reports set name = 'x', status = 'active' where id = pg_temp.r(43);
+select is((select count(*)::int from matches), 0, 'editar un aviso que ya estaba visible no recalcula');
+update reports set status = 'closed' where id = pg_temp.r(1);
+update reports set status = 'active' where id = pg_temp.r(1);
+select ok(pg_temp.matched(1, 43) and pg_temp.matched(1, 44), 'reabrir el perdido también');
+
+-- Un aviso por autor: 10 perdidos falsos en la misma celda no dejan fuera al dueño real, más lejano.
+delete from reports;
+select pg_temp.public(200 + n, 'lost', 50, 0, now() - interval '100 days') from generate_series(1, 10) n;
+select pg_temp.done(200 + n, 200 + n) from generate_series(1, 10) n;
+select pg_temp.public(220, 'lost', 51, 3, now() - interval '100 days'); -- el dueño real
+select pg_temp.done(220, 220);
+select pg_temp.public(230, 'sighted', 52, 0, (select lost from d));
+select pg_temp.done(230, 230);
+select is((select count(*)::int from matches where other_report_id = pg_temp.r(230)), 2, 'una coincidencia por autor de perdidos');
+select ok(pg_temp.matched(220, 230), 'el dueño real no queda fuera');
+-- Y al revés: 10 avistamientos de una misma sesión; de cada autor queda el mejor (ids al revés del score).
+delete from reports;
+select pg_temp.public(1, 'lost', 1, 0, now() - interval '100 days');
+select pg_temp.public(240 + n, 'sighted', 53, 11 - n, (select lost from d)) from generate_series(1, 10) n;
+select pg_temp.done(240 + n, 240 + n) from generate_series(1, 10) n;
+select pg_temp.public(260, 'sighted', 54, 15, (select lost from d));
+select pg_temp.done(260, 260);
+select pg_temp.done(1, 1);
+select results_eq($$select other_report_id from private.match_reports(pg_temp.r(1))$$,
+  $$values (pg_temp.r(250)), (pg_temp.r(260))$$, 'el mejor de cada autor, ordenados por score');
+
+-- 10 mejores: 11 autores; los ids van al revés de la cercanía, así que ordenar por id dejaría fuera otro.
+delete from reports where id <> pg_temp.r(1);
+select pg_temp.public(300 + n, 'sighted', 60 + n, 10 - n, (select lost from d)) from generate_series(0, 10) n;
+select pg_temp.done(300 + n, 300 + n) from generate_series(0, 10) n;
 select is((select count(*)::int from private.match_reports(pg_temp.r(1))), 10, 'match_reports devuelve 10');
-select ok(not exists (select 1 from private.match_reports(pg_temp.r(1)) where other_report_id = pg_temp.r(60)), 'el peor queda fuera');
+select is((select other_report_id from private.match_reports(pg_temp.r(1)) limit 1), pg_temp.r(310), 'primero el de mejor score');
+select ok(not exists (select 1 from private.match_reports(pg_temp.r(1)) where other_report_id = pg_temp.r(300)), 'el peor queda fuera');
 
 -- storage_cleanup ---------------------------------------------------------------------------------
 delete from reports;
@@ -242,6 +370,15 @@ create function pg_temp.row(n int, status process_status, pos int) returns void 
   insert into report_photos (report_id, position, storage_path, public_path, embedding, model_version, process_status)
   values (pg_temp.r(1), pos, 'pt-o' || n, case when status = 'done' then 'pt-d' || n end,
     case when status = 'done' then pg_temp.v(1) end, case when status = 'done' then 'm1' end, status) $$;
+-- A los 7 días se abandona: cada estado, a cada lado del límite.
+select pg_temp.public(n, 'lost', 1) from generate_series(2, 3) n;
+insert into report_photos (report_id, position, storage_path, process_status, created_at)
+select pg_temp.r(r), pos, 'pt-w' || r || pos, st::process_status, now() - age::interval
+from (values (2, 0, 'pending', '7 days 1 minute'), (2, 1, 'failed', '7 days 1 minute'), (2, 2, 'pending', '6 days 23 hours'),
+  (2, 3, 'failed', '6 days 23 hours')) v (r, pos, st, age);
+insert into report_photos (report_id, position, storage_path, public_path, embedding, model_version, process_status, created_at)
+values (pg_temp.r(3), 0, 'pt-w30', 'pt-wpub', pg_temp.v(1), 'm1', 'done', now() - interval '30 days');
+select pg_temp.obj('originals', 'pt-w2' || n, '8 days') from generate_series(0, 3) n;
 -- originales
 select pg_temp.row(1, 'pending', 0), pg_temp.row(2, 'failed', 1), pg_temp.row(3, 'done', 2), pg_temp.row(4, 'rejected', 3);
 select pg_temp.obj('originals', 'pt-o' || n, '25 hours') from generate_series(1, 6) n;
@@ -261,8 +398,11 @@ insert into flags (target_type, target_id, reporter_id, reason) values ('report'
 update flags set target_snapshot = '{"photos": ["pt-evidencia"]}';
 
 create temp table listed as select bucket_id, name from storage_cleanup() where name like 'pt-%';
+select results_eq($$select storage_path, process_status::text from report_photos where storage_path like 'pt-w%' order by 1$$,
+  $$values ('pt-w20', 'rejected'), ('pt-w21', 'rejected'), ('pt-w22', 'pending'), ('pt-w23', 'failed'), ('pt-w30', 'done')$$,
+  'pending y failed de más de 7 días pasan a rejected');
 select results_eq($$select name from listed where bucket_id = 'originals' order by 1$$,
-  array['pt-o3', 'pt-o4', 'pt-o5', 'pt-o6', 'pt-o8'],
+  array['pt-o3', 'pt-o4', 'pt-o5', 'pt-o6', 'pt-o8', 'pt-w20', 'pt-w21'],
   'originales: done/rejected/sin fila de más de 24 h y los encolados; nunca pending, failed, recientes ni reusados');
 select results_eq($$select name from listed where bucket_id = 'photos' order by 1$$,
   array['pt-en-cola', 'pt-huerfana'], 'derivadas: huérfanas de más de 1 h y encoladas; nunca citadas ni evidencia');

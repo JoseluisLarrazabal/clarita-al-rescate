@@ -24,7 +24,9 @@ Plan: [`../docs/plan-pipeline-v1.md`](../docs/plan-pipeline-v1.md). pg_cron revi
 cd supabase/functions/process-photo && deno test --allow-net --allow-env   # tests (Deno 2, servidores falsos)
 bash supabase/scripts/concurrency.sh                                       # carreras, con la base local arriba
 ```
-La prueba de punta a punta (cron → función → visión falsa → Storage) está en `scripts/e2e.ts`; los pasos, en su cabecera.
+La prueba de punta a punta (cron → función → servicio de visión real → Storage) está en `scripts/e2e.ts`; los pasos, en su cabecera.
+
+**Reintentos:** a los 0, 5, 20, 80 y 320 min. Las fallas generales (401, 403, 429, 503, sin conexión) no gastan intento y reintentan a los 15 min. A los 7 días una foto sin procesar pasa a `rejected` y se borra su original.
 
 Sin los secretos de Vault los trabajos no llaman a nadie. Sin las variables de la función, responde 401 (sin su secreto) o 500 sin gastar intentos.
 
@@ -42,11 +44,21 @@ Sin los secretos de Vault los trabajos no llaman a nadie. Sin las variables de l
 
 Orden de despliegue: `db push` → secretos de la función → `supabase functions deploy process-photo` (`config.jsonc` le pone `verify_jwt = false`: valida su propio secreto) → secretos de Vault al final, que es lo que enciende los trabajos.
 
-Fotos que agotaron los 5 intentos (hasta tener alerta, M4-05):
+**Nunca exponer el esquema `net`** (ni `vault` ni `cron`) en `api.schemas` ni en el panel: `pg_net` deja a `anon` leer `net.http_request_queue`, donde el secreto del cron pasa un instante.
+
+Vigilancia, hasta tener alerta (M4-05), en el editor SQL:
 
 ```sql
-select id, report_id, attempts, next_attempt_at from report_photos where process_status = 'failed' and attempts >= 5;
--- reintentar: update report_photos set attempts = 0, next_attempt_at = now() where id = '…';
+-- Fotos de avisos públicos sin procesar hace más de 1 hora (incluye las que agotaron intentos).
+select p.id, p.report_id, p.process_status, p.attempts, p.created_at, p.next_attempt_at
+from report_photos p join reports r on r.id = p.report_id
+where p.process_status in ('pending', 'failed') and private.is_public(r.status, r.hidden_at, r.public_after)
+  and greatest(p.created_at, r.public_after) < now() - interval '1 hour';
+-- reintentar (antes de los 7 días): update report_photos set attempts = 0, next_attempt_at = now() where id = '…';
+
+-- Llamadas del cron que no terminaron bien (pg_net guarda las respuestas unas horas).
+select id, created, status_code, timed_out, error_msg from net._http_response
+where status_code is distinct from 200 order by created desc limit 20;
 ```
 
 ## Nube (un proyecto free)
