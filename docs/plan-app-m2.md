@@ -82,8 +82,8 @@ Pantallas `app/entrar.tsx` y `app/perfil.tsx`, cuenta en "Mis avisos"; lógica e
 
 ## Necesita al CTO
 1. Cuenta de Supabase y proyecto activo, para probar contra la nube.
-2. `android.package` / `ios.bundleIdentifier`: no se puede cambiar después de publicar. Propuesta: `app.claritaalrescate`.
-3. Credenciales OAuth de Google y un SMTP para los códigos: el correo integrado de Supabase es solo para pruebas.
+2. ~~Identificador de la app~~: `app.claritaalrescate` en Android e iOS, aprobado por el CTO el 2026-12-23. No se puede cambiar después de publicar.
+3. Credenciales OAuth de Google y un SMTP para los códigos. El CTO acepta (2026-12-23) seguir por ahora sin SMTP: en la nube solo recibe códigos el equipo del proyecto. **Hace falta antes de abrir la beta.**
 4. Dominio para universal links y la web pública, o quedarse con la URL de Supabase.
 
 ## Verificación por PR

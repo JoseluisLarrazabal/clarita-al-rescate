@@ -21,4 +21,4 @@
 - **Fotos de celular (Tulum, 23 perros callejeros):** DINOv2 con recorte llega a Recall@10 0,48 (0,31–0,65) solo con la foto, por debajo de la meta de 0,6. Con distancia y tiempo, 0,67 (0,50–0,83).
 - **Lugar y fecha pesan más de lo previsto:** sin mirar la foto aciertan 0,86 en el top 10, porque esos perros reaparecen a unos 23 m. Un perro perdido se mueve más, así que es un techo. Consecuencia para el producto: la lista de avisos cercanos y recientes es una función principal, no un plan B, y la foto sirve sobre todo para ordenarla (Recall@1 de 0,20 a 0,38). Los pesos del híbrido se calibran con datos de Cochabamba.
 - **MegaDescriptor queda como referencia:** su ficha dice CC BY-NC 4.0 (no comercial) y rinde menos en esta prueba.
-- El modelo definitivo se decide en el gate M0 (CLA-28) con el set de Cochabamba.
+- El modelo definitivo se decide en el gate M0 (CLA-28), durante el piloto y con fotos de usuarios (ADR-0008).
