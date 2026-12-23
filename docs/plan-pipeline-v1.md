@@ -17,15 +17,19 @@ Costo: el dueño no ve candidatos al instante por esta vía. Los "candidatos inm
 | Pieza | Qué hace |
 |---|---|
 | `claim_photos(n)` SQL, solo `service_role` | Toma hasta `n` fotos `pending`/`failed` de avisos públicos con `next_attempt_at <= now()` y `attempts < 5`, con `for update skip locked`. Suma el intento y corre `next_attempt_at` con backoff (1, 5, 15, 60, 240 min) **antes** de procesar: si la función muere, el reintento ya está programado |
-| Edge Function `process-photo` | La llama el cron. Por foto: baja el original, llama a `/embed`, sube la derivada a `photos/<uuid>.webp`, llama a `complete_photo`, borra el original |
+| Edge Function `process-photo` | La llama el cron. Por foto, en serie: baja el original, llama a `/embed`, sube la derivada a `photos/<uuid>.webp`, llama a `complete_photo`, borra el original |
 | `complete_photo(...)` SQL, solo `service_role` | En una transacción: guarda bbox, embedding, `model_version`, `public_path` y estado; crea coincidencias. Devuelve false si la fila ya no existe o ya está `done`, y entonces la función borra la derivada que subió |
 | `create_matches(report_id)` SQL, interna | Usa `match_reports`; `on conflict do nothing` |
 | `match_reports(report_id)` SQL, interna | Filtros y score, abajo |
 | `pg_cron` + `pg_net` | Un trabajo por minuto que llama a la función **solo si hay fotos listas**. Otro por hora para limpiar Storage según `plan-storage-v1.md`. URL y secreto en Vault |
 
-**Foto sin perro** (`rejected` del servicio de visión): ADR-0003 dice avisar y no bloquear. La foto se publica igual (hay derivada), sin embedding, y no participa en coincidencias. Hoy el esquema exige embedding para `done`; se usa el estado `rejected` con `public_path`, y la salida pública muestra `done` y `rejected`. Moderar contenido inapropiado es M3-06.
+**Foto sin perro:** ADR-0003 dice avisar y no bloquear. El servicio de visión devuelve `bbox: null` y el embedding de la foto completa, igual que en el benchmark. La foto queda `done`, se publica y participa en coincidencias con el score que le toque. La app puede avisar porque `bbox` es null.
 
-**El servicio de visión devuelve también la derivada** (WebP, lado mayor 1080, sin EXIF, ≤ 200 KB): ya tiene la imagen decodificada, y las Edge Functions no traen librería de imágenes.
+**`rejected`** queda para lo que nunca va a funcionar: 413, 415 y 422 del servicio de visión. No se reintenta, no se publica y el original se borra. Lo demás (401, 5xx, tiempo agotado, red) es `failed` y se reintenta.
+
+**El servicio de visión devuelve también la derivada** (WebP en base64, lado mayor ≤ 1080, sin metadatos, ≤ 200 KB): ya tiene la imagen decodificada, y las Edge Functions no traen librería de imágenes.
+
+**Una foto a la vez por llamada:** el servicio atiende una inferencia por instancia. La función procesa su lote en serie, con tiempo límite por foto, y para antes de agotar su propio tiempo.
 
 ## Coincidencias
 - Pares: `lost` con `sighted` o `sheltered`. `community` no participa: no está perdido.
