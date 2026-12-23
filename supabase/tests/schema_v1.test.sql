@@ -22,6 +22,7 @@ create function pg_temp.v(a int, b int default 0) returns vector language sql as
 select pg_temp.mk_user(1);
 select pg_temp.mk_user(2);
 delete from reports; -- fuera el seed: los máximos y conteos deben ser solo de este test
+delete from flags; -- sobreviven al borrado de avisos: fuera las de pruebas manuales
 
 -- RLS y grants: ninguna relación ni función de public es accesible para anon/authenticated
 select is((select count(*)::int from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'), 10, '10 tablas en public');

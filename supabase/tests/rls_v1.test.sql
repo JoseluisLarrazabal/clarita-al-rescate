@@ -16,6 +16,7 @@ create function pg_temp.mkr(n int, author text, k report_kind, lat float8, lon f
 
 select pg_temp.mk_user(1); select pg_temp.mk_user(2); select pg_temp.mk_user(3, true); select pg_temp.mk_user(4); select pg_temp.mk_user(5);
 delete from reports; -- fuera el seed
+delete from flags; -- sobreviven al borrado de avisos: fuera las de pruebas manuales
 update profiles set whatsapp = '+59100000011' where id = 'b1000000-0000-4000-8000-000000000001'; -- A con WhatsApp; D no
 
 -- Avisos: lat/lon alrededor de -17.3938, -66.1570 (R1 y R7 en la misma celda, distinto punto exacto).
