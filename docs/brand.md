@@ -61,13 +61,18 @@ Fuente única de los textos de la app. Tuteo, frases cortas, sin signos de excla
 | Alertas | Todavía no tienes alertas. Elige una zona y te avisamos cuando alguien publique cerca. | Elegir zona |
 | Solicitudes de contacto | Nadie te escribió todavía. Compartir el aviso ayuda. | Compartir |
 
+Cerca, con un filtro de estado o de fecha activo: **No hay avisos con estos filtros.** Acción: **Quitar filtros**.
+
+La acción de Cerca sin filtro es **Ampliar la zona** mientras no exista "Vi un perrito" (provisional).
+
 "Te avisamos si aparece" solo se muestra si la persona tiene un aviso de perdido y las notificaciones activas. Si no, el texto termina en "por ahora".
 
 ### Permisos (antes del cuadro del sistema)
 | Permiso | Texto | Si dice que no |
 |---|---|---|
 | Cámara | Necesitamos la cámara para tomar la foto del perrito. | Puedes elegir una foto de tu galería. |
-| Ubicación | Usamos tu ubicación para mostrar dónde lo viste. Los demás solo ven una zona aproximada. | Elige el lugar en el mapa. |
+| Ubicación, al buscar | Usamos tu ubicación para mostrarte los avisos cercanos. Los demás no la ven. | Sin permiso de ubicación. Elige tu zona de la lista. |
+| Ubicación, al publicar | Usamos tu ubicación para mostrar dónde lo viste. Los demás solo ven una zona aproximada. | Sin permiso de ubicación. Elige tu zona de la lista. |
 | Notificaciones | Te avisamos si aparece un perrito parecido al tuyo. | Puedes activarlas después en Alertas. |
 
 ### Errores (qué pasó y qué hacer)
@@ -76,6 +81,14 @@ Fuente única de los textos de la app. Tuteo, frases cortas, sin signos de excla
 | Sin señal al publicar | No hay señal. Guardamos tu aviso y se subirá cuando vuelva. |
 | Falla al subir la foto | La foto no se subió. Lo volvemos a intentar en un momento. |
 | Falla al cargar | No pudimos cargar los avisos. Revisa tu conexión y vuelve a intentar. |
+| Sin señal, sin nada cargado | No hay señal. Los avisos se cargarán cuando vuelva. En el detalle: No hay señal. El aviso se cargará cuando vuelva. |
+| Sin señal, con avisos en pantalla | No hay señal. Puede que falten avisos nuevos. |
+| Falla al actualizar | No pudimos actualizar. |
+| Falla al cargar un aviso | No pudimos cargar el aviso. Revisa tu conexión y vuelve a intentar. |
+| Sin señal, con un aviso en pantalla | No hay señal. Puede que este aviso haya cambiado. |
+| Permiso de ubicación bloqueado | El permiso de ubicación está desactivado. Actívalo en los ajustes o elige tu zona de la lista. |
+| Ubicación del teléfono apagada | La ubicación del teléfono está apagada. Enciéndela o elige tu zona de la lista. |
+| No se encontró la ubicación | No pudimos encontrar tu ubicación. Vuelve a intentar o elige tu zona de la lista. |
 | No se ve un perro | No vemos un perro en la foto. ¿La subes igual? |
 | Tope de avisos | Publicaste 10 avisos en la última hora. Espera un poco para publicar otro. |
 | Aviso que ya no está | Este aviso ya no está disponible. |
@@ -83,8 +96,14 @@ Fuente única de los textos de la app. Tuteo, frases cortas, sin signos de excla
 | Solicitud que no se pudo enviar | No pudimos enviar tu solicitud. Puede que el aviso ya esté cerrado. |
 | Aceptar sin WhatsApp guardado | Agrega tu WhatsApp para poder aceptar. Solo lo verá la persona que aceptes. |
 
+Junto a "No pudimos actualizar." va siempre el botón **Volver a intentar**. La paginación de Cerca usa el botón **Ver más**.
+
+### Atribución
+En la hoja de zonas, como enlace a openstreetmap.org/copyright: **Zonas: © colaboradores de OpenStreetMap**
+
 ### Privacidad y contacto
 - Al publicar: **Los demás ven una zona aproximada, nunca el punto exacto.**
+- En el detalle de un aviso: **Es una zona aproximada, nunca el punto exacto.**
 - Avistamiento publicado: **Listo. Se verá en unos 45 minutos: esperamos un rato para cuidar al perrito.**
 - Perdido o en refugio publicado: **Listo. Se verá en unos minutos.**
 - Al aceptar un contacto: **Vas a compartir tu WhatsApp con esta persona. Si cierras el aviso, deja de verlo en la app.**
