@@ -42,6 +42,6 @@ Push: "Un perrito parecido a Toby. Lo vieron a 1,2 km." (sin hora: el avistamien
 - Procesando foto: skeleton + "Buscando perritos parecidos…" (nunca bloquea publicar).
 - Sin candidatos: "Nada parecido por ahora. Te avisamos si aparece."
 - Sin permisos de ubicación: elegir barrio manualmente.
-- Error de subida: reintento automático + "Se subirá cuando tengas señal".
+- Error de subida: reintento automático + "Se subirá cuando abras la app con señal".
 
 Textos definitivos: [`brand.md`](brand.md), sección Microcopy.
