@@ -13,8 +13,8 @@ const tab = (title: string, Icon: LucideIcon, accessibilityLabel = title) => ({
 export default function TabsLayout() {
   const { fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  // La barra crece con la letra del sistema: con texto grande la etiqueta usa dos líneas.
-  const lines = fontScale > 1.3 ? 2 : 1;
+  // Con letra agrandada "Mis avisos" no entra en una línea y la barra reserva dos.
+  const lines = fontScale > 1 ? 2 : 1;
   const height = 44 + typography.size.meta[1] * fontScale * lines + insets.bottom;
 
   return (
@@ -31,10 +31,12 @@ export default function TabsLayout() {
           boxShadow: elevation.bar,
         },
         // El activo se distingue por color y también por peso de letra.
+        // Solo se parte entre palabras; lo que no entra se achica, sin puntos suspensivos.
         tabBarLabel: ({ focused, color: tint, children }) => (
           <Text
-            numberOfLines={lines}
-            className={`text-center text-meta ${focused ? "font-text-bold" : "font-text"}`}
+            numberOfLines={children.includes(" ") ? lines : 1}
+            adjustsFontSizeToFit
+            className={`self-stretch text-center text-meta ${focused ? "font-text-bold" : "font-text"}`}
             style={{ color: tint }}
           >
             {children}

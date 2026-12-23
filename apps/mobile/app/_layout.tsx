@@ -60,6 +60,11 @@ export default function RootLayout() {
           headerShadowVisible: false,
           headerTitleStyle: { fontFamily: typography.family.display },
           headerStyle: { backgroundColor: color.bg },
+          headerBackButtonDisplayMode: "minimal",
+          // iOS: VoiceOver y el menú del botón leen este título; sin él leen "(tabs)".
+          headerBackTitle: "Volver",
+          // Con la fuente del tema, iOS anterior a 26 ignora "minimal" y muestra el título.
+          headerBackTitleStyle: { fontFamily: "System" },
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
