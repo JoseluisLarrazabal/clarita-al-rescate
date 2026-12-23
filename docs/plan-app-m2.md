@@ -34,7 +34,7 @@ Hecha (`20261223200000_app_v1.sql`). Llamadas, ejemplos y códigos de error: [`.
 
 ## Decisiones de la app
 - **Datos:** `supabase-js` + TanStack Query. Respuestas validadas con Zod en el borde. Leer no crea sesión; la sesión anónima nace al publicar, no al abrir la app (el backlog decía "al abrir"): menos usuarios fantasma y menos datos guardados de quien solo mira.
-- **Sesión guardada** en AsyncStorage, como indica Supabase, con `android:allowBackup=false` para que no salga en la copia de Google.
+- **Sesión guardada** en AsyncStorage, como indica Supabase, con `android:allowBackup=false` para que no salga en la copia de Google. Un error pasajero al renovar no la borra (ver "Publicar avistamiento").
 - **Ubicación:** se pide al tocar "Usar mi ubicación", con explicación antes del aviso del sistema. Sin permiso: elegir zona de una lista fija de Cochabamba. La búsqueda manda el centro redondeado a 3 decimales (unos 110 m): el servidor no necesita más.
 - **Cola sin red:** un avistamiento a la vez en almacenamiento local, con la foto copiada al directorio de la app. Se envía al publicar, al volver la app al frente y al recuperar la señal. Se borra al confirmarse. Sin tarea en segundo plano en el MVP: el texto no promete más ("Se subirá cuando tengas señal" pasa a "Se subirá cuando abras la app con señal").
 - **Foto:** cámara o galería, reducida a 1600 px y JPEG 80 en el teléfono, sin EXIF. La ubicación nunca se lee del EXIF.
@@ -42,6 +42,20 @@ Hecha (`20261223200000_app_v1.sql`). Llamadas, ejemplos y códigos de error: [`.
 - **Mapa:** MapLibre con teselas de OpenFreeMap, sin clave ni tarjeta. No corre en Expo Go: necesita build propio. Elegir punto en F1 y F2 usa GPS o zona de la lista hasta que haya mapa.
 - **Sin perro en la foto:** el aviso de F1 llega después, en Mis avisos, porque la foto se procesa al hacerse público el aviso.
 - **Candidatos inmediatos** de F1 y F2: dependen de buscar con foto (gate). Hasta entonces, el texto es "Te avisamos si aparece uno parecido".
+
+## Publicar avistamiento (fila 3, hecha 2026-12-23)
+Pantalla `app/vi.tsx`; cola en `lib/outbox.ts`; la decisión "error a siguiente paso" y la forma del registro, en `packages/shared/src/queue.ts` (con tests).
+- **Entrada:** botón fijo "Vi un perrito" bajo la lista de Cerca, no flotante: no tapa tarjetas ni la barra.
+- **Cámara y ubicación solas** solo si el permiso ya estaba dado. La ubicación se pide **con la foto en mano**: con la cámara encima la app no está a la vista y Android no entrega la posición (comprobado: fallaba).
+- **Uno a la vez:** con un aviso pendiente no se carga otro hasta enviarlo o descartarlo. `enqueue` recibe el `client_ref` que se corrige y no reemplaza otro pendiente; el doble toque no abre dos formularios (`router.navigate`).
+- **Reintentos:** dos intentos como mucho por envío. "fix" (la base lo rechaza) no se reintenta solo; se corrige con el mismo `client_ref`. Solo el id devuelto por `publish_report` confirma: un 204 o un 200 vacío se reintentan.
+- **Sesión:** solo se crea otra si la guardada está muerta o la base dice que el usuario no existe (`23503`). auth-js borra la sesión ante casi cualquier error al renovar que no sea red, 500–504 o 520–530 (429, 402, 403, proyecto pausado…), con solo abrir la app; por eso `lib/supabase.ts` usa un `fetch` propio que, al renovar, deja pasar únicamente un token o un código de sesión muerta y convierte lo demás en 503. El mismo `fetch` pone un tope de 15 s a todo Auth. Costo: ante un 429, auth-js reintenta unas 8 veces en 30 s. Leer avisos usa otro cliente, siempre sin sesión (`reader`): no espera esos reintentos y la zona buscada no va junto con la identidad.
+- **Descartar perdura:** primero se guarda `discarding` en el registro y después se toca la red; con esa marca nunca se publica y el borrado se termina al volver la señal o al reabrir. Si ya se había llamado a `publish_report`, se borra en la base por `client_ref`; si se intentó con otra identidad, se avisa que no se puede confirmar. Las escrituras del registro van en fila para que el envío en curso no pise la marca.
+- **Guardar:** cada foto tiene nombre propio; la anterior y la temporal se borran recién después de escribir el registro. Sin registro, la carpeta de fotos se vacía; si el disco no se puede leer, no se envía ni se escribe encima hasta leerlo.
+- **Punto exacto:** al publicar solo vale una posición guardada de hasta 15 s y 50 m (Cerca sigue con 2 min y 500 m).
+- **En el teléfono:** el registro lleva el punto exacto, en el almacenamiento privado de la app y sin copia de Google (`allowBackup=false`); no se escribe en logs ni en rutas.
+- **Tests:** `apps/mobile/lib/*.test.mjs` (`node --test`) corren la cola, la sesión y la foto con el supabase-js real y el teléfono y el servidor simulados en `lib/testing/`.
+- **Límites conocidos:** si Android mata la app con la cámara abierta se pierde esa foto (no se usa `getPendingResultAsync`); la lista de Cerca no se refresca sola al publicar (el aviso tarda ~45 min en verse); si la sesión muere justo después de una respuesta perdida, el reintento publica con la identidad nueva y puede quedar duplicado.
 
 ## Necesita al CTO
 1. Cuenta de Supabase y proyecto activo, para probar contra la nube.

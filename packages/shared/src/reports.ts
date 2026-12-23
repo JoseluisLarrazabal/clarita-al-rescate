@@ -147,9 +147,9 @@ export const kindExplanation: Record<ReportKind, string> = {
   community: "Vive en el barrio y los vecinos lo cuidan. No está perdido.",
 };
 
-const sizes = { small: "Pequeño", medium: "Mediano", large: "Grande" };
+export const sizeNames = { small: "Pequeño", medium: "Mediano", large: "Grande" };
 const sexes = { male: "Macho", female: "Hembra", unknown: null };
-const colorNames = {
+export const colorNames = {
   black: "negro",
   white: "blanco",
   brown: "café",
@@ -165,7 +165,7 @@ export function dogTraits(report: Pick<ReportDetail, "size" | "sex" | "colors" |
   const names = (report.colors ?? []).map((color) => colorNames[color]);
   const colors = names.length > 1 ? `${names.slice(0, -1).join(", ")} y ${names.at(-1)}` : (names[0] ?? "");
   const traits: [string, string | null | undefined][] = [
-    ["Tamaño", report.size && sizes[report.size]],
+    ["Tamaño", report.size && sizeNames[report.size]],
     ["Color", colors.charAt(0).toUpperCase() + colors.slice(1)],
     ["Sexo", report.sex && sexes[report.sex]],
     ["Collar", report.has_collar === null ? null : report.has_collar ? "Sí" : "No"],

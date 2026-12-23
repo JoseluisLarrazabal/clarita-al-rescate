@@ -15,15 +15,25 @@ type Props = {
   onChoose: (zone: Zone) => void;
   location: ReturnType<typeof useLocate>;
   onUseLocation: () => void;
+  /** Para qué se pide la ubicación, antes del cuadro del sistema. */
+  explanation?: string;
 };
 
-export function ZoneSheet({ visible, onClose, selected, onChoose, location, onUseLocation }: Props) {
+export function ZoneSheet({
+  visible,
+  onClose,
+  selected,
+  onChoose,
+  location,
+  onUseLocation,
+  explanation = textos.permisoUbicacion,
+}: Props) {
   const problem = location.problem ? problemaUbicacion[location.problem] : null;
   useAnnounce(visible ? problem : null);
 
   return (
     <Sheet visible={visible} onClose={onClose} title="Elegir zona">
-      <Text className="font-text text-body text-ink-2">{problem ?? textos.permisoUbicacion}</Text>
+      <Text className="font-text text-body text-ink-2">{problem ?? explanation}</Text>
       {location.problem === "blocked" ? (
         <Button
           variant="secondary"

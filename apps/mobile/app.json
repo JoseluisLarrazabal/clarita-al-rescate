@@ -35,6 +35,14 @@
       ],
       "expo-image",
       [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Usamos la cámara para tomar la foto del perrito que viste.",
+          "photosPermission": "Usamos la foto que elijas para publicar tu aviso.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Usamos tu ubicación para mostrarte avisos cercanos y marcar dónde viste a un perrito. Los demás solo ven una zona aproximada.",

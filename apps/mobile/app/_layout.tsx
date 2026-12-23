@@ -14,6 +14,9 @@ import { useEffect } from "react";
 
 import { CenterProvider } from "../lib/center";
 import { queryClient } from "../lib/query";
+import { textos } from "../lib/textos";
+// Se importa aquí para que la cola envíe lo pendiente desde que la app abre.
+import "../lib/outbox";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -75,6 +78,7 @@ export default function RootLayout() {
           >
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="a/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="vi" options={{ title: textos.viUnPerrito }} />
             <Stack.Screen name="+not-found" options={{ title: "" }} />
             <Stack.Screen name="catalogo" options={{ title: __DEV__ ? "Catálogo" : "" }} />
           </Stack>
