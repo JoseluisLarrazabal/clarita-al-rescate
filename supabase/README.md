@@ -17,6 +17,50 @@ Si `db:start` no encuentra la imagen `postgrest:vX`: `supabase link` guarda en `
 Sesiones anónimas: activas solo en local (`config.jsonc`); en la nube siguen apagadas hasta tener CAPTCHA (M3). Por eso **no se usa `supabase config push`**: subiría esa opción y la confirmación de correo desactivada.
 Studio: http://127.0.0.1:55323. Cambiar el esquema = nueva migración (`pnpm exec supabase migration new <nombre>`), luego `db:reset` y `db:types`.
 
+## Pipeline de fotos (`process-photo`)
+Plan: [`../docs/plan-pipeline-v1.md`](../docs/plan-pipeline-v1.md). pg_cron revisa cada minuto si hay fotos de avisos ya públicos y, solo entonces, llama a la función con pg_net; la función llama al servicio de visión y guarda con `complete_photo`. Cada hora la misma función (`?task=cleanup`) limpia Storage. No hay webhook.
+
+```
+cd supabase/functions/process-photo && deno test --allow-net --allow-env   # tests (Deno 2, servidores falsos)
+bash supabase/scripts/concurrency.sh                                       # carreras, con la base local arriba
+```
+La prueba de punta a punta (cron → función → servicio de visión real → Storage) está en `scripts/e2e.ts`; los pasos, en su cabecera.
+
+**Reintentos:** a los 0, 5, 20, 80 y 320 min. Las fallas generales (401, 403, 429, 503, sin conexión) no gastan intento y reintentan a los 15 min. A los 7 días una foto sin procesar pasa a `rejected` y se borra su original.
+
+Sin los secretos de Vault los trabajos no llaman a nadie. Sin las variables de la función, responde 401 (sin su secreto) o 500 sin gastar intentos.
+
+**En la nube hay que crear** (nombres; los valores nunca van al repo):
+
+| Dónde | Nombre | Qué es |
+|---|---|---|
+| Secreto de la función | `PROCESS_PHOTO_SECRET` | Lo que el cron manda como `Authorization: Bearer`. Aleatorio, p. ej. `openssl rand -hex 32` |
+| Secreto de la función | `VISION_URL` | URL base del servicio de visión, sin `/embed` |
+| Secreto de la función | `VISION_SECRET` | El mismo que tiene el servicio de visión |
+| Vault | `process_photo_url` | URL completa de la función (`…/functions/v1/process-photo`) |
+| Vault | `process_photo_secret` | El mismo valor que `PROCESS_PHOTO_SECRET` |
+
+`SUPABASE_URL` y la clave secreta las pone la plataforma. Los secretos de la función se cargan con `supabase secrets set --env-file <archivo fuera del repo>`; los de Vault, en el panel (Vault) o con `select vault.create_secret('<valor>', '<nombre>')` desde el editor SQL.
+
+Orden de despliegue: `db push` → secretos de la función → `supabase functions deploy process-photo` (`config.jsonc` le pone `verify_jwt = false`: valida su propio secreto) → secretos de Vault al final, que es lo que enciende los trabajos.
+
+**Nunca exponer el esquema `net`** (ni `vault` ni `cron`) en `api.schemas` ni en el panel: `pg_net` deja a `anon` leer `net.http_request_queue`, donde el secreto del cron pasa un instante.
+
+Vigilancia, hasta tener alerta (M4-05), en el editor SQL:
+
+```sql
+-- Fotos de avisos públicos sin procesar hace más de 1 hora (incluye las que agotaron intentos).
+select p.id, p.report_id, p.process_status, p.attempts, p.created_at, p.next_attempt_at
+from report_photos p join reports r on r.id = p.report_id
+where p.process_status in ('pending', 'failed') and private.is_public(r.status, r.hidden_at, r.public_after)
+  and greatest(p.created_at, r.public_after) < now() - interval '1 hour';
+-- reintentar (antes de los 7 días): update report_photos set attempts = 0, next_attempt_at = now() where id = '…';
+
+-- Llamadas del cron que no terminaron bien (pg_net guarda las respuestas unas horas).
+select id, created, status_code, timed_out, error_msg from net._http_response
+where status_code is distinct from 200 order by created desc limit 20;
+```
+
 ## Nube (un proyecto free)
 Un solo proyecto, `clarita-al-rescate` (Free, sa-east-1): la org ya usa el otro cupo free (ADR-0007, actualización 2026-12-10). Hace de staging hasta la beta y será prod; staging y prod se separan en M4.
 

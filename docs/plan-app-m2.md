@@ -18,7 +18,7 @@ Escrito por el agente el 2026-12-23 bajo el objetivo del CTO de avanzar sin paus
 - **`publish_report(...)`**: crea aviso, atributos y fotos en una transacción y devuelve el id. `security invoker`: valen los mismos permisos, políticas y topes de hoy. Lleva `client_ref uuid`, único por autor: si la respuesta se pierde y la cola reintenta, devuelve el aviso ya creado en vez de duplicarlo ni gastar otro cupo de la hora. Las fotos se suben antes; si nunca se publica, la limpieza de 24 h las borra.
 - **`search_reports`**: parámetro `seen_since` (el filtro de fecha tiene que ir en la base porque hay paginación).
 - **`closed_at`** en `reports`, puesta por la base al cambiar `status`. Un aviso reunido no se reabre.
-- **`report_matches(report_id)`**: solo para el autor del aviso perdido. Devuelve las columnas públicas del otro aviso más `similarity` en dos niveles (`high`, `medium`); nunca el score. Umbrales sin calibrar.
+- **`report_matches(report_id)`**: solo para el autor del aviso perdido. Devuelve las columnas públicas del otro aviso más `similarity` en dos niveles (`high`, `medium`); nunca el score ni `created_at` del par. Un solo aviso por autor: 10 avistamientos falsos de una cuenta no deben tapar al bueno. Umbrales sin calibrar.
 - **`decide_match(match_id, is_same)`**: solo el autor del perdido, solo desde `suggested`. Rechazado = deja de salir.
 - Todo con pgTAP por rol, como en `rls_v1`.
 

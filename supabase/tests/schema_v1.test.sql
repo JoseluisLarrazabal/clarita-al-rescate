@@ -37,7 +37,7 @@ create function pg_temp.open_fns(roles text[], pat text) returns int language sq
 -- La apertura real (CLA-22) se prueba en rls_v1.test.sql; aquí: anon sin tablas y lo nuevo nace cerrado.
 select is(pg_temp.open_rels(array['anon'], '%'), 0, 'anon sin acceso a tablas, vistas ni secuencias');
 select is(pg_temp.open_fns(array['anon'], '%'), 2, 'anon solo con execute en search_reports y get_report');
-select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace), 8, 'hay 8 funciones que comprobar');
+select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace), 11, 'hay 11 funciones que comprobar');
 -- Default privileges (H): objetos creados después también nacen cerrados.
 create table public.zz_probe (id int);
 create sequence public.zz_probe_seq;
