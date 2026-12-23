@@ -1,11 +1,11 @@
 import { color, status } from "@clarita/shared/tokens";
 import { CircleAlert } from "lucide-react-native";
-import { useId, useState } from "react";
+import { useId, useState, type ComponentRef, type Ref } from "react";
 import { Platform, Text, TextInput, View, type TextInputProps } from "react-native";
 
 import { useAnnounce } from "./useAnnounce";
 
-type Props = TextInputProps & { label: string; help?: string; error?: string };
+type Props = TextInputProps & { label: string; help?: string; error?: string; ref?: Ref<ComponentRef<typeof TextInput>> };
 
 export function Input({ label, help, error, editable = true, onFocus, onBlur, ...props }: Props) {
   const [focused, setFocused] = useState(false);

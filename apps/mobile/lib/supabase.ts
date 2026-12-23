@@ -104,5 +104,25 @@ export async function ensureSession(): Promise<string> {
   return signing;
 }
 
+// El tope cubre hasta tener la respuesta entera. Lo que siga en vuelo no hace daño: la ruta y el
+// client_ref son los mismos en el reintento.
+export async function withTimeout<T>(run: (signal: AbortSignal) => PromiseLike<T>, ms = 15_000): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      run(controller.signal),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(new Error("timeout"));
+        }, ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Foto derivada del bucket público "photos". */
 export const photoUrl = (path: string) => supabase?.storage.from("photos").getPublicUrl(path).data.publicUrl ?? null;

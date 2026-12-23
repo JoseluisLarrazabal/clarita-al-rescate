@@ -79,6 +79,8 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="a/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="vi" options={{ title: textos.viUnPerrito }} />
+            <Stack.Screen name="entrar" options={{ title: textos.entrar }} />
+            <Stack.Screen name="perfil" options={{ title: "Tu perfil" }} />
             <Stack.Screen name="+not-found" options={{ title: "" }} />
             <Stack.Screen name="catalogo" options={{ title: __DEV__ ? "Catálogo" : "" }} />
           </Stack>

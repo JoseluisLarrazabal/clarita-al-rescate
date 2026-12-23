@@ -127,6 +127,41 @@ Solo se envía con la app abierta: ningún texto promete envío en segundo plano
 | Descartado uno que sí se publicó | Ese aviso ya se había publicado. Lo borramos. | Entendido |
 | Registro local roto | No pudimos recuperar el aviso que quedó sin enviar. Créalo de nuevo. | Entendido |
 
+### Cuenta y perfil
+| Caso | Texto | Acciones |
+|---|---|---|
+| Mis avisos, sin cuenta | Con una cuenta podrás publicar a tu perrito perdido y compartir tu WhatsApp solo con quien aceptes. Te mandamos un código al correo, sin contraseña. | Entrar con mi correo |
+| Pedir el código | Te mandamos un código de 6 números a tu correo. No necesitas contraseña. | Enviarme el código |
+| Escribir el código | Escribe el código que mandamos a {correo}. Si no llega, revisa el correo no deseado. | Entrar · Reenviar código · Cambiar correo |
+| Espera para reenviar | Puedes pedir otro en {n} s. / Ya puedes pedir otro código. | |
+| Código incompleto | Escribe los 6 números del código. | |
+| Entró | Listo, entraste a tu cuenta. | |
+| El correo ya tiene cuenta (título) | Ese correo ya está registrado | Seguir aquí · Entrar a esa cuenta |
+| El correo ya tiene cuenta (detalle) | Si entras a esa cuenta, los avisos que publicaste sin cuenta en este teléfono no pasan a ella y ya no podrás cambiarlos ni borrarlos. Para conservarlos, usa otro correo. | |
+| Cambiar de cuenta o salir con un aviso en cola | Primero envía o descarta tu aviso sin enviar. Después puedes cambiar de cuenta o cerrar sesión. | |
+| La identidad cambió mientras esperaba el código | Pasó algo en este teléfono desde que pediste el código. Pide uno nuevo. | |
+| WhatsApp, quién lo ve | Solo lo verá la persona que aceptes. | |
+| WhatsApp, ayuda | Celular de Bolivia, 8 números. De otro país, empieza con +. Para borrarlo, deja el campo vacío. | |
+| WhatsApp mal escrito | Escribe 8 números que empiecen en 6 o 7. De otro país, empieza con + y su código. | |
+| Dato vacío | Sin agregar | |
+| Perfil | Cargando tu perfil… · Guardamos tus datos. | Editar · Guardar |
+| Perfil que no carga | No pudimos cargar tu perfil. Revisa tu conexión y vuelve a intentar. | Volver a intentar |
+| Cuenta sin señal | No hay señal. Veremos tu cuenta cuando vuelva. | |
+| Cerrar sesión | ¿Cerrar sesión? Este teléfono deja de mostrar tu cuenta. Tus avisos no se borran. Para volver a entrar te mandamos un código al correo. | Seguir aquí · Cerrar sesión |
+
+Errores al entrar o guardar:
+
+| Caso | Texto |
+|---|---|
+| Código equivocado o vencido | El código no es correcto o ya venció. Revísalo o pide otro. |
+| Demasiados intentos | Hiciste muchos intentos. Espera unos minutos y vuelve a probar. |
+| Límite de correos | Ya salió un correo hace poco o se llegó al límite. Espera unos minutos. |
+| Correo mal escrito | Revisa el correo: falta algo o está mal escrito. |
+| Sin señal | No hay señal. Vuelve a intentar cuando tengas señal. |
+| Cualquier otra falla | No pudimos completar. Vuelve a intentar en un momento. |
+
+Correo del código (`supabase/templates/codigo.html`): asunto **Tu código de Clarita al Rescate**; cuerpo: el código, "Escríbelo en la app. Vence en una hora." y "Si no lo pediste, ignora este correo." Sin enlaces.
+
 ### Atribución
 En la hoja de zonas, como enlace a openstreetmap.org/copyright: **Zonas: © colaboradores de OpenStreetMap**
 

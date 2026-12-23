@@ -9,8 +9,10 @@ export async function open() {
   const v = ++boot;
   const outbox = await import(`../outbox.ts?v=${v}`);
   const { supabase, reader, ensureSession } = await import(`../supabase.ts?v=${v}`);
+  const account = await import(`../account.ts?v=${v}`);
+  const { queryClient } = await import(`../query.ts?v=${v}`);
   await settle(outbox);
-  return { ...outbox, supabase, reader, ensureSession };
+  return { ...outbox, ...account, supabase, reader, ensureSession, queryClient };
 }
 
 /** Espera a que no quede nada en marcha. */

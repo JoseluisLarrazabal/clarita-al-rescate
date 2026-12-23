@@ -14,7 +14,7 @@ pnpm db:stop
 
 `db:reset` carga `supabase/seed.sql`: 5 usuarios `usuarioN@example.com` (sin contraseña usable), 30 avisos ficticios en Cochabamba, 2 coincidencias y 2 solicitudes de contacto; sin fotos. WhatsApp ficticios `+5910000000N`.
 Si `db:start` no encuentra la imagen `postgrest:vX`: `supabase link` guarda en `supabase/.temp/` las versiones de los servicios de la nube y el CLI las usa en local; una versión que no existe como imagen rompe el arranque. Borra `supabase/.temp/rest-version` (caché ignorada por git) y arranca de nuevo.
-Sesiones anónimas: activas solo en local (`config.jsonc`); en la nube siguen apagadas hasta tener CAPTCHA (M3). Por eso **no se usa `supabase config push`**: subiría esa opción y la confirmación de correo desactivada.
+Sesiones anónimas: activas solo en local (`config.jsonc`); en la nube siguen apagadas hasta tener CAPTCHA (M3). Por eso **no se usa `supabase config push`**: subiría esa opción y los límites de desarrollo.
 Studio: http://127.0.0.1:55323. Cambiar el esquema = nueva migración (`pnpm exec supabase migration new <nombre>`), luego `db:reset` y `db:types`.
 
 ## Lo que usa la app
@@ -76,6 +76,21 @@ Errores (`error.code`; el mensaje no es para mostrar):
 | `0A000` | `colors` anidado (`[['tan'], ['white']]`) | error de la app |
 | `23503` | el usuario ya no existe y su JWT sigue vigente | cerrar la sesión, crear una nueva y reintentar |
 | `42501` | sin sesión, o tabla o columna no permitida | crear la sesión (anónima) antes de subir y publicar |
+
+## Cuenta por código de correo
+En local: `enable_confirmations = true`, las tres plantillas de `config.jsonc` apuntan a `templates/codigo.html` (solo el código, sin enlace) y los correos se ven en http://127.0.0.1:55324. **La confirmación tiene que quedar activa:** sin ella `updateUser({ email })` vuelve permanente una sesión anónima con un correo que nadie verificó. Cambiar `config.jsonc` o una plantilla pide `db:stop` y `db:start`.
+
+**En la nube se pone a mano en el panel** (Authentication). Pendiente: nada de esto está aplicado.
+
+| Dónde | Qué poner |
+|---|---|
+| Sign In / Providers, Email | Email activado · **Confirm email: activado** · Email OTP Length: **6** (la app solo acepta 6; revisar el valor que trae el proyecto) · Email OTP Expiration: **3600** · Secure email change: activado |
+| Emails, plantillas | **Confirm sign up**, **Magic link** y **Change email address**: asunto `Tu código de Clarita al Rescate` y como cuerpo, el contenido de `templates/codigo.html` |
+| Emails, SMTP | **Pendiente del CTO.** El correo integrado solo envía a las direcciones del equipo del proyecto y muy pocos por hora: sin SMTP propio nadie más puede entrar. Desactivar el seguimiento de enlaces del proveedor. Si el panel no deja editar las plantillas sin SMTP, configurar primero el SMTP |
+| Rate Limits | Intervalo mínimo entre correos a una misma dirección: **60 s** (es la espera que muestra la app) · correos por hora: según el plan del SMTP (con SMTP propio arranca en 30) · verificaciones y altas: dejar los valores por defecto |
+| Sign In / Providers | Anonymous sign-ins: **apagado** hasta tener CAPTCHA (M3) |
+
+Comprobación después de ponerlo: pedir un código desde la app con una dirección de fuera del equipo, ver que el correo trae 6 números y ningún enlace, y que antes de escribirlo el usuario sigue con `is_anonymous = true`.
 
 ## Pipeline de fotos (`process-photo`)
 Plan: [`../docs/plan-pipeline-v1.md`](../docs/plan-pipeline-v1.md). pg_cron revisa cada minuto si hay fotos de avisos ya públicos y, solo entonces, llama a la función con pg_net; la función llama al servicio de visión y guarda con `complete_photo`. Cada hora la misma función (`?task=cleanup`) limpia Storage. No hay webhook.

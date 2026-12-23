@@ -13,6 +13,7 @@ const FAKED = new Set([
   "expo-file-system",
   "expo-image-manipulator",
   "expo-image-picker",
+  "expo-network",
   "react",
   "react-native",
 ]);
@@ -56,6 +57,10 @@ export function reset() {
     online: true,
     users: 0,
     reports: [],
+    /** correo → id de las cuentas, y el último código mandado a cada correo. */
+    emails: new Map(),
+    codes: new Map(),
+    profiles: new Map(),
     objects: new Set(),
     calls: [],
     tokens: [],
@@ -100,13 +105,16 @@ export const snapshot = () => ({
   users: world.users,
 });
 
-export const session = (user, expiresIn = 3600) => ({
-  access_token: `token:${user}`,
+export const CODE = "123456";
+const emailOf = (user) => [...world.emails].find(([, id]) => id === user)?.[0];
+/** Con forma de JWT: la app lee de ahí el claim is_anonymous. */
+export const session = (user, expiresIn = 3600, anonymous = !emailOf(user)) => ({
+  access_token: `h.${Buffer.from(JSON.stringify({ is_anonymous: anonymous })).toString("base64url")}.token:${user}`,
   refresh_token: `refresh:${user}:${++world.ids}`,
   token_type: "bearer",
   expires_in: expiresIn,
   expires_at: Math.floor(Date.now() / 1000) + expiresIn,
-  user: { id: user },
+  user: { id: user, is_anonymous: anonymous, email: emailOf(user) ?? "" },
 });
 
 const json = (body, status = 200) =>
@@ -116,6 +124,10 @@ function route(url, method) {
   if (url.pathname === "/auth/v1/signup") return "signup";
   if (url.pathname === "/auth/v1/token") return "refresh";
   if (url.pathname === "/auth/v1/logout") return "logout";
+  if (url.pathname === "/auth/v1/user" && method === "PUT") return "updateUser";
+  if (url.pathname === "/auth/v1/otp") return "otp";
+  if (url.pathname === "/auth/v1/verify") return "verify";
+  if (url.pathname === "/rest/v1/profiles") return "profile";
   if (url.pathname.startsWith("/storage/v1/object/originals/")) return "upload";
   if (url.pathname === "/rest/v1/rpc/publish_report") return "publish";
   if (url.pathname === "/rest/v1/rpc/search_reports") return "search";
@@ -123,8 +135,41 @@ function route(url, method) {
   throw new Error(`llamada sin simular: ${method} ${url.pathname}`);
 }
 
+const authError = (status, code) => json({ code: status, error_code: code, msg: code }, status);
+
 function serve(name, url, init) {
-  const user = new Headers(init.headers).get("authorization")?.split("token:")[1];
+  const authorization = new Headers(init.headers).get("authorization");
+  const user = authorization?.split("token:")[1];
+  if (name === "updateUser") {
+    const { email } = JSON.parse(init.body);
+    if (world.emails.has(email) && world.emails.get(email) !== user) return authError(422, "email_exists");
+    if (world.emails.get(email) === user) return json({ id: user, email, is_anonymous: false });
+    world.codes.set(email, { user, type: "email_change" });
+    return json({ id: user, email: "", new_email: email, is_anonymous: true });
+  }
+  if (name === "otp") {
+    const { email } = JSON.parse(init.body);
+    world.codes.set(email, { user: world.emails.get(email) ?? `user-${++world.users}`, type: "email" });
+    return json({});
+  }
+  if (name === "verify") {
+    const { email, token, type } = JSON.parse(init.body);
+    const sent = world.codes.get(email);
+    if (!sent || sent.type !== type || token !== CODE) return authError(403, "otp_expired");
+    world.codes.delete(email);
+    world.emails.set(email, sent.user);
+    return json(session(sent.user));
+  }
+  if (name === "profile") {
+    const id = url.searchParams.get("id").replace("eq.", "");
+    const claims = JSON.parse(Buffer.from(authorization.split(".")[1], "base64url"));
+    const current = world.profiles.get(id) ?? { display_name: null, whatsapp: null };
+    if (init.method !== "PATCH") return json(current);
+    const next = { ...current, ...JSON.parse(init.body) };
+    if (next.whatsapp && claims.is_anonymous) return json({ code: "42501", message: "rls" }, 403);
+    world.profiles.set(id, next);
+    return json(next);
+  }
   if (name === "signup") return json(session(`user-${++world.users}`));
   if (name === "refresh") return json(session(JSON.parse(init.body).refresh_token.split(":")[1]));
   if (name === "search") return json([]);
@@ -173,7 +218,28 @@ export const AppState = {
     return { remove() {} };
   },
 };
-export const onlineManager = { subscribe: (listener) => world.onOnline.push(listener) };
+export const onlineManager = {
+  subscribe: (listener) => world.onOnline.push(listener),
+  setEventListener() {},
+};
+export const focusManager = { setFocused() {} };
+export class QueryClient {
+  data = new Map();
+  setQueryData(key, value) {
+    this.data.set(JSON.stringify(key), value);
+  }
+  getQueryData(key) {
+    return this.data.get(JSON.stringify(key));
+  }
+  removeQueries({ queryKey }) {
+    const prefix = JSON.stringify(queryKey).slice(0, -1);
+    for (const key of this.data.keys()) if (key.startsWith(prefix)) this.data.delete(key);
+  }
+}
+export const useQuery = () => {
+  throw new Error("sin simular");
+};
+export const useEffect = () => {};
 export const useSyncExternalStore = (_, getSnapshot) => getSnapshot();
 
 // --- AsyncStorage ---

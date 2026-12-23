@@ -1,4 +1,5 @@
 // Textos de la app. Fuente: docs/brand.md, sección "Microcopy es-BO".
+import type { Problem } from "./account";
 import type { LocateProblem } from "./location";
 
 export const textos = {
@@ -52,7 +53,49 @@ export const textos = {
   unoALaVez: "Primero envía o descarta este aviso: se guarda uno a la vez.",
   borradoPublicado: "Ese aviso ya se había publicado. Lo borramos.",
   perdido: "No pudimos recuperar el aviso que quedó sin enviar. Créalo de nuevo.",
+  misAvisosVacio: "Aquí vas a ver los avisos que publiques.",
+  invitaEntrar:
+    "Con una cuenta podrás publicar a tu perrito perdido y compartir tu WhatsApp solo con quien aceptes. Te mandamos un código al correo, sin contraseña.",
+  entrarConCorreo: "Entrar con mi correo",
+  entrarIntro: "Te mandamos un código de 6 números a tu correo. No necesitas contraseña.",
+  enviarCodigo: "Enviarme el código",
+  codigoEnviado: (correo: string) => `Escribe el código que mandamos a ${correo}. Si no llega, revisa el correo no deseado.`,
+  entrar: "Entrar",
+  reenviarCodigo: "Reenviar código",
+  esperaReenvio: (segundos: number) => `Puedes pedir otro en ${segundos}\u00a0s.`,
+  yaPuedesReenviar: "Ya puedes pedir otro código.",
+  cambiarCorreo: "Cambiar correo",
+  codigoIncompleto: "Escribe los 6 números del código.",
+  entraste: "Listo, entraste a tu cuenta.",
+  correoRegistrado: "Ese correo ya está registrado",
+  correoRegistradoDetalle:
+    "Si entras a esa cuenta, los avisos que publicaste sin cuenta en este teléfono no pasan a ella y ya no podrás cambiarlos ni borrarlos. Para conservarlos, usa otro correo.",
+  entrarAEsaCuenta: "Entrar a esa cuenta",
+  pendienteBloquea: "Primero envía o descarta tu aviso sin enviar. Después puedes cambiar de cuenta o cerrar sesión.",
+  identidadCambio: "Pasó algo en este teléfono desde que pediste el código. Pide uno nuevo.",
+  quienVeWhatsapp: "Solo lo verá la persona que aceptes.",
+  whatsappAyuda: "Celular de Bolivia, 8 números. De otro país, empieza con +. Para borrarlo, deja el campo vacío.",
+  whatsappMal: "Escribe 8 números que empiecen en 6 o 7. De otro país, empieza con + y su código.",
+  sinDato: "Sin agregar",
+  guardar: "Guardar",
+  perfilGuardado: "Guardamos tus datos.",
+  cargandoPerfil: "Cargando tu perfil…",
+  fallaPerfil: "No pudimos cargar tu perfil. Revisa tu conexión y vuelve a intentar.",
+  cuentaSinSenal: "No hay señal. Veremos tu cuenta cuando vuelva.",
+  cerrarSesion: "Cerrar sesión",
+  cerrarSesionTitulo: "¿Cerrar sesión?",
+  cerrarSesionDetalle:
+    "Este teléfono deja de mostrar tu cuenta. Tus avisos no se borran. Para volver a entrar te mandamos un código al correo.",
   sinConfigurar: "Falta configurar EXPO_PUBLIC_SUPABASE_URL y EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY en apps/mobile/.env.",
+};
+
+export const problemaCuenta: Record<Problem, string> = {
+  codigo: "El código no es correcto o ya venció. Revísalo o pide otro.",
+  intentos: "Hiciste muchos intentos. Espera unos minutos y vuelve a probar.",
+  correos: "Ya salió un correo hace poco o se llegó al límite. Espera unos minutos.",
+  correo: "Revisa el correo: falta algo o está mal escrito.",
+  sinRed: "No hay señal. Vuelve a intentar cuando tengas señal.",
+  falla: "No pudimos completar. Vuelve a intentar en un momento.",
 };
 
 // En lugar de "Elige el lugar en el mapa": todavía no hay mapa.
