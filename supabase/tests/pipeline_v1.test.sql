@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(84);
+select plan(86);
 
 delete from reports;
 delete from flags;
@@ -191,9 +191,10 @@ select is((select count(*)::int from matches), 0, 'y no genera coincidencias');
 -- Coincidencias: cada filtro, a cada lado del límite ---------------------------------------------
 delete from reports;
 -- Aviso perdido L (1), visto hace 100 días.
-select pg_temp.public(1, 'lost', 1, 0, now() - interval '100 days');
+select pg_temp.public(1, 'lost', 1, 0, date_bin('15 minutes', now() - interval '100 days', timestamptz '2000-01-01Z'));
 select pg_temp.done(1, 1);
-create temp table d as select now() - interval '100 days' as lost;
+-- Al inicio de una tanda: las coincidencias comparan las dos fechas redondeadas a 15 min.
+create temp table d as select date_bin('15 minutes', now() - interval '100 days', timestamptz '2000-01-01Z') as lost;
 create function pg_temp.cand(n int, k report_kind default 'sighted', cells int default 0,
   after_loss interval default '1 day', author int default null, model text default 'm1') returns boolean language sql as $$
   select pg_temp.public(n, k, coalesce(author, n), cells, (select lost from d) + after_loss);
@@ -213,9 +214,24 @@ select is((select max(st_distance(a.public_location, b.public_location))::int / 
 select ok(pg_temp.cand(16, cells => 30), 'a ~9,95 km sí');
 select ok(not pg_temp.cand(17, cells => 31), 'a ~10,29 km no');
 select ok(pg_temp.cand(18, after_loss => '60 days'), '60 días después sí');
-select ok(not pg_temp.cand(19, after_loss => '60 days 1 minute'), '60 días y 1 minuto no');
+select ok(not pg_temp.cand(19, after_loss => '60 days 15 minutes'), '60 días y una tanda más no');
 select ok(pg_temp.cand(20, after_loss => '-1 day'), 'visto 1 día antes de la pérdida sí');
-select ok(not pg_temp.cand(21, after_loss => interval '-1 day -1 minute'), 'visto 1 día y 1 minuto antes no');
+select ok(not pg_temp.cand(21, after_loss => interval '-1 day -1 second'), 'visto 1 día y una tanda antes no');
+-- Misma tanda, mismo resultado y mismo score: la hora exacta no se puede deducir.
+select ok(pg_temp.cand(22, after_loss => '60 days 14 minutes 59 seconds') and pg_temp.cand(23, after_loss => '-1 day 14 minutes 59 seconds'),
+  'fin de la tanda límite: igual que su inicio');
+select is((select array_agg(score order by other_report_id) from matches where other_report_id in (pg_temp.r(22), pg_temp.r(23))),
+  (select array_agg(score order by other_report_id) from matches where other_report_id in (pg_temp.r(18), pg_temp.r(20))),
+  'dos seen_at de la misma tanda: mismo score');
+delete from reports where id in (pg_temp.r(22), pg_temp.r(23));
+-- Igual si la que se mueve es la del perdido, que es la que controla quien ataca.
+create temp table antes as select other_report_id, score from matches where lost_report_id = pg_temp.r(1);
+delete from matches;
+update reports set seen_at = (select lost from d) + interval '14 minutes 59 seconds' where id = pg_temp.r(1);
+select private.create_matches(pg_temp.r(1));
+select results_eq($$select other_report_id, score from matches where lost_report_id = pg_temp.r(1) order by 1$$, $$select * from antes order by 1$$,
+  'mover la seen_at del perdido dentro de su tanda no cambia nada');
+update reports set seen_at = (select lost from d) where id = pg_temp.r(1);
 -- El mismo límite cuando el que se procesa es el perdido (la otra rama).
 delete from matches;
 select private.create_matches(pg_temp.r(1));
@@ -286,7 +302,7 @@ select is((select score from matches where other_report_id = pg_temp.r(40)),
     from reports a, reports b where a.id = pg_temp.r(1) and b.id = pg_temp.r(40)),
   'máximo coseno entre fotos, decaimiento por 2 km y 14 días');
 
--- Score: sube con una foto mejor mientras nadie haya decidido; la decisión no se toca.
+-- Score: sube con una foto mejor, también en un par decidido; la decisión no se toca.
 delete from reports;
 select pg_temp.public(1, 'lost', 1, 0, now() - interval '100 days');
 select pg_temp.done(1, 1);
@@ -298,8 +314,8 @@ create temp table before as select other_report_id, score from matches;
 select pg_temp.done(n + 100, n, 1, 'm1', 1) from unnest(array[41, 42]) n; -- segunda foto: idéntica
 select is((select score from matches where other_report_id = pg_temp.r(41)), 1::real, 'sugerida: sube al mejor score');
 select results_eq($$select status::text, decided_by, decided_at, score from matches where other_report_id = pg_temp.r(42)$$,
-  $$select 'confirmed', pg_temp.u(1), '2026-01-01Z'::timestamptz, score from before where other_report_id = pg_temp.r(42)$$,
-  'decidida: ni estado, ni autor, ni fecha, ni score');
+  $$values ('confirmed', pg_temp.u(1), '2026-01-01Z'::timestamptz, 1::real)$$,
+  'decidida: sube el score; estado, autor y fecha no cambian');
 delete from report_photos where id = pg_temp.p(141);
 select private.create_matches(pg_temp.r(1));
 select is((select score from matches where other_report_id = pg_temp.r(41)), 1::real, 'un score peor no lo baja');
@@ -331,34 +347,36 @@ update reports set status = 'closed' where id = pg_temp.r(1);
 update reports set status = 'active' where id = pg_temp.r(1);
 select ok(pg_temp.matched(1, 43) and pg_temp.matched(1, 44), 'reabrir el perdido también');
 
--- Un aviso por autor: 10 perdidos falsos en la misma celda no dejan fuera al dueño real, más lejano.
+-- Sin "uno por autor": se guardan todos los pares, también varios del mismo autor.
 delete from reports;
-select pg_temp.public(200 + n, 'lost', 50, 0, now() - interval '100 days') from generate_series(1, 10) n;
-select pg_temp.done(200 + n, 200 + n) from generate_series(1, 10) n;
-select pg_temp.public(220, 'lost', 51, 3, now() - interval '100 days'); -- el dueño real
-select pg_temp.done(220, 220);
-select pg_temp.public(230, 'sighted', 52, 0, (select lost from d));
-select pg_temp.done(230, 230);
-select is((select count(*)::int from matches where other_report_id = pg_temp.r(230)), 2, 'una coincidencia por autor de perdidos');
-select ok(pg_temp.matched(220, 230), 'el dueño real no queda fuera');
--- Y al revés: 10 avistamientos de una misma sesión; de cada autor queda el mejor (ids al revés del score).
-delete from reports;
-select pg_temp.public(1, 'lost', 1, 0, now() - interval '100 days');
-select pg_temp.public(240 + n, 'sighted', 53, 11 - n, (select lost from d)) from generate_series(1, 10) n;
-select pg_temp.done(240 + n, 240 + n) from generate_series(1, 10) n;
-select pg_temp.public(260, 'sighted', 54, 15, (select lost from d));
-select pg_temp.done(260, 260);
+select pg_temp.public(1, 'lost', 1, 0, (select lost from d));
 select pg_temp.done(1, 1);
-select results_eq($$select other_report_id from private.match_reports(pg_temp.r(1))$$,
-  $$values (pg_temp.r(250)), (pg_temp.r(260))$$, 'el mejor de cada autor, ordenados por score');
+select pg_temp.public(200 + n, 'sighted', 53, 0, (select lost from d)) from generate_series(1, 2) n;
+select pg_temp.done(200 + n, 200 + n) from generate_series(1, 2) n;
+select is((select count(*)::int from matches), 2, 'dos avistamientos de un mismo autor: dos pares');
 
--- 10 mejores: 11 autores; los ids van al revés de la cercanía, así que ordenar por id dejaría fuera otro.
+-- 50 mejores: los ids van al revés del score, así que ordenar por id dejaría fuera otro.
 delete from reports where id <> pg_temp.r(1);
-select pg_temp.public(300 + n, 'sighted', 60 + n, 10 - n, (select lost from d)) from generate_series(0, 10) n;
-select pg_temp.done(300 + n, 300 + n) from generate_series(0, 10) n;
-select is((select count(*)::int from private.match_reports(pg_temp.r(1))), 10, 'match_reports devuelve 10');
-select is((select other_report_id from private.match_reports(pg_temp.r(1)) limit 1), pg_temp.r(310), 'primero el de mejor score');
+select pg_temp.public(300 + n, 'sighted', 60, 0, (select lost from d) + (50 - n) * interval '1 hour')
+  from generate_series(0, 50) n;
+select pg_temp.done(300 + n, 300 + n) from generate_series(0, 50) n;
+delete from matches;
+select private.create_matches(pg_temp.r(1));
+select results_eq($$select count(*)::int, bool_or(other_report_id = pg_temp.r(300)) from matches$$,
+  $$values (50, false)$$, 'un aviso guarda sus 50 mejores pares');
+select is((select other_report_id from private.match_reports(pg_temp.r(1)) limit 1), pg_temp.r(350), 'primero el de mejor score');
 select ok(not exists (select 1 from private.match_reports(pg_temp.r(1)) where other_report_id = pg_temp.r(300)), 'el peor queda fuera');
+
+-- Tope de 5 perdidos por autor al procesar un avistamiento: muchos perdidos falsos no tapan al real.
+delete from reports;
+select pg_temp.public(400 + n, 'lost', 1, 0, (select lost from d)) from generate_series(1, 8) n;
+select pg_temp.done(400 + n, 400 + n) from generate_series(1, 8) n;
+select pg_temp.public(420, 'lost', 2, 0, (select lost from d) - interval '10 days');
+select pg_temp.done(420, 420);
+select pg_temp.public(421, 'sighted', 53, 0, (select lost from d));
+select pg_temp.done(421, 421);
+select results_eq($$select count(*)::int, bool_or(lost_report_id = pg_temp.r(420)) from matches$$,
+  $$values (6, true)$$, 'entran 5 del mismo autor y el del otro dueño, con peor score');
 
 -- storage_cleanup ---------------------------------------------------------------------------------
 delete from reports;

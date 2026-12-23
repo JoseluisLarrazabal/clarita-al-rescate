@@ -50,12 +50,13 @@ export function parseRows<T>(row: z.ZodType<T>, data: unknown): { rows: T[]; rec
 }
 
 export const RADII_M = [1000, 3000, 5000, 10000] as const;
+export const DAYS = [1, 7, 30] as const;
 export type Filters = {
   /** Vacío = todos. */
   kinds: ReportKind[];
   radiusM: (typeof RADII_M)[number];
-  /** ISO. La base todavía no lo acepta: otro PR añade `seen_since` a search_reports. */
-  seenSince?: string;
+  /** Vistos en los últimos N días; sin valor, cualquier fecha. */
+  days?: (typeof DAYS)[number];
 };
 export const DEFAULT_FILTERS: Filters = { kinds: [], radiusM: 3000 };
 
@@ -66,13 +67,21 @@ const MAX_SKIP = 1000;
 // 3 decimales, unos 110 m: el servidor no necesita más.
 export const roundCoord = (value: number) => Math.round(value * 1000) / 1000;
 
-export function searchArgs(center: { lat: number; lng: number }, { kinds, radiusM, seenSince }: Filters, skip: number) {
+const HOUR_MS = 3_600_000;
+
+export function searchArgs(
+  center: { lat: number; lng: number },
+  { kinds, radiusM, days }: Filters,
+  skip: number,
+  now = Date.now(),
+) {
   return {
     center_lat: roundCoord(center.lat),
     center_lng: roundCoord(center.lng),
     radius_m: radiusM,
     ...(kinds.length ? { kinds: [...kinds].sort() } : {}),
-    ...(seenSince ? { seen_since: seenSince } : {}),
+    // A la hora en punto: es parte de la clave de caché y con la hora exacta cambiaría en cada render.
+    ...(days ? { seen_since: new Date(Math.floor(now / HOUR_MS) * HOUR_MS - days * 24 * HOUR_MS).toISOString() } : {}),
     max: PAGE_SIZE,
     skip,
   };
@@ -122,9 +131,12 @@ export function viewState(query: { hasData: boolean; isEmpty: boolean; isError: 
   return query.isError ? "error" : "loading";
 }
 
-export function filterSummary({ kinds, radiusM }: Filters) {
+export const daysLabel = (days: Filters["days"]) =>
+  !days ? "Cualquier fecha" : days === 1 ? "Últimas 24\u00a0h" : `Últimos ${days}\u00a0días`;
+
+export function filterSummary({ kinds, radiusM, days }: Filters) {
   const which = kinds.length ? kinds.map((kind) => status[statusForKind[kind]].label).join(", ") : "Todos";
-  return `${radiusM / 1000}\u00a0km · ${which}`;
+  return `${radiusM / 1000}\u00a0km · ${which}${days ? ` · ${daysLabel(days)}` : ""}`;
 }
 
 // "Estados del aviso" de docs/brand.md.

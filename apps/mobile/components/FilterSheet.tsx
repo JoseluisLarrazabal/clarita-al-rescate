@@ -1,4 +1,4 @@
-import { RADII_M, reportKind, type Filters } from "@clarita/shared";
+import { DAYS, daysLabel, RADII_M, reportKind, type Filters } from "@clarita/shared";
 import { status, statusForKind } from "@clarita/shared/tokens";
 import { Text, View } from "react-native";
 
@@ -32,6 +32,18 @@ export function FilterSheet({ visible, onClose, filters, onChange }: Props) {
             label={status[statusForKind[kind]].label}
             selected={filters.kinds.includes(kind)}
             onPress={() => toggle(kind)}
+          />
+        ))}
+      </View>
+      <Text className="font-text-semibold text-body text-ink">Visto</Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Visto" className="flex-row flex-wrap gap-2">
+        {[undefined, ...DAYS].map((days) => (
+          <Chip
+            key={days ?? 0}
+            role="radio"
+            label={daysLabel(days)}
+            selected={filters.days === days}
+            onPress={() => onChange({ ...filters, days })}
           />
         ))}
       </View>

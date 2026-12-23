@@ -189,11 +189,11 @@ export default function Cerca() {
             <StateMessage icon={WifiOff} message={textos.sinSenal} announce />
           ) : state === "error" ? (
             <StateMessage icon={TriangleAlert} message={textos.fallaCarga} action={retry} announce />
-          ) : filters.kinds.length ? (
+          ) : filters.kinds.length || filters.days ? (
             <StateMessage
               icon={Dog}
               message={textos.cercaVacioFiltrado}
-              action={{ label: "Quitar filtros", onPress: () => setFilters({ ...filters, kinds: [] }) }}
+              action={{ label: "Quitar filtros", onPress: () => setFilters({ kinds: [], radiusM: filters.radiusM }) }}
               announce
             />
           ) : (

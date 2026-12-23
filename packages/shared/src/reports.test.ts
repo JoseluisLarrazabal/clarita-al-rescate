@@ -66,10 +66,12 @@ describe("búsqueda", () => {
   it("manda estados y fecha solo si se eligieron", () => {
     const args = searchArgs(
       { lat: 0, lng: 0 },
-      { kinds: ["sighted", "lost"], radiusM: 1000, seenSince: "2026-12-01T00:00:00Z" },
+      { kinds: ["sighted", "lost"], radiusM: 1000, days: 7 },
       20,
+      Date.parse("2026-12-23T10:41:07Z"),
     );
-    expect(args).toMatchObject({ kinds: ["lost", "sighted"], seen_since: "2026-12-01T00:00:00Z", skip: 20 });
+    // La fecha va a la hora en punto: si no, la clave de caché cambiaría en cada render.
+    expect(args).toMatchObject({ kinds: ["lost", "sighted"], seen_since: "2026-12-16T10:00:00.000Z", skip: 20 });
   });
 
   it("pagina hasta una página incompleta o hasta el tope de skip", () => {
@@ -98,6 +100,7 @@ describe("textos", () => {
   it("resume los filtros", () => {
     expect(filterSummary(DEFAULT_FILTERS)).toBe("3\u00a0km · Todos");
     expect(filterSummary({ kinds: ["sheltered", "lost"], radiusM: 10000 })).toBe("10\u00a0km · En refugio, Perdido");
+    expect(filterSummary({ kinds: [], radiusM: 3000, days: 1 })).toBe("3\u00a0km · Todos · Últimas 24\u00a0h");
   });
 
   it("solo muestra las señas que se conocen", () => {

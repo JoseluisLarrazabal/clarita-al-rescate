@@ -61,7 +61,7 @@ Fuente única de los textos de la app. Tuteo, frases cortas, sin signos de excla
 | Alertas | Todavía no tienes alertas. Elige una zona y te avisamos cuando alguien publique cerca. | Elegir zona |
 | Solicitudes de contacto | Nadie te escribió todavía. Compartir el aviso ayuda. | Compartir |
 
-Cerca, con un filtro de estado activo: **No hay avisos con estos filtros.** Acción: **Quitar filtros**.
+Cerca, con un filtro de estado o de fecha activo: **No hay avisos con estos filtros.** Acción: **Quitar filtros**.
 
 La acción de Cerca sin filtro es **Ampliar la zona** mientras no exista "Vi un perrito" (provisional).
 
@@ -81,7 +81,7 @@ La acción de Cerca sin filtro es **Ampliar la zona** mientras no exista "Vi un 
 | Sin señal al publicar | No hay señal. Guardamos tu aviso y se subirá cuando vuelva. |
 | Falla al subir la foto | La foto no se subió. Lo volvemos a intentar en un momento. |
 | Falla al cargar | No pudimos cargar los avisos. Revisa tu conexión y vuelve a intentar. |
-| Sin señal, sin nada cargado | No hay señal. Los avisos se cargarán cuando vuelva. |
+| Sin señal, sin nada cargado | No hay señal. Los avisos se cargarán cuando vuelva. En el detalle: No hay señal. El aviso se cargará cuando vuelva. |
 | Sin señal, con avisos en pantalla | No hay señal. Puede que falten avisos nuevos. |
 | Falla al actualizar | No pudimos actualizar. |
 | Falla al cargar un aviso | No pudimos cargar el aviso. Revisa tu conexión y vuelve a intentar. |

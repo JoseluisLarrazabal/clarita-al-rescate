@@ -5,7 +5,7 @@ Define cómo se mide cada métrica del [PRD](prd.md). Regla: **si la base ya lo 
 ## Métricas
 | Métrica | Definición exacta | Fuente |
 |---|---|---|
-| **Norte: reencuentros por mes** | avisos `lost` o `sheltered` que pasan a `reunited` en el mes, sin contar los ocultos por moderación | SQL. **Falta la columna**: `reports` no guarda cuándo cambió el estado. La agrega M2-16 (`closed_at`, la pone la base) |
+| **Norte: reencuentros por mes** | avisos `lost` o `sheltered` que pasan a `reunited` en el mes, sin contar los ocultos por moderación | SQL: `status = 'reunited'` y `closed_at` en el mes (la pone la base) |
 | Perdidos con candidato en 72 h | avisos `lost` publicados hace más de 72 h con al menos un `match` en `confirmed` y `decided_at` ≤ `created_at` + 72 h, sobre el total de `lost` publicados hace más de 72 h | SQL |
 | Tiempo para publicar un avistamiento | mediana de `duration_ms` de `report_published` con `kind = sighted`; meta < 30 s. Los publicados sin red cuentan hasta que la persona toca "Publicar", no hasta que se suben | evento |
 | Avistamientos por semana en la zona piloto | avisos `sighted` por semana, por `created_at`, sin ocultos | SQL |

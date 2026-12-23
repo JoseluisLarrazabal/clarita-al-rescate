@@ -51,7 +51,7 @@ function Report({ id }: { id: string }) {
   const [pulled, setPulled] = useState(false);
   const report = query.data;
 
-  const banner = !report ? null : !online ? textos.sinSenalAviso : query.isError ? textos.sinActualizar : null;
+  const banner = !report ? null : !online ? textos.sinSenalAvisoConDatos : query.isError ? textos.sinActualizar : null;
   useAnnounce(banner);
 
   const state = !supabase
@@ -70,7 +70,7 @@ function Report({ id }: { id: string }) {
         {state === "loading" ? (
           <Skeleton />
         ) : state === "offline" ? (
-          <EmptyState icon={WifiOff} message={textos.sinSenal} announce />
+          <EmptyState icon={WifiOff} message={textos.sinSenalAviso} announce />
         ) : state === "error" ? (
           <EmptyState
             icon={TriangleAlert}
