@@ -1,5 +1,6 @@
 import {
   nextSkip,
+  parseRows,
   reportDetail,
   reportSummary,
   searchArgs,
@@ -13,14 +14,26 @@ import { z } from "zod";
 import { RequestError } from "./query";
 import { supabase } from "./supabase";
 
-// Cada respuesta se valida aquí, antes de que llegue a una pantalla.
-async function unwrap<T>(
-  schema: z.ZodType<T>,
-  request: PromiseLike<{ data: unknown; error: { message: string } | null; status: number }>,
-) {
-  const { data, error, status } = await request;
-  if (error) throw new RequestError(error.message, status);
-  return schema.parse(data);
+const TIMEOUT_MS = 15_000;
+
+// El `db.timeout` de postgrest-js se apaga al llegar los encabezados: un cuerpo colgado dejaba la
+// pantalla cargando siempre. Este tope dura hasta que la respuesta se leyó entera.
+async function send(
+  signal: AbortSignal,
+  request: (signal: AbortSignal) => PromiseLike<{ data: unknown; error: { message: string } | null; status: number }>,
+): Promise<unknown> {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const timer = setTimeout(abort, TIMEOUT_MS);
+  signal.addEventListener("abort", abort);
+  try {
+    const { data, error, status } = await request(controller.signal);
+    if (error) throw new RequestError(error.message, status);
+    return data;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", abort);
+  }
 }
 
 function client() {
@@ -34,13 +47,16 @@ export function useNearbyReports(center: { lat: number; lng: number } | null, fi
     queryKey: ["reports", "near", center && searchArgs(center, filters, 0)],
     enabled: !!center && !!supabase,
     initialPageParam: 0,
-    queryFn: ({ pageParam, signal }) =>
-      unwrap(
-        z.array(reportSummary),
-        client().rpc("search_reports", searchArgs(center!, filters, pageParam)).abortSignal(signal),
+    // Cada respuesta se valida aquí, antes de que llegue a una pantalla.
+    queryFn: async ({ pageParam, signal }) =>
+      parseRows(
+        reportSummary,
+        await send(signal, (timed) =>
+          client().rpc("search_reports", searchArgs(center!, filters, pageParam)).abortSignal(timed),
+        ),
       ),
-    getNextPageParam: (last, pages) => nextSkip(last.length, pages.length),
-    select: (data) => uniqueById(data.pages.flat()),
+    getNextPageParam: (last, pages) => nextSkip(last.received, pages.length),
+    select: (data) => uniqueById(data.pages.flatMap((page) => page.rows)),
   });
 }
 
@@ -50,8 +66,8 @@ export function useReport(id: string) {
     queryKey: ["reports", "one", id],
     enabled: !!supabase,
     queryFn: async ({ signal }): Promise<ReportDetail | null> => {
-      const rows = await unwrap(z.array(reportDetail), client().rpc("get_report", { id }).abortSignal(signal));
-      return rows[0] ?? null;
+      const data = await send(signal, (timed) => client().rpc("get_report", { id }).abortSignal(timed));
+      return z.array(reportDetail).parse(data)[0] ?? null;
     },
   });
 }

@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { roundCoord, ZONES, type Zone } from "@clarita/shared";
+import { followPosition, roundCoord, ZONES, type Zone } from "@clarita/shared";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 /** Desde dónde se busca. `zone` null = la ubicación del teléfono. */
@@ -15,6 +15,8 @@ type Value = {
   center: Center | null | undefined;
   chooseZone: (zone: Zone) => void;
   setDevicePosition: (coords: { latitude: number; longitude: number }) => void;
+  /** Posición releída sola: solo vale si se sigue usando la del teléfono. */
+  followDevice: (coords: { latitude: number; longitude: number }) => void;
 };
 
 const CenterContext = createContext<Value | null>(null);
@@ -42,6 +44,8 @@ export function CenterProvider({ children }: { children: ReactNode }) {
         setCenter({ lat: roundCoord(latitude), lng: roundCoord(longitude), zone: null });
         AsyncStorage.removeItem(KEY).catch(() => {});
       },
+      followDevice: (coords: { latitude: number; longitude: number }) =>
+        setCenter((current) => followPosition(current, coords)),
     }),
     [],
   );

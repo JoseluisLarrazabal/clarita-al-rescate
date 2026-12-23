@@ -36,7 +36,7 @@ export const queryClient = new QueryClient({
       staleTime: 60_000,
       // Repetir solo ayuda si no hubo respuesta o falló el servidor.
       retry: (count, error) =>
-        count < 2 &&
+        count < 1 &&
         !(error instanceof z.ZodError) &&
         !(error instanceof RequestError && error.status >= 400 && error.status < 500 && error.status !== 429),
     },

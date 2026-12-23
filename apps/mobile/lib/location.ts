@@ -1,5 +1,8 @@
+import { latestOnly } from "@clarita/shared";
+import { onlineManager } from "@tanstack/react-query";
 import * as Location from "expo-location";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { AppState } from "react-native";
 
 export type LocateProblem = "denied" | "blocked" | "off" | "failed";
 
@@ -10,7 +13,17 @@ async function locate(): Promise<Location.LocationObjectCoords | LocateProblem> 
   if (!permission.granted && permission.canAskAgain) permission = await Location.requestForegroundPermissionsAsync();
   if (!permission.granted) return permission.canAskAgain ? "denied" : "blocked";
   if (!(await Location.hasServicesEnabledAsync())) return "off";
+  return readPosition();
+}
 
+// Para releer sin molestar: sin permiso o con la ubicación apagada no hace nada.
+async function locateQuietly() {
+  const permission = await Location.getForegroundPermissionsAsync();
+  if (!permission.granted || !(await Location.hasServicesEnabledAsync())) return null;
+  return readPosition();
+}
+
+async function readPosition(): Promise<Location.LocationObjectCoords> {
   // Una posición reciente sirve y evita esperar al GPS.
   const last = await Location.getLastKnownPositionAsync({ maxAge: 2 * 60_000, requiredAccuracy: 500 });
   if (last) return last.coords;
@@ -18,7 +31,8 @@ async function locate(): Promise<Location.LocationObjectCoords | LocateProblem> 
   try {
     const position = await Promise.race([
       // High enciende el GPS: con Balanced, un teléfono sin ubicación por red no responde nunca.
-      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+      // Sin el cuadro de Android que pide activar la ubicación precisa: aparecería solo al releer.
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: false }),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error("timeout")), TIMEOUT_MS);
       }),
@@ -34,16 +48,16 @@ export function useLocate(onFound: (coords: Location.LocationObjectCoords) => vo
   const [locating, setLocating] = useState(false);
   const [problem, setProblem] = useState<LocateProblem | null>(null);
 
-  // Cancelar (elegir una zona, cerrar la hoja) descarta lo que llegue después: el GPS tarda y
-  // no puede pisar una elección posterior.
-  const request = useRef(0);
+  // Cancelar (elegir una zona) descarta lo que llegue después: el GPS tarda y no puede pisar una
+  // elección posterior.
+  const [requests] = useState(latestOnly);
 
   async function run() {
-    const mine = ++request.current;
+    const isLatest = requests.start();
     setLocating(true);
     setProblem(null);
     const result = await locate().catch(() => "failed" as const);
-    if (mine !== request.current) return false;
+    if (!isLatest()) return false;
     setLocating(false);
     if (typeof result === "string") setProblem(result);
     else onFound(result);
@@ -51,10 +65,34 @@ export function useLocate(onFound: (coords: Location.LocationObjectCoords) => vo
   }
 
   function reset() {
-    request.current++;
+    requests.cancel();
     setLocating(false);
     setProblem(null);
   }
 
   return { locating, problem, run, reset };
+}
+
+/**
+ * Con `following`, devuelve cómo releer la posición y además la relee al volver la app al frente.
+ * Nunca pide permiso ni informa fallos: si no se puede, queda la anterior.
+ */
+export function useFollowDevice(following: boolean, onPosition: (coords: Location.LocationObjectCoords) => void) {
+  const refresh = useCallback(() => {
+    // Sin señal, mover el centro cambiaría la lista cargada por una que no se puede pedir.
+    if (!following || !onlineManager.isOnline()) return;
+    locateQuietly().then(
+      (coords) => coords && onPosition(coords),
+      () => {},
+    );
+  }, [following, onPosition]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") refresh();
+    });
+    return () => subscription.remove();
+  }, [refresh]);
+
+  return refresh;
 }

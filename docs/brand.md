@@ -61,6 +61,10 @@ Fuente única de los textos de la app. Tuteo, frases cortas, sin signos de excla
 | Alertas | Todavía no tienes alertas. Elige una zona y te avisamos cuando alguien publique cerca. | Elegir zona |
 | Solicitudes de contacto | Nadie te escribió todavía. Compartir el aviso ayuda. | Compartir |
 
+Cerca, con un filtro de estado activo: **No hay avisos con estos filtros.** Acción: **Quitar filtros**.
+
+La acción de Cerca sin filtro es **Ampliar la zona** mientras no exista "Vi un perrito" (provisional).
+
 "Te avisamos si aparece" solo se muestra si la persona tiene un aviso de perdido y las notificaciones activas. Si no, el texto termina en "por ahora".
 
 ### Permisos (antes del cuadro del sistema)
@@ -79,7 +83,9 @@ Fuente única de los textos de la app. Tuteo, frases cortas, sin signos de excla
 | Falla al cargar | No pudimos cargar los avisos. Revisa tu conexión y vuelve a intentar. |
 | Sin señal, sin nada cargado | No hay señal. Los avisos se cargarán cuando vuelva. |
 | Sin señal, con avisos en pantalla | No hay señal. Puede que falten avisos nuevos. |
-| Falla al actualizar | No pudimos actualizar. Desliza hacia abajo para volver a intentar. |
+| Falla al actualizar | No pudimos actualizar. |
+| Falla al cargar un aviso | No pudimos cargar el aviso. Revisa tu conexión y vuelve a intentar. |
+| Sin señal, con un aviso en pantalla | No hay señal. Puede que este aviso haya cambiado. |
 | Permiso de ubicación bloqueado | El permiso de ubicación está desactivado. Actívalo en los ajustes o elige tu zona de la lista. |
 | Ubicación del teléfono apagada | La ubicación del teléfono está apagada. Enciéndela o elige tu zona de la lista. |
 | No se encontró la ubicación | No pudimos encontrar tu ubicación. Vuelve a intentar o elige tu zona de la lista. |
@@ -89,6 +95,11 @@ Fuente única de los textos de la app. Tuteo, frases cortas, sin signos de excla
 | Enlace a un aviso mal escrito | No encontramos este aviso. Puede que el enlace esté incompleto o mal escrito. |
 | Solicitud que no se pudo enviar | No pudimos enviar tu solicitud. Puede que el aviso ya esté cerrado. |
 | Aceptar sin WhatsApp guardado | Agrega tu WhatsApp para poder aceptar. Solo lo verá la persona que aceptes. |
+
+Junto a "No pudimos actualizar." va siempre el botón **Volver a intentar**. La paginación de Cerca usa el botón **Ver más**.
+
+### Atribución
+En la hoja de zonas, como enlace a openstreetmap.org/copyright: **Zonas: © colaboradores de OpenStreetMap**
 
 ### Privacidad y contacto
 - Al publicar: **Los demás ven una zona aproximada, nunca el punto exacto.**

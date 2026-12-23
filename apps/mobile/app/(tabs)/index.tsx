@@ -3,7 +3,6 @@ import { color, space } from "@clarita/shared/tokens";
 import { useRouter } from "expo-router";
 import {
   ChevronDown,
-  CloudOff,
   Dog,
   MapPin,
   SlidersHorizontal,
@@ -18,11 +17,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "../../components/Button";
 import { EmptyState, StateMessage } from "../../components/EmptyState";
 import { FilterSheet } from "../../components/FilterSheet";
+import { Notice } from "../../components/Notice";
 import { ReportCard, ReportCardSkeleton } from "../../components/ReportCard";
 import { useAnnounce } from "../../components/useAnnounce";
 import { ZoneSheet } from "../../components/ZoneSheet";
 import { useCenter } from "../../lib/center";
-import { useLocate } from "../../lib/location";
+import { useFollowDevice, useLocate } from "../../lib/location";
 import { useOnline } from "../../lib/query";
 import { useNearbyReports } from "../../lib/reports";
 import { photoUrl, supabase } from "../../lib/supabase";
@@ -31,8 +31,9 @@ import { problemaUbicacion, textos } from "../../lib/textos";
 export default function Cerca() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { center, chooseZone, setDevicePosition } = useCenter();
+  const { center, chooseZone, setDevicePosition, followDevice } = useCenter();
   const location = useLocate(setDevicePosition);
+  const rereadPosition = useFollowDevice(center?.zone === null, followDevice);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [sheet, setSheet] = useState<"zone" | "filters" | null>(null);
   const [pulled, setPulled] = useState(false);
@@ -56,12 +57,19 @@ export default function Cerca() {
     );
   }
 
+  // Al llegar la posición se cierra la hoja de zonas, se haya pedido desde donde se haya pedido.
+  const findMe = () =>
+    void location.run().then((found) => {
+      if (found) setSheet((current) => (current === "zone" ? null : current));
+    });
+
   const zoneSheet = (
     <ZoneSheet
       visible={sheet === "zone"}
       onClose={() => {
         setSheet(null);
-        location.reset();
+        // Cerrar la hoja no cancela la búsqueda en curso; solo olvida el error.
+        if (!location.locating) location.reset();
       }}
       selected={center?.zone?.id ?? null}
       onChoose={(zone) => {
@@ -70,7 +78,7 @@ export default function Cerca() {
         setSheet(null);
       }}
       location={location}
-      onUseLocation={() => void location.run().then((found) => found && setSheet(null))}
+      onUseLocation={findMe}
     />
   );
 
@@ -91,7 +99,7 @@ export default function Cerca() {
                     void Linking.openSettings();
                   },
                 }
-              : { label: "Usar mi ubicación", loading: location.locating, onPress: () => void location.run() }
+              : { label: "Usar mi ubicación", loading: location.locating, onPress: findMe }
           }
           secondaryAction={{ label: "Elegir zona", onPress: () => setSheet("zone") }}
         />
@@ -134,6 +142,7 @@ export default function Cerca() {
             onRefresh={() => {
               setPulled(true);
               void query.refetch().finally(() => setPulled(false));
+              rereadPosition();
             }}
             colors={[color.primary]}
             tintColor={color.primary}
@@ -141,7 +150,7 @@ export default function Cerca() {
         }
         onEndReachedThreshold={0.5}
         onEndReached={() => {
-          if (query.hasNextPage && !query.isFetching && !query.isError) void query.fetchNextPage();
+          if (query.hasNextPage && !query.isFetching && !query.isFetchNextPageError) void query.fetchNextPage();
         }}
         ListHeaderComponent={
           <View className="gap-3">
@@ -158,10 +167,11 @@ export default function Cerca() {
               />
             </View>
             {banner ? (
-              <View className="flex-row items-center gap-3 rounded-photo border-2 border-line bg-surface px-4 py-3">
-                <CloudOff color={color.ink} size={24} strokeWidth={2} />
-                <Text className="flex-1 font-text-semibold text-body text-ink">{banner}</Text>
-              </View>
+              <Notice
+                message={banner}
+                onRetry={banner === textos.sinActualizar ? retry.onPress : undefined}
+                retrying={query.isFetching}
+              />
             ) : null}
           </View>
         }
@@ -169,13 +179,23 @@ export default function Cerca() {
           state === "loading" || center === undefined ? (
             <View className="gap-3">
               <ReportCardSkeleton />
-              <ReportCardSkeleton />
-              <ReportCardSkeleton />
+              {/* El lector de pantalla oye "Cargando aviso" una sola vez. */}
+              <View aria-hidden className="gap-3">
+                <ReportCardSkeleton />
+                <ReportCardSkeleton />
+              </View>
             </View>
           ) : state === "offline" ? (
             <StateMessage icon={WifiOff} message={textos.sinSenal} announce />
           ) : state === "error" ? (
             <StateMessage icon={TriangleAlert} message={textos.fallaCarga} action={retry} announce />
+          ) : filters.kinds.length ? (
+            <StateMessage
+              icon={Dog}
+              message={textos.cercaVacioFiltrado}
+              action={{ label: "Quitar filtros", onPress: () => setFilters({ ...filters, kinds: [] }) }}
+              announce
+            />
           ) : (
             <StateMessage
               icon={Dog}
@@ -183,6 +203,7 @@ export default function Cerca() {
               action={
                 wider ? { label: "Ampliar la zona", onPress: () => setFilters({ ...filters, radiusM: wider }) } : undefined
               }
+              announce
             />
           )
         }
@@ -194,6 +215,9 @@ export default function Cerca() {
               <Text className="text-center font-text text-body text-ink-2">{textos.fallaCarga}</Text>
               <Button variant="secondary" label={textos.reintentar} onPress={() => void query.fetchNextPage()} />
             </View>
+          ) : query.hasNextPage && query.fetchStatus === "idle" ? (
+            // Si el final se alcanzó mientras se refrescaba, `onEndReached` no se repite.
+            <Button variant="secondary" label={textos.verMas} onPress={() => void query.fetchNextPage()} />
           ) : undefined
         }
       />

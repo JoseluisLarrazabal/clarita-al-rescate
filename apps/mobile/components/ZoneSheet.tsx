@@ -1,5 +1,5 @@
 import { ZONES, type Zone } from "@clarita/shared";
-import { Linking, Text, View } from "react-native";
+import { Linking, Pressable, Text, View } from "react-native";
 
 import type { useLocate } from "../lib/location";
 import { problemaUbicacion, textos } from "../lib/textos";
@@ -47,6 +47,14 @@ export function ZoneSheet({ visible, onClose, selected, onChoose, location, onUs
           />
         ))}
       </View>
+      {/* Las coordenadas de las zonas son de OpenStreetMap (ODbL): pide atribución. */}
+      <Pressable
+        accessibilityRole="link"
+        onPress={() => void Linking.openURL("https://www.openstreetmap.org/copyright").catch(() => {})}
+        className="min-h-touch justify-center active:bg-selected"
+      >
+        <Text className="font-text text-meta text-ink-2 underline">{textos.atribucionZonas}</Text>
+      </Pressable>
     </Sheet>
   );
 }

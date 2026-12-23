@@ -1,11 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   DEFAULT_FILTERS,
   distancePhrase,
   dogTraits,
   filterSummary,
+  followPosition,
+  latestOnly,
   nextSkip,
+  parseRows,
   PAGE_SIZE,
   reportDetail,
   reportSummary,
@@ -138,5 +141,57 @@ describe("zonas", () => {
     expect(zoneLabel(sacaba)).toBe("Sacaba");
     expect(zoneLabel({ lat: sacaba.lat + 0.02, lng: sacaba.lng })).toBe("cerca de Sacaba");
     expect(zoneLabel({ lat: -16.5, lng: -68.15 })).toBeNull();
+  });
+});
+
+describe("parseRows", () => {
+  const good = { ...bare, photo_path: null, distance_m: 0 };
+
+  it("descarta la fila mala, cuenta las recibidas y solo registra los campos", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const page = Array.from({ length: PAGE_SIZE }, () => good);
+    const { rows, received } = parseRows(reportSummary, [...page.slice(1), { ...good, lat: "secreto", name: 7 }]);
+    expect([rows.length, received]).toEqual([PAGE_SIZE - 1, PAGE_SIZE]);
+    expect(nextSkip(received, 1)).toBe(PAGE_SIZE);
+    expect(warn).toHaveBeenCalledExactlyOnceWith("Aviso descartado por campos inválidos: name, lat");
+    warn.mockRestore();
+  });
+
+  it("falla si no sirve ninguna fila o la respuesta no es una lista", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(() => parseRows(reportSummary, [{}])).toThrow();
+    expect(() => parseRows(reportSummary, { error: true })).toThrow();
+    expect(parseRows(reportSummary, [])).toEqual({ rows: [], received: 0 });
+    warn.mockRestore();
+  });
+
+  it("descarta un color desconocido sin perder el aviso", () => {
+    const detail = reportDetail.parse({ ...bare, colors: ["brown", "purple"], photo_paths: [] });
+    expect(detail.colors).toEqual(["brown"]);
+  });
+});
+
+describe("posición del teléfono", () => {
+  const here = { lat: -17.391, lng: -66.155, zone: null };
+
+  it("sigue al teléfono solo si se movió", () => {
+    expect(followPosition(here, { latitude: -17.3915, longitude: -66.1552 })).toBe(here);
+    expect(followPosition(here, { latitude: -17.4012, longitude: -66.155 })).toEqual({ ...here, lat: -17.401 });
+  });
+
+  it("no pisa una zona elegida", () => {
+    const zone = { ...here, zone: "centro" };
+    expect(followPosition(zone, { latitude: 0, longitude: 0 })).toBe(zone);
+    expect(followPosition(null, { latitude: 0, longitude: 0 })).toBeNull();
+  });
+
+  it("solo vale el último pedido", () => {
+    const requests = latestOnly();
+    const cancelled = requests.start();
+    requests.cancel();
+    expect(cancelled()).toBe(false);
+    const older = requests.start();
+    const newer = requests.start();
+    expect([older(), newer()]).toEqual([false, true]);
   });
 });

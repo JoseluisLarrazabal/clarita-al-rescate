@@ -14,8 +14,6 @@ export const supabase =
   url && key
     ? createClient<Database>(url, key, {
         auth: { storage: AsyncStorage, detectSessionInUrl: false },
-        // Sin tope, una red colgada deja la pantalla cargando para siempre.
-        db: { timeout: 15_000 },
       })
     : null;
 

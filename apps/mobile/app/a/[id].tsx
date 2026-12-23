@@ -19,6 +19,7 @@ import { z } from "zod";
 import { EmptyState } from "../../components/EmptyState";
 import { Gallery } from "../../components/Gallery";
 import { IconButton } from "../../components/IconButton";
+import { Notice } from "../../components/Notice";
 import { ReportNotFound } from "../../components/ReportNotFound";
 import { StatusBadge } from "../../components/StatusBadge";
 import { useAnnounce } from "../../components/useAnnounce";
@@ -50,7 +51,7 @@ function Report({ id }: { id: string }) {
   const [pulled, setPulled] = useState(false);
   const report = query.data;
 
-  const banner = !report ? null : !online ? textos.sinSenalConDatos : query.isError ? textos.sinActualizar : null;
+  const banner = !report ? null : !online ? textos.sinSenalAviso : query.isError ? textos.sinActualizar : null;
   useAnnounce(banner);
 
   const state = !supabase
@@ -73,7 +74,7 @@ function Report({ id }: { id: string }) {
         ) : state === "error" ? (
           <EmptyState
             icon={TriangleAlert}
-            message={textos.fallaCarga}
+            message={textos.fallaAviso}
             action={{ label: textos.reintentar, onPress: () => void query.refetch() }}
             secondaryAction={toList}
             announce
@@ -81,7 +82,7 @@ function Report({ id }: { id: string }) {
         ) : state === "empty" ? (
           <EmptyState icon={FileClock} message={textos.yaNoEsta} action={toList} announce />
         ) : (
-          <EmptyState icon={TriangleAlert} message={__DEV__ ? textos.sinConfigurar : textos.fallaCarga} />
+          <EmptyState icon={TriangleAlert} message={__DEV__ ? textos.sinConfigurar : textos.fallaAviso} />
         )}
       </WithBack>
     );
@@ -104,14 +105,23 @@ function Report({ id }: { id: string }) {
         }
       >
         <View>
+          {/* Antes de la galería: se lee primero. */}
+          <Back top={space[3]} overPhoto />
           <Gallery
             urls={report.photo_paths.map(photoUrl).filter((url) => url !== null)}
             name={report.name?.trim() || "Sin nombre"}
             version={query.dataUpdatedAt}
           />
-          <Back top={space[3]} />
         </View>
-        {banner ? <Text className="px-screen pt-3 font-text-semibold text-body text-ink">{banner}</Text> : null}
+        {banner ? (
+          <View className="px-screen pt-3">
+            <Notice
+              message={banner}
+              onRetry={banner === textos.sinActualizar ? () => void query.refetch() : undefined}
+              retrying={query.isFetching}
+            />
+          </View>
+        ) : null}
         <Body report={report} />
       </ScrollView>
     </View>
@@ -184,11 +194,18 @@ function Body({ report }: { report: ReportDetail }) {
   );
 }
 
-function Back({ top }: { top: number }) {
+// Android ordena la lectura por geometría, no por el árbol: sobre la foto, la caja de "Volver" arranca
+// en la misma esquina que la galería y es 1 punto más alta, así que va primero. `zIndex` la dibuja encima.
+function Back({ top, overPhoto }: { top: number; overPhoto?: boolean }) {
   const router = useRouter();
 
   return (
-    <View className="absolute left-4" style={{ top }}>
+    <View
+      collapsable={false}
+      pointerEvents="box-none"
+      className={`absolute left-0 pl-4 ${overPhoto ? "z-10" : ""}`}
+      style={overPhoto ? { top: 0, bottom: -1, paddingTop: top, alignItems: "flex-start" } : { top }}
+    >
       <IconButton
         icon={ArrowLeft}
         label="Volver"

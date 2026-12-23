@@ -5,7 +5,7 @@ import { z } from "zod";
 import { dogColor, dogSex, dogSize, reportKind, type ReportKind } from "./enums";
 import { formatDistance } from "./format";
 import { status, statusForKind } from "./tokens";
-import { ofZone } from "./zones";
+import { distanceMeters, ofZone } from "./zones";
 
 const fields = {
   id: z.uuid(),
@@ -19,7 +19,11 @@ const fields = {
   // Vienen de un left join: sin fila de atributos, todos son null (también sex y colors).
   size: dogSize.nullable(),
   sex: dogSex.nullable(),
-  colors: z.array(dogColor).nullable(),
+  // Un color que esta versión de la app no conoce se descarta: no impide ver el aviso.
+  colors: z
+    .array(dogColor.nullable().catch(null))
+    .transform((list) => list.filter((color) => color !== null))
+    .nullable(),
   has_collar: z.boolean().nullable(),
   breed_guess: z.string().nullable(),
 };
@@ -28,6 +32,22 @@ export const reportSummary = z.object({ ...fields, photo_path: z.string().nullab
 export const reportDetail = z.object({ ...fields, photo_paths: z.array(z.string()) });
 export type ReportSummary = z.infer<typeof reportSummary>;
 export type ReportDetail = z.infer<typeof reportDetail>;
+
+/** Una fila mala no tumba la lista. `received` son las filas que llegaron: con eso se pagina. */
+export function parseRows<T>(row: z.ZodType<T>, data: unknown): { rows: T[]; received: number } {
+  const items = z.array(z.unknown()).parse(data);
+  const rows = items.flatMap((item) => {
+    const result = row.safeParse(item);
+    if (result.success) return [result.data];
+    // Solo los nombres de los campos: el aviso no va al registro.
+    const failed = new Set(result.error.issues.map((issue) => issue.path.join(".") || "(fila)"));
+    console.warn(`Aviso descartado por campos inválidos: ${[...failed].join(", ")}`);
+    return [];
+  });
+  // Si no sirve ninguna, cambió el contrato: un error es más honesto que "no hay avisos".
+  if (items.length && !rows.length) z.array(row).parse(items);
+  return { rows, received: items.length };
+}
 
 export const RADII_M = [1000, 3000, 5000, 10000] as const;
 export type Filters = {
@@ -61,6 +81,33 @@ export function searchArgs(center: { lat: number; lng: number }, { kinds, radius
 export function nextSkip(lastPageLength: number, pagesLoaded: number): number | undefined {
   const skip = pagesLoaded * PAGE_SIZE;
   return lastPageLength === PAGE_SIZE && skip <= MAX_SKIP ? skip : undefined;
+}
+
+// Menos que esto no cambia los resultados y evita recargar por el ruido del GPS.
+const MOVED_M = 200;
+
+/** Posición releída sola: no pisa una zona elegida mientras tanto. */
+export function followPosition<C extends { lat: number; lng: number; zone: unknown }>(
+  current: C | null | undefined,
+  { latitude, longitude }: { latitude: number; longitude: number },
+) {
+  if (!current || current.zone !== null) return current;
+  const next = { ...current, lat: roundCoord(latitude), lng: roundCoord(longitude) };
+  return distanceMeters(current, next) < MOVED_M ? current : next;
+}
+
+/** Solo vale el último pedido: `start` invalida los anteriores y `cancel`, todos. */
+export function latestOnly() {
+  let latest = 0;
+  return {
+    start() {
+      const mine = ++latest;
+      return () => mine === latest;
+    },
+    cancel() {
+      latest++;
+    },
+  };
 }
 
 // Con paginación por posición, un aviso nuevo corre los demás y el último de una página se repite.
