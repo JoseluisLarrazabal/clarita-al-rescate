@@ -48,7 +48,7 @@ select is((select count(*)::int from pg_class c where relnamespace = 'public'::r
 select is((select array_agg(proname::text order by proname) from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')),
   array['get_report', 'search_reports'], 'anon ejecuta solo search_reports y get_report');
 select is((select array_agg(proname::text order by proname) from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', oid, 'execute')),
-  array['contact_whatsapp', 'get_report', 'respond_contact_request', 'search_reports'], 'authenticated ejecuta solo las 4 funciones públicas');
+  array['contact_whatsapp', 'decide_match', 'get_report', 'publish_report', 'report_matches', 'respond_contact_request', 'search_reports'], 'authenticated ejecuta solo las 7 funciones públicas');
 select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and prosecdef and not (coalesce(proconfig, '{}') @> array['search_path=""'])), 0, 'toda función security definer con search_path vacío');
 select ok(not has_schema_privilege('anon', 'private', 'usage') and has_schema_privilege('authenticated', 'private', 'usage'), 'private: sin USAGE para anon, con USAGE para authenticated (políticas)');
 select is((select count(*)::int from pg_proc where pronamespace = 'private'::regnamespace and has_function_privilege('anon', oid, 'execute')), 0, 'private: nada ejecutable por anon ni PUBLIC');
@@ -63,19 +63,19 @@ select is((select count(*)::int from (values ('report_photos', 'storage_path'), 
   'storage_path, embedding y score: nadie los lee ni cambia');
 select is((select count(*)::int from (values ('reports', 'location'), ('reports', 'author_id'), ('profiles', 'whatsapp'), ('reports', 'public_location')) v (t, c)
   where has_column_privilege('anon', 'public.' || t, c, 'select')), 0, 'anon no lee location, author_id, whatsapp ni public_location');
-select is((select count(*)::int from (values ('reports', 'id'), ('reports', 'author_id'), ('reports', 'status'), ('reports', 'hidden_at'), ('reports', 'created_at'), ('reports', 'public_after'),
+select is((select count(*)::int from (values ('reports', 'id'), ('reports', 'author_id'), ('reports', 'status'), ('reports', 'hidden_at'), ('reports', 'created_at'), ('reports', 'public_after'), ('reports', 'closed_at'),
     ('contact_requests', 'id'), ('contact_requests', 'requester_id'), ('contact_requests', 'status'), ('contact_requests', 'decided_at'), ('contact_requests', 'created_at'),
     ('flags', 'id'), ('flags', 'reporter_id'), ('flags', 'target_author_id'), ('flags', 'target_snapshot'), ('flags', 'created_at'),
     ('report_attributes', 'colors') ) v (t, c)
   where t <> 'report_attributes' and has_column_privilege('authenticated', 'public.' || t, c, 'insert')), 0, 'INSERT: sin grant en id, status, autoría, fechas ni snapshot');
-select is((select count(*)::int from (values ('location'), ('kind'), ('seen_at'), ('public_after'), ('created_at'), ('hidden_at'), ('author_id'), ('id'), ('public_location')) v (c)
+select is((select count(*)::int from (values ('location'), ('kind'), ('seen_at'), ('public_after'), ('created_at'), ('hidden_at'), ('author_id'), ('id'), ('public_location'), ('closed_at'), ('client_ref')) v (c)
   where has_column_privilege('authenticated', 'public.reports', c, 'update')), 0, 'UPDATE de reports: sin grant en location, kind, seen_at, fechas, hidden_at ni author_id');
 select ok(has_column_privilege('authenticated', 'public.reports', 'name', 'insert') and not has_table_privilege('authenticated', 'public.reports', 'insert'), 'INSERT de reports solo por lista de columnas');
 select is((select count(*)::int from (values ('matches'), ('zone_subscriptions'), ('devices'), ('storage_deletions')) v (t)
   where has_any_column_privilege('authenticated', 'public.' || t, 'select, insert, update') or has_table_privilege('authenticated', 'public.' || t, 'delete')), 0, 'tablas cerradas siguen cerradas');
 select is((select count(*)::int from pg_proc p, unnest(p.proargnames, p.proargmodes) a (n, m)
-  where p.pronamespace = 'public'::regnamespace and p.proname in ('search_reports', 'get_report') and a.m = 't'
-    and a.n in ('location', 'public_location', 'author_id', 'created_at', 'public_after', 'hidden_at', 'whatsapp', 'status')), 0, 'la salida pública no tiene columnas privadas');
+  where p.pronamespace = 'public'::regnamespace and p.proname in ('search_reports', 'get_report', 'report_matches') and a.m = 't'
+    and a.n in ('location', 'public_location', 'author_id', 'created_at', 'public_after', 'hidden_at', 'whatsapp', 'status', 'score', 'decided_at', 'storage_path', 'embedding', 'closed_at')), 0, 'la salida pública no tiene columnas privadas');
 
 -- is_account ------------------------------------------------------------------------------------------
 set local role authenticated;
@@ -177,9 +177,9 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "b1000000-0000-4000-8000-000000000005", "role": "authenticated", "is_anonymous": false}';
 select lives_ok($$insert into reports (kind, location, seen_at) select 'sighted', st_makepoint(-66.157, -17.39)::geography, now() from generate_series(1, 10)$$, 'tope: 10 avisos en una hora');
-select throws_ok($$insert into reports (kind, location, seen_at) values ('sighted', st_makepoint(-66.157, -17.39)::geography, now())$$, 'P0001', 'too many reports', 'tope: el 11.º falla');
+select throws_ok($$insert into reports (kind, location, seen_at) values ('sighted', st_makepoint(-66.157, -17.39)::geography, now())$$, 'KR001', 'too many reports', 'tope: el 11.º falla');
 select lives_ok($$delete from reports$$, 'tope: borra sus avisos');
-select throws_ok($$insert into reports (kind, location, seen_at) values ('sighted', st_makepoint(-66.157, -17.39)::geography, now())$$, 'P0001', 'too many reports', 'tope: borrar no devuelve cupo');
+select throws_ok($$insert into reports (kind, location, seen_at) values ('sighted', st_makepoint(-66.157, -17.39)::geography, now())$$, 'KR001', 'too many reports', 'tope: borrar no devuelve cupo');
 reset role;
 update private.report_quota set recent = array(select t - interval '61 minutes' from unnest(recent) t);
 set local role authenticated;

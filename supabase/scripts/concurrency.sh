@@ -3,7 +3,9 @@
 #  1. un perdido y un avistamiento que terminan a la vez no pierden la coincidencia;
 #  2. dos reclamos a la vez no toman la misma foto ni se esperan;
 #  3. reabrir un aviso mientras se completa otro no pierde la coincidencia ni traba la base;
-#  4. borrar avisos mientras se completa una foto no da error ni deadlock.
+#  4. borrar avisos mientras se completa una foto no da error ni deadlock;
+#  5. publicar dos veces a la vez con el mismo client_ref da un solo aviso y gasta un solo cupo.
+# Deja una fila en storage.objects (borrarla exige saltar la protección de Storage); db:reset la quita.
 # Deja la base como la encontró. Uso: bash supabase/scripts/concurrency.sh
 set -euo pipefail
 export PGPASSWORD=postgres
@@ -124,3 +126,21 @@ waiting cc-second advisory
 sql -c "set lock_timeout = '500ms'" -c "delete from public.reports where id = '$lost'" 2>/dev/null && deleted=si || deleted=no
 wait $first $pid
 check 'borrar el aviso de una foto que se está completando espera' "$deleted" no
+
+# La cuenta u1 tiene 9 cupos usados: sin esperar al primero, el segundo daría "too many reports".
+setup
+sql -c "insert into storage.objects (bucket_id, name, owner_id) values ('originals', 'cc-original', '$u1') on conflict do nothing;
+  delete from public.storage_deletions where storage_path = 'cc-original';
+  insert into private.report_quota values ('$u1', array_fill(now(), array[9]))
+  on conflict (user_id) do update set recent = excluded.recent"
+publish="set local role authenticated;
+  set local request.jwt.claims = '{\"sub\": \"$u1\", \"role\": \"authenticated\", \"is_anonymous\": false}';
+  select public.publish_report('d9000000-0000-4000-8000-000000000001', 'lost', -17.39, -66.15, now(), '{cc-original}')"
+race "$publish;" "begin; $publish; commit;"
+check 'mismo client_ref a la vez: sin error' "$failed" 0
+check 'mismo client_ref a la vez: un aviso, una foto y un cupo' "$(sql -c "select
+  (select count(*) from public.reports where client_ref = 'd9000000-0000-4000-8000-000000000001'),
+  (select count(*) from public.report_photos where storage_path = 'cc-original'),
+  (select cardinality(recent) from private.report_quota where user_id = '$u1')")" '1|1|10'
+check 'mismo client_ref a la vez: el segundo devuelve el id del primero' "$second" \
+  "$(sql -c "select id from public.reports where client_ref = 'd9000000-0000-4000-8000-000000000001'")"

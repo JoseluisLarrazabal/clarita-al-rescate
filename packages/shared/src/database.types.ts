@@ -177,14 +177,14 @@ isOneToOne: false
                   ]
                 },"reports": {
                   Row: {
-                    "author_id": string,"created_at": string,"description": string | null,"hidden_at": string | null,"id": string,"kind": Database["public"]['Enums']["report_kind"],"location": unknown,"name": string | null,"public_after": string,"public_location": unknown,"seen_at": string,"status": Database["public"]['Enums']["report_status"],"verification_question": string | null
+                    "author_id": string,"client_ref": string | null,"closed_at": string | null,"created_at": string,"description": string | null,"hidden_at": string | null,"id": string,"kind": Database["public"]['Enums']["report_kind"],"location": unknown,"name": string | null,"public_after": string,"public_location": unknown,"seen_at": string,"status": Database["public"]['Enums']["report_status"],"verification_question": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string,"created_at"?: string,"description"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["report_kind"],"location": unknown,"name"?: string | null,"public_after"?: string,"public_location"?: never,"seen_at": string,"status"?: Database["public"]['Enums']["report_status"],"verification_question"?: string | null
+                    "author_id"?: string,"client_ref"?: string | null,"closed_at"?: string | null,"created_at"?: string,"description"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["report_kind"],"location": unknown,"name"?: string | null,"public_after"?: string,"public_location"?: never,"seen_at": string,"status"?: Database["public"]['Enums']["report_status"],"verification_question"?: string | null
                   }
                   Update: {
-                    "author_id"?: string,"created_at"?: string,"description"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["report_kind"],"location"?: unknown,"name"?: string | null,"public_after"?: string,"public_location"?: never,"seen_at"?: string,"status"?: Database["public"]['Enums']["report_status"],"verification_question"?: string | null
+                    "author_id"?: string,"client_ref"?: string | null,"closed_at"?: string | null,"created_at"?: string,"description"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["report_kind"],"location"?: unknown,"name"?: string | null,"public_after"?: string,"public_location"?: never,"seen_at"?: string,"status"?: Database["public"]['Enums']["report_status"],"verification_question"?: string | null
                   }
                   Relationships: [
                     {
@@ -246,16 +246,27 @@ isOneToOne: true
 "contact_whatsapp":
 { Args: { "request_id": string }; Returns: string
                            },
+"decide_match":
+{ Args: { "is_same"?: boolean,"match_id": string }; Returns: boolean
+                           },
 "get_report":
 { Args: { "id": string }; Returns: {
               "breed_guess": string,"colors": (Database["public"]['Enums']["dog_color"])[],"description": string,"has_collar": boolean,"id": string,"kind": Database["public"]['Enums']["report_kind"],"lat": number,"lng": number,"name": string,"photo_paths": (string)[],"published_at": string,"seen_at": string,"sex": Database["public"]['Enums']["dog_sex"],"size": Database["public"]['Enums']["dog_size"],"verification_question": string
+            }[]
+                           },
+"publish_report":
+{ Args: { "breed_guess"?: string,"client_ref": string,"colors"?: (Database["public"]['Enums']["dog_color"])[],"description"?: string,"has_collar"?: boolean,"kind": Database["public"]['Enums']["report_kind"],"lat": number,"lng": number,"name"?: string,"photo_paths": (string)[],"seen_at": string,"sex"?: Database["public"]['Enums']["dog_sex"],"size"?: Database["public"]['Enums']["dog_size"],"verification_question"?: string }; Returns: string
+                           },
+"report_matches":
+{ Args: { "report_id": string }; Returns: {
+              "breed_guess": string,"colors": (Database["public"]['Enums']["dog_color"])[],"description": string,"distance_m": number,"has_collar": boolean,"id": string,"kind": Database["public"]['Enums']["report_kind"],"lat": number,"lng": number,"match_id": string,"match_status": Database["public"]['Enums']["match_status"],"name": string,"photo_paths": (string)[],"published_at": string,"seen_at": string,"sex": Database["public"]['Enums']["dog_sex"],"similarity": string,"size": Database["public"]['Enums']["dog_size"],"verification_question": string
             }[]
                            },
 "respond_contact_request":
 { Args: { "accept": boolean,"request_id": string }; Returns: boolean
                            },
 "search_reports":
-{ Args: { "center_lat": number,"center_lng": number,"kinds"?: (Database["public"]['Enums']["report_kind"])[],"max"?: number,"radius_m": number,"skip"?: number }; Returns: {
+{ Args: { "center_lat": number,"center_lng": number,"kinds"?: (Database["public"]['Enums']["report_kind"])[],"max"?: number,"radius_m": number,"seen_since"?: string,"skip"?: number }; Returns: {
               "breed_guess": string,"colors": (Database["public"]['Enums']["dog_color"])[],"description": string,"distance_m": number,"has_collar": boolean,"id": string,"kind": Database["public"]['Enums']["report_kind"],"lat": number,"lng": number,"name": string,"photo_path": string,"published_at": string,"seen_at": string,"sex": Database["public"]['Enums']["dog_sex"],"size": Database["public"]['Enums']["dog_size"],"verification_question": string
             }[]
                            },
