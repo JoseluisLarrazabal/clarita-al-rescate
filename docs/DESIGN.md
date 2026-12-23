@@ -20,6 +20,7 @@ Neutros de una sola familia verde-gris fría (nunca crema, nunca gris cálido me
 | `color.ink-2` | Tinta 2 | #3B4B45 | Texto secundario, metadatos | 8,17:1 sobre Cal |
 | `color.line` | Línea | #6F8078 | Aro de controles e inputs (2 px) | 3,70:1 sobre Cal (≥ 3:1 no-texto) |
 | `color.primary` | Eucalipto | #1E5B50 | ÚNICO relleno de CTA primario, foco | blanco encima 7,87:1 |
+| `color.primary-pressed` | Eucalipto presionado | #1C544A | Eucalipto oscurecido 8 %, solo al presionar | blanco encima > 7,87:1 |
 | `color.on-primary` | Blanco | #FFFFFF | Texto sobre primario | — |
 | `color.selected` | Eucalipto claro | #CFE5DC | Fondo de chip/tarjeta seleccionada (siempre con aro + check) | — |
 | `color.accent` | Sol de tarde | #F2B544 | Único acento: isotipo y estado Avistado | tinta encima 8,78:1 |
@@ -55,7 +56,7 @@ Ordenados por luminosidad relativa (L) para distinguirse en escala de grises; ra
 - **Botón secundario:** píldora con aro 2 px Tinta, fondo transparente. **Terciario:** texto Eucalipto subrayado al presionar.
 - **Chip (1 tap):** píldora 44 px, aro `color.line`; seleccionado = `color.selected` + aro primario 2 px + check.
 - **Insignia de estado:** 28 px, radio 8, relleno + aro + icono + texto del estado.
-- **Tarjeta de aviso:** foto 84 px a la izquierda (radio 14) más pesada que el texto · nombre Gabarito 18 + insignia · "1,2 km · hace 20 min" Figtree 16/600 en Tinta 2 · barrio 14. Toda la tarjeta es tocable (≥ 44 px).
+- **Tarjeta de aviso:** foto 84 px a la izquierda (radio 14) más pesada que el texto · nombre Gabarito 18 + insignia · "1,2 km · hace 2 h" Figtree 16/600 en Tinta 2 · barrio 14. Toda la tarjeta es tocable (≥ 44 px).
 - **Pin de mapa:** 44 px, color e icono del estado, aro claro; ubicación siempre aproximada.
 - **Input:** etiqueta arriba, aro 2 px, ayuda debajo, error debajo en Perdido con icono. Sin labels flotantes.
 - **Hoja inferior (sheet):** radio 28 arriba, tirador visible, cierra con gesto y con botón.
@@ -82,4 +83,4 @@ AA en todo texto · 3:1 en bordes de controles · targets ≥ 44 pt · estados d
 Emoji · Inter · serif genéricos · #000000 · glow o sombras neón · degradados morados o texto con degradado · claymorphism o estética infantil · naranja + azul SaaS genérico · crema + serif + óxido · barra de acento a la izquierda en tarjetas · eyebrows en mayúsculas espaciadas · 3 tarjetas iguales en fila · porcentajes crudos de similitud ("87 %") en vez de palabras · cifras o testimonios inventados · nombres genéricos ("John Doe") · copys de IA ("Eleva", "Sin fisuras") · "desliza para ver más" · barra de estado falsa en mocks · teléfono o dirección exacta visibles.
 
 ## 10. Tokens para código
-Se implementan en `packages/shared/tokens` (issue CLA-36, M1-04) con estos nombres exactos y se consumen desde el tema NativeWind (CLA-37). Este documento es la fuente; el código no inventa valores.
+Se implementan en `packages/shared/src/tokens.ts` (se importan como `@clarita/shared/tokens`) con estos nombres exactos y se consumen desde el tema NativeWind (`apps/mobile/tailwind.config.js`), que reemplaza las escalas de Tailwind: `text-xs` o `bg-gray-500` no existen. El contraste se comprueba en `tokens.test.ts`. Este documento es la fuente; el código no inventa valores.

@@ -1,0 +1,71 @@
+import "../global.css";
+
+import { Figtree_500Medium } from "@expo-google-fonts/figtree/500Medium";
+import { Figtree_600SemiBold } from "@expo-google-fonts/figtree/600SemiBold";
+import { Figtree_700Bold } from "@expo-google-fonts/figtree/700Bold";
+import { Gabarito_700Bold } from "@expo-google-fonts/gabarito/700Bold";
+import { Gabarito_800ExtraBold } from "@expo-google-fonts/gabarito/800ExtraBold";
+import { color, typography } from "@clarita/shared/tokens";
+import { useFonts } from "expo-font";
+import { DefaultTheme, SplashScreen, Stack, ThemeProvider } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+
+SplashScreen.preventAutoHideAsync();
+
+// Un deep link en frío deja las tabs debajo, para que "atrás" tenga adónde ir.
+export const unstable_settings = { anchor: "(tabs)" };
+
+const font = (fontFamily: string) => ({ fontFamily, fontWeight: "normal" as const });
+
+const theme = {
+  ...DefaultTheme,
+  colors: {
+    primary: color.primary,
+    background: color.bg,
+    card: color.surface,
+    text: color.ink,
+    border: color.surface,
+    notification: color.primary,
+  },
+  fonts: {
+    regular: font(typography.family.text),
+    medium: font(typography.family["text-semibold"]),
+    bold: font(typography.family["text-bold"]),
+    heavy: font(typography.family["display-extra"]),
+  },
+};
+
+export default function RootLayout() {
+  // useFonts y no el plugin de expo-font: el plugin no funciona en Expo Go.
+  const [loaded, error] = useFonts({
+    Gabarito_700Bold,
+    Gabarito_800ExtraBold,
+    Figtree_500Medium,
+    Figtree_600SemiBold,
+    Figtree_700Bold,
+  });
+
+  useEffect(() => {
+    if (loaded || error) SplashScreen.hideAsync();
+  }, [loaded, error]);
+
+  // Si una fuente falla, se sigue con la del sistema antes que quedarse en el splash.
+  if (!loaded && !error) return null;
+
+  return (
+    <ThemeProvider value={theme}>
+      <Stack
+        screenOptions={{
+          headerShadowVisible: false,
+          headerTitleStyle: { fontFamily: typography.family.display },
+          headerStyle: { backgroundColor: color.bg },
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="+not-found" options={{ title: "" }} />
+      </Stack>
+      <StatusBar style="dark" />
+    </ThemeProvider>
+  );
+}

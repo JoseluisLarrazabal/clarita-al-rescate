@@ -79,6 +79,7 @@ Fuente única de los textos de la app. Tuteo, frases cortas, sin signos de excla
 | No se ve un perro | No vemos un perro en la foto. ¿La subes igual? |
 | Tope de avisos | Publicaste 10 avisos en la última hora. Espera un poco para publicar otro. |
 | Aviso que ya no está | Este aviso ya no está disponible. |
+| Enlace a un aviso mal escrito | No encontramos este aviso. Puede que el enlace esté incompleto o mal escrito. |
 | Solicitud que no se pudo enviar | No pudimos enviar tu solicitud. Puede que el aviso ya esté cerrado. |
 | Aceptar sin WhatsApp guardado | Agrega tu WhatsApp para poder aceptar. Solo lo verá la persona que aceptes. |
 
