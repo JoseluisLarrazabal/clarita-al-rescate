@@ -25,8 +25,8 @@ Plan y porqués: [`../docs/plan-app-m2.md`](../docs/plan-app-m2.md). Tipos: `pac
 | `search_reports(center_lat, center_lng, radius_m, kinds?, max?, skip?, seen_since?)` | todos, sin sesión | avisos públicos |
 | `get_report(id)` | todos, sin sesión | un aviso público |
 | `publish_report(client_ref, kind, lat, lng, seen_at, photo_paths, …)` | con sesión (anónima: solo `sighted`) | id del aviso |
-| `report_matches(report_id)` | autor del perdido | hasta 20 candidatos con `similarity` `high`/`medium` |
-| `decide_match(match_id, is_same?)` | autor del perdido | `true` si cambió algo; sin `is_same` deshace |
+| `report_matches(report_id)` | autor del perdido | hasta 10 candidatos con `similarity` `high`/`medium`; tras un "No es", volver a llamar trae el siguiente |
+| `decide_match(match_id, is_same?)` | autor del perdido | `true` si cambió algo; sin `is_same` deshace. `is_same: true` da `false` si el candidato ya no está visible: volver a pedir la lista |
 | `respond_contact_request(request_id, accept)`, `contact_whatsapp(request_id)` | cuenta | ver `rls_v1` |
 
 ```ts
@@ -52,6 +52,10 @@ await supabase.from('reports').select(`id, kind, status, name, seen_at, closed_a
   contact_requests(id, message, answer, status, created_at)`)
 // Sin perro en la foto: process_status 'done' y bbox null. 'rejected': no se pudo usar.
 
+// Borrar un aviso: quitar también de la cola el envío con su client_ref; un reintento pendiente
+// volvería a publicarlo.
+await supabase.from('reports').delete().eq('id', id)
+
 await supabase.from('reports').update({ status: 'reunited' }).eq('id', id) // final
 const matches = await supabase.rpc('report_matches', { report_id: id })
 await supabase.rpc('decide_match', { match_id, is_same: false }) // "No es"
@@ -69,6 +73,8 @@ Errores (`error.code`; el mensaje no es para mostrar):
 | `KR005` | un aviso `reunited` no cambia de estado | crear uno nuevo |
 | `22P02` | valor fuera de un enum o uuid mal formado | error de la app |
 | `22023` | parámetro de búsqueda fuera de rango | error de la app |
+| `0A000` | `colors` anidado (`[['tan'], ['white']]`) | error de la app |
+| `23503` | el usuario ya no existe y su JWT sigue vigente | cerrar la sesión, crear una nueva y reintentar |
 | `42501` | sin sesión, o tabla o columna no permitida | crear la sesión (anónima) antes de subir y publicar |
 
 ## Pipeline de fotos (`process-photo`)

@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(108);
+select plan(129);
 -- Los ayudantes pg_temp corren también como anon y authenticated (se deshace con el rollback).
 alter default privileges grant execute on functions to public;
 set constraints all immediate; -- el trigger diferido de reapertura no deja ALTER TABLE después
@@ -47,7 +47,7 @@ from generate_series(1, 40) n;
 delete from reports; -- fuera el seed
 delete from storage_deletions;
 insert into storage.objects (bucket_id, name, owner_id)
-select 'originals', pg_temp.path(n, k), pg_temp.u(n)::text from unnest(array[1, 2, 3]) n, generate_series(1, 30) k;
+select 'originals', pg_temp.path(n, k), pg_temp.u(n)::text from unnest(array[1, 2, 3, 5]) n, generate_series(1, 30) k;
 
 -- Grants -------------------------------------------------------------------------------------------
 select is((select prosecdef from pg_proc where oid = 'public.publish_report(uuid,report_kind,double precision,double precision,timestamptz,text[],text,text,text,dog_size,dog_sex,dog_color[],boolean,text)'::regprocedure),
@@ -140,6 +140,13 @@ select throws_ok($$select pg_temp.try(105, question => '¿?')$$, 'KR004', 'inval
 select throws_ok($$select pg_temp.try(105, seen => '2019-12-31Z')$$, 'KR004', 'invalid data', 'seen_at anterior a 2020');
 select lives_ok($$select pg_temp.try(105, seen => now() + interval '1 day')$$, 'un reloj adelantado no impide publicar');
 select is((select seen_at from reports where client_ref = pg_temp.ref(105)), now(), 'y seen_at queda en ahora');
+select throws_ok($$select publish_report(pg_temp.ref(106), 'sighted', 0, 0, now(), pg_temp.paths(2, 6, 6), colors => '{{tan},{white}}')$$,
+  '0A000', null, 'colors anidado: 0A000 (documentado)');
+select pg_temp.admin();
+delete from auth.users where id = pg_temp.u(40);
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(40), 'role', 'authenticated')::text, true),
+  set_config('role', 'authenticated', true);
+select throws_ok($$select pg_temp.publish(107, 'sighted', '{x}')$$, '23503', null, 'usuario borrado: 23503 (documentado)');
 
 -- search_reports: seen_since -------------------------------------------------------------------------
 select pg_temp.admin();
@@ -203,7 +210,10 @@ create function pg_temp.report(n int, author int, kind report_kind) returns void
   values (pg_temp.r(n), pg_temp.u(author), kind, st_makepoint(-66.1570, -17.3938)::geography, now() - interval '3 hours');
   alter table reports disable trigger reports_before_write;
   update reports set public_after = now() - interval '2 hours' where id = pg_temp.r(n);
-  alter table reports enable trigger reports_before_write $$;
+  alter table reports enable trigger reports_before_write;
+  insert into report_photos (report_id, position, storage_path, public_path, embedding, model_version, process_status)
+  select pg_temp.r(n), 0, 'm-' || n, 'pub-' || n, ('[1' || repeat(',0', 383) || ']')::vector, 'm1', 'done'
+  where kind <> 'lost' $$;
 create function pg_temp.match(n int, score real, lost int default 1) returns void language sql as $$
   insert into matches (id, lost_report_id, other_report_id, score)
   values (('f5000000-0000-4000-8000-' || lpad((lost * 1000 + n)::text, 12, '0'))::uuid, pg_temp.r(lost), pg_temp.r(n), score) $$;
@@ -214,6 +224,7 @@ create function pg_temp.seen() returns int[] language sql as $$
 
 select pg_temp.report(1, 1, 'lost');
 -- 11 y 12 del mismo autor (4); 13 de otro (5); 14 de otro (6), por debajo del umbral.
+-- 11 tiene además una segunda foto y una tercera sin procesar (con ruta, que no debe salir).
 select pg_temp.report(11, 4, 'sighted');
 select pg_temp.report(12, 4, 'sighted');
 select pg_temp.report(13, 5, 'sheltered');
@@ -223,21 +234,22 @@ select pg_temp.match(12, 0.8);
 select pg_temp.match(13, 0.65);
 select pg_temp.match(14, 0.6499);
 insert into report_attributes (report_id, size) values (pg_temp.r(11), 'large');
-insert into report_photos (report_id, position, storage_path, public_path, embedding, model_version, process_status, bbox)
-select pg_temp.r(11), k, 'secreto-' || k, 'pub-' || k, ('[1' || repeat(',0', 383) || ']')::vector, 'm1', 'done', '{1,2,3,4}'
-from generate_series(1, 0, -1) k;
+insert into report_photos (report_id, position, storage_path, public_path, embedding, model_version, process_status)
+values (pg_temp.r(11), 1, 'secreto-1', 'pub-11b', ('[1' || repeat(',0', 383) || ']')::vector, 'm1', 'done'),
+  (pg_temp.r(11), 2, 'secreto-2', 'pub-11c', null, null, 'pending');
 
 select pg_temp.as(1);
-select is(pg_temp.seen(), array[11, 13, 14], 'uno por autor (el mejor), ordenados por score');
+select is(pg_temp.seen(), array[11, 12, 13, 14], 'todos, también dos del mismo autor, ordenados por score');
 select results_eq($$select similarity, match_status::text from report_matches(pg_temp.r(1))$$,
-  $$values ('high', 'suggested'), ('high', 'suggested'), ('medium', 'suggested')$$, 'high desde 0,65; medium debajo');
+  $$values ('high', 'suggested'), ('high', 'suggested'), ('high', 'suggested'), ('medium', 'suggested')$$,
+  'high desde 0,65; medium debajo');
 select results_eq($$select match_id, id, kind::text, size::text, photo_paths, seen_at, round(distance_m)::int
     from report_matches(pg_temp.r(1)) limit 1$$,
-  $$select pg_temp.m(11), pg_temp.r(11), 'sighted', 'large', '{pub-0,pub-1}'::text[],
+  $$select pg_temp.m(11), pg_temp.r(11), 'sighted', 'large', '{pub-11,pub-11b}'::text[],
     date_bin('15 minutes', now() - interval '3 hours', timestamptz '2000-01-01Z'), 0$$,
   'columnas públicas del otro aviso, con la fecha redondeada');
 select is((select count(*)::int from report_matches(pg_temp.r(1)) m, search_reports(-17.3938, -66.1570, 1000) s
-  where s.id = m.id and (s.lat, s.lng) = (m.lat, m.lng)), 3, 'la misma ubicación pública que en search_reports');
+  where s.id = m.id and (s.lat, s.lng) = (m.lat, m.lng)), 4, 'la misma ubicación pública que en search_reports');
 select pg_temp.as(2);
 select is(pg_temp.seen(), '{}', 'un tercero no ve coincidencias');
 select pg_temp.as(4);
@@ -257,7 +269,7 @@ select pg_temp.as(1);
 select is(decide_match(gen_random_uuid(), true), false, 'match inexistente: false');
 select is(decide_match(pg_temp.m(11), null), false, 'deshacer algo sin decidir: false');
 select is(decide_match(pg_temp.m(11), false), true, '"No es"');
-select is(pg_temp.seen(), array[12, 13, 14], 'el rechazado no sale; aparece el siguiente del mismo autor');
+select is(pg_temp.seen(), array[12, 13, 14], 'el rechazado no sale');
 select is(decide_match(pg_temp.m(11), true), false, 'solo desde suggested: ya decidido');
 select pg_temp.as(4);
 select is(decide_match(pg_temp.m(11), null), false, 'otro no puede deshacer');
@@ -268,7 +280,7 @@ select is((select status::text || coalesce(decided_by::text, '-') || coalesce(de
   'suggested--', 'vuelve a suggested sin autor ni fecha');
 select pg_temp.as(1);
 select is(decide_match(pg_temp.m(12), true), true, '"Es él"');
-select is(pg_temp.seen(), array[12, 13, 14], 'el confirmado va primero y tapa al de mejor score de su autor');
+select is(pg_temp.seen(), array[12, 11, 13, 14], 'el confirmado va primero');
 select pg_temp.admin();
 select results_eq($$select status::text, decided_by, decided_at from matches where id = pg_temp.m(12)$$,
   $$select 'confirmed', pg_temp.u(1), now()$$, 'guarda quién y cuándo');
@@ -277,32 +289,105 @@ select results_eq($$select status::text, decided_by, decided_at from matches whe
 update reports set hidden_at = now() where id = pg_temp.r(13);
 update reports set status = 'closed' where id = pg_temp.r(14);
 select pg_temp.as(1);
-select is(pg_temp.seen(), array[12], 'oculto y cerrado fuera');
+select is(pg_temp.seen(), array[12, 11], 'oculto y cerrado fuera');
 select pg_temp.admin();
 alter table reports disable trigger reports_before_write;
 update reports set public_after = now() where id = pg_temp.r(12);
 alter table reports enable trigger reports_before_write;
 select pg_temp.as(1);
 select is(pg_temp.seen(), array[11], 'el que aún no es público no sale');
+-- Confirmar exige que siga visible; rechazar y deshacer, no.
+select pg_temp.admin();
+update matches set status = 'suggested', decided_by = null, decided_at = null;
+update report_photos set process_status = 'rejected' where report_id = pg_temp.r(11);
+select pg_temp.as(1);
+select is(pg_temp.seen(), '{}', 'sin ninguna foto procesada no sale');
+select is(decide_match(pg_temp.m(11), true), false, 'no se confirma: sin foto procesada');
+select is(decide_match(pg_temp.m(12), true), false, 'no se confirma: aún no es público');
+select is(decide_match(pg_temp.m(13), true), false, 'no se confirma: oculto');
+select is(decide_match(pg_temp.m(14), true), false, 'no se confirma: cerrado');
+select is(decide_match(pg_temp.m(13), false), true, 'rechazar un oculto sí');
+select is(decide_match(pg_temp.m(13)), true, 'y deshacerlo');
+select pg_temp.admin();
+update report_photos set process_status = 'done' where report_id = pg_temp.r(11) and public_path <> 'pub-11c';
 select pg_temp.admin();
 update reports set hidden_at = now() where id = pg_temp.r(1);
 select pg_temp.as(1);
 select is(pg_temp.seen(), '{}', 'perdido oculto: nada');
+select is(decide_match(pg_temp.m(11), true), false, 'no se confirma: perdido oculto');
 select pg_temp.admin();
 update reports set hidden_at = null, status = 'closed' where id = pg_temp.r(1);
 select pg_temp.as(1);
 select is(pg_temp.seen(), '{}', 'perdido cerrado: nada');
+select is(decide_match(pg_temp.m(11), true), false, 'no se confirma: perdido cerrado');
 select pg_temp.admin();
 
--- Tope de 20
+-- Tope de 10, y tras un "No es" entra el siguiente
 delete from reports;
 select pg_temp.report(1, 1, 'lost');
 select pg_temp.report(n, n, 'sighted'), pg_temp.match(n, (n / 100.0)::real) from generate_series(10, 30) n;
 select pg_temp.as(1);
-select is(pg_temp.seen(), array(select generate_series(30, 11, -1)), 'como mucho 20, los mejores');
+select is(pg_temp.seen(), array(select generate_series(30, 21, -1)), 'como mucho 10, los mejores');
+select is(decide_match(pg_temp.m(30), false), true, '"No es" al primero');
+select is(pg_temp.seen(), array(select generate_series(29, 20, -1)), 'aparece el siguiente');
+
+-- Distancia y fecha publicada: las públicas, no las exactas ------------------------------------------
+select pg_temp.admin();
+delete from reports;
+-- Los dos en los bordes de su celda, uno hacia el otro: 3 celdas entre centros, bastante menos entre puntos.
+insert into reports (id, author_id, kind, location, seen_at) values
+  (pg_temp.r(1), pg_temp.u(1), 'lost', st_makepoint(-66.1575, -17.3925 + 0.0014)::geography, now()),
+  (pg_temp.r(2), pg_temp.u(2), 'sighted', st_makepoint(-66.1575, -17.3835 - 0.0014)::geography, now());
+create temp table pa as select date_bin('15 minutes', now() - interval '2 hours', timestamptz '2000-01-01Z') as bin;
+grant select on pa to authenticated;
+alter table reports disable trigger reports_before_write;
+update reports set public_after = (select bin from pa) + interval '7 minutes';
+alter table reports enable trigger reports_before_write;
+insert into report_photos (report_id, position, storage_path, public_path, embedding, model_version, process_status)
+values (pg_temp.r(2), 0, 'd-2', 'pub-d2', ('[1' || repeat(',0', 383) || ']')::vector, 'm1', 'done');
+select pg_temp.match(2, 0.5);
+select ok((select st_distance(a.public_location, b.public_location) - st_distance(a.location, b.location) > 200
+  from reports a, reports b where a.id = pg_temp.r(1) and b.id = pg_temp.r(2)), 'los puntos exactos distan bastante menos que las celdas');
+select pg_temp.as(1);
+select ok((select abs(m.distance_m - s.distance_m) < 10
+  from report_matches(pg_temp.r(1)) m, get_report(pg_temp.r(1)) me,
+    lateral search_reports(me.lat, me.lng, 5000) s where s.id = m.id), 'distance_m: la de search_reports entre celdas');
+select results_eq($$select published_at from report_matches(pg_temp.r(1))$$,
+  $$select bin + interval '15 minutes' from pa$$, 'published_at: el cierre de la tanda, no public_after');
+
+-- Flujo real: publicar y procesar. El mismo voluntario ve a Toby dos veces antes de que se publique el perdido.
+select pg_temp.admin();
+delete from reports;
+delete from private.report_quota;
+select pg_temp.as(5, true);
+select pg_temp.publish(201, 'sighted', pg_temp.paths(5, 1, 1));
+select pg_temp.publish(202, 'sighted', pg_temp.paths(5, 2, 2));
+select pg_temp.admin();
+create function pg_temp.process() returns void language sql as $$
+  alter table reports disable trigger reports_before_write;
+  update reports set public_after = now() - interval '1 hour' where public_after > now() - interval '1 hour';
+  alter table reports enable trigger reports_before_write;
+  select public.complete_photo(p.id, 'flow-' || p.id, null, ('[1' || repeat(',0', 383) || ']')::vector, 'm1')
+  from public.report_photos p where p.process_status = 'pending' $$;
+select pg_temp.process();
+select pg_temp.as(1);
+select set_config('t.lost', pg_temp.publish(203, 'lost', pg_temp.paths(1, 20, 20))::text, true);
+select pg_temp.admin();
+select pg_temp.process();
+select pg_temp.as(1);
+select is((select client_ref from reports), pg_temp.ref(203), 'el autor lee su client_ref: la app lo usa al borrar');
+select pg_temp.as(5, true);
+select is((select count(*)::int from reports where client_ref = pg_temp.ref(203)), 0, 'ni otro con sesión lo lee');
+select pg_temp.as(1);
+select results_eq($$select count(*)::int, count(distinct id)::int from report_matches(current_setting('t.lost')::uuid)$$,
+  $$values (2, 2)$$, 'los dos avistamientos del voluntario aparecen');
+select is(decide_match((select match_id from report_matches(current_setting('t.lost')::uuid) limit 1), false), true, '"No es" a uno');
+select is((select count(*)::int from report_matches(current_setting('t.lost')::uuid)), 1, 'el otro sigue');
 
 -- "Mis avisos" con las políticas actuales, sin función propia ------------------------------------------
 select pg_temp.admin();
+delete from reports;
+select pg_temp.report(1, 1, 'lost');
 insert into report_photos (report_id, position, storage_path, public_path, embedding, model_version, process_status, bbox)
 values (pg_temp.r(1), 0, 'o-1', 'p-1', ('[1' || repeat(',0', 383) || ']')::vector, 'm1', 'done', '{1,2,3,4}');
 insert into contact_requests (report_id, requester_id, message) values (pg_temp.r(1), pg_temp.u(2), 'Hola');

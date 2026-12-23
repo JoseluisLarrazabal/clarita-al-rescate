@@ -179,8 +179,64 @@ create function private.similarity(score real) returns text
 language sql immutable set search_path = '' as $$
   select case when score >= 0.65::real then 'high' else 'medium' end $$;
 
--- Solo el autor de un perdido activo. Nunca el score ni las fechas del par. Uno por autor del otro
--- aviso: el confirmado y, si no hay, el de mejor score.
+-- Redefine la de pipeline_v1. (1) Las dos seen_at van redondeadas a su tanda, en los filtros y en el score:
+-- report_matches revela si un par existe y, con la hora exacta, perdidos falsos y búsqueda binaria la
+-- deducían. (2) Sin "uno por autor", que delataba qué avisos son de la misma persona: se guardan hasta 50
+-- pares y se muestran 10, así tras un "No es" aparece el siguiente.
+-- date_bin en línea y no private.bin15: no se puede inlinear y por fila costaba más del doble.
+create or replace function private.match_reports(rid uuid)
+returns table (lost_report_id uuid, other_report_id uuid, score real)
+language sql stable security definer set search_path = '' as $$
+  select c.lost_id, c.other_id, c.points from (
+    select case when me.kind = 'lost' then me.id else r.id end as lost_id,
+      case when me.kind = 'lost' then r.id else me.id end as other_id,
+      (0.7 * max(1 - (mp.embedding operator(extensions.<=>) op.embedding))
+        + 0.2 * exp(-extensions.st_distance(me.public_location, r.public_location) / 2000)
+        + 0.1 * exp(-abs(extract(epoch from date_bin('15 minutes', me.seen_at, timestamptz '2000-01-01Z') - date_bin('15 minutes', r.seen_at, timestamptz '2000-01-01Z')))::float8
+          / (14 * 86400)))::real as points
+    from public.reports me
+    join public.reports r on extensions.st_dwithin(r.public_location, me.public_location, 10000)
+    join public.report_photos mp on mp.report_id = me.id and mp.process_status = 'done'
+    join public.report_photos op
+      on op.report_id = r.id and op.process_status = 'done' and op.model_version = mp.model_version
+    where me.id = rid
+      and private.is_public(me.status, me.hidden_at, me.public_after)
+      -- La misma regla que private.is_public, en línea: la función no se puede inlinear y por fila
+      -- costaba más que todo lo demás junto. Si cambia la regla, cambia aquí.
+      and r.status = 'active' and r.hidden_at is null and r.public_after < (select private.bin15(now()))
+      and r.author_id <> me.author_id
+      and (me.kind = 'lost' and r.kind in ('sighted', 'sheltered')
+        or r.kind = 'lost' and me.kind in ('sighted', 'sheltered'))
+      and abs(extract(epoch from date_bin('15 minutes', me.seen_at, timestamptz '2000-01-01Z') - date_bin('15 minutes', r.seen_at, timestamptz '2000-01-01Z'))) <= 60 * 86400
+      -- El avistamiento no es anterior a la pérdida por más de 1 día (la fecha del dueño puede fallar).
+      and case when me.kind = 'lost' then date_bin('15 minutes', r.seen_at, timestamptz '2000-01-01Z') - date_bin('15 minutes', me.seen_at, timestamptz '2000-01-01Z')
+        else date_bin('15 minutes', me.seen_at, timestamptz '2000-01-01Z') - date_bin('15 minutes', r.seen_at, timestamptz '2000-01-01Z') end >= interval '-1 day'
+    group by me.id, r.id) c
+  order by c.points desc, c.lost_id, c.other_id
+  limit 50 $$;
+
+-- Redefine la de pipeline_v1: el score sube también en un par ya decidido (solo se escribe el score); si
+-- no, deshacer un "No es" dejaba el de la primera foto.
+create or replace function private.create_matches(rid uuid) returns void
+language sql security definer set search_path = '' as $$
+  with found as materialized (select * from private.match_reports(rid)),
+  alive as materialized (
+    select r.id from public.reports r
+    where r.id in (select f.lost_report_id from found f union all select f.other_report_id from found f)
+    for key share skip locked)
+  insert into public.matches as m (lost_report_id, other_report_id, score)
+  select f.lost_report_id, f.other_report_id, f.score from found f
+  where f.lost_report_id in (select a.id from alive a) and f.other_report_id in (select a.id from alive a)
+  on conflict (lost_report_id, other_report_id) do update set score = greatest(m.score, excluded.score) $$;
+
+-- Lo que se puede mostrar (y confirmar) como candidato: público y con al menos una foto procesada.
+create function private.is_candidate(rid uuid) returns boolean
+language sql stable set search_path = '' as $$
+  select exists (select 1 from public.reports r where r.id = rid
+    and private.is_public(r.status, r.hidden_at, r.public_after)
+    and exists (select 1 from public.report_photos p where p.report_id = r.id and p.process_status = 'done')) $$;
+
+-- Solo el autor de un perdido activo. Nunca el score ni las fechas del par. Los confirmados primero.
 create function public.report_matches(report_id uuid)
 returns table (
   match_id uuid, similarity text, match_status public.match_status,
@@ -189,31 +245,27 @@ returns table (
   size public.dog_size, sex public.dog_sex, colors public.dog_color[], has_collar boolean, breed_guess text,
   photo_paths text[], distance_m double precision)
 language sql stable security definer set search_path = '' as $$
-  select c.match_id, private.similarity(c.score), c.status,
+  select m.id, private.similarity(m.score), m.status,
     r.id, r.kind, r.name, r.description, r.verification_question,
     extensions.st_y(r.public_location::extensions.geometry), extensions.st_x(r.public_location::extensions.geometry),
     private.bin15(r.seen_at), private.bin15(r.public_after) + interval '15 minutes',
     a.size, a.sex, a.colors, a.has_collar, a.breed_guess,
     array(select p.public_path from public.report_photos p
       where p.report_id = r.id and p.process_status = 'done' order by p.position),
-    c.distance
-  from (
-    select distinct on (o.author_id) m.id as match_id, m.score, m.status, o.id as other_id,
-      extensions.st_distance(me.public_location, o.public_location) as distance
-    from public.reports me
-    join public.matches m on m.lost_report_id = me.id and m.status <> 'rejected'
-    join public.reports o on o.id = m.other_report_id
-    where me.id = report_matches.report_id and me.author_id = (select auth.uid())
-      and me.status = 'active' and me.hidden_at is null
-      and private.is_public(o.status, o.hidden_at, o.public_after)
-    order by o.author_id, (m.status = 'confirmed') desc, m.score desc, m.id) c
-  join public.reports r on r.id = c.other_id
+    extensions.st_distance(me.public_location, r.public_location)
+  from public.reports me
+  join public.matches m on m.lost_report_id = me.id and m.status <> 'rejected'
+  join public.reports r on r.id = m.other_report_id
   left join public.report_attributes a on a.report_id = r.id
-  order by (c.status = 'confirmed') desc, c.score desc, c.match_id
-  limit 20 $$;
+  where me.id = report_matches.report_id and me.author_id = (select auth.uid())
+    and me.status = 'active' and me.hidden_at is null
+    and private.is_candidate(r.id)
+  order by (m.status = 'confirmed') desc, m.score desc, m.id
+  limit 10 $$;
 
 -- "¿Es él?": solo el autor del perdido. Decide una sola vez, desde `suggested`. Sin `is_same` (null) deshace:
--- un toque por error en "No es" escondería para siempre al perro que se busca.
+-- un toque por error en "No es" escondería para siempre al perro que se busca. Confirmar exige que el
+-- candidato siga visible como en report_matches; rechazar y deshacer, no.
 create function public.decide_match(match_id uuid, is_same boolean default null) returns boolean
 language sql security definer set search_path = '' as $$
   with u as (
@@ -224,10 +276,12 @@ language sql security definer set search_path = '' as $$
     from public.reports r
     where m.id = decide_match.match_id and r.id = m.lost_report_id and r.author_id = (select auth.uid())
       and private.is_account() and (m.status = 'suggested') = (is_same is not null)
+      and (is_same is not true
+        or r.status = 'active' and r.hidden_at is null and private.is_candidate(m.other_report_id))
     returning 1)
   select exists (select 1 from u) $$;
 
-revoke all on function private.similarity(real),
+revoke all on function private.similarity(real), private.is_candidate(uuid),
   public.publish_report(uuid, public.report_kind, double precision, double precision, timestamptz, text[], text, text,
     text, public.dog_size, public.dog_sex, public.dog_color[], boolean, text),
   public.search_reports(double precision, double precision, integer, public.report_kind[], integer, integer, timestamptz),

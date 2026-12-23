@@ -19,7 +19,7 @@ Costo: el dueño no ve candidatos al instante por esta vía. Los "candidatos inm
 | `claim_photos(n)` SQL, solo `service_role` | Toma hasta `n` fotos `pending`/`failed` de avisos públicos con `next_attempt_at <= now()` y `attempts < 5`, con `for update skip locked`. Orden: tanda de 15 min de `next_attempt_at` y después `id` (la derivada tiene fecha pública: en orden de llegada, intercalar fotos propias delataría el minuto de las ajenas). Suma el intento y corre `next_attempt_at` con backoff (5, 15, 60, 240 min: intentos a los 0, 5, 20, 80 y 320 min) **antes** de procesar: si la función muere, el reintento ya está programado |
 | Edge Function `process-photo` | La llama el cron. Por foto, en serie: baja el original, llama a `/embed`, sube la derivada a `photos/<uuid>.webp`, llama a `complete_photo`, borra el original |
 | `complete_photo(...)` SQL, solo `service_role` | En una transacción: guarda bbox, embedding, `model_version`, `public_path` y estado; crea coincidencias. Devuelve false si la fila ya no existe o ya está `done`, y entonces la función borra la derivada que subió |
-| `create_matches(report_id)` SQL, interna | Usa `match_reports`. Si el par existe y sigue `suggested`, sube el score (`greatest`); una decisión no se toca. Salta, sin esperar, los avisos que se están borrando |
+| `create_matches(report_id)` SQL, interna | Usa `match_reports`. Si el par existe, sube el score (`greatest`), también si ya está decidido; estado, autor y fecha de la decisión no se tocan (`app_v1`). Salta, sin esperar, los avisos que se están borrando |
 | Trigger `reports_rematch` | Al volver un aviso a `active` y no oculto, llama a `create_matches` con el mismo candado que `complete_photo` (diferido al commit) |
 | `match_reports(report_id)` SQL, interna | Filtros y score, abajo |
 | `pg_cron` + `pg_net` | Un trabajo por minuto que llama a la función **solo si hay fotos listas**. Otro por hora para limpiar Storage según `plan-storage-v1.md`. URL y secreto en Vault |
@@ -40,9 +40,9 @@ Costo: el dueño no ve candidatos al instante por esta vía. Los "candidatos inm
 
 ## Coincidencias
 - Pares: `lost` con `sighted` o `sheltered`. `community` no participa: no está perdido.
-- Filtros duros: ambos públicos; `public_location` a ≤ 10 km; vistos con ≤ 60 días de diferencia; el avistamiento no es anterior a la pérdida por más de 1 día (la fecha que recuerda el dueño puede fallar); distinto autor; misma `model_version`. **Uno por autor** del otro lado (el mejor) antes de cortar en 10: una cuenta con 10 avisos falsos no ocupa todos los lugares.
+- Filtros duros: ambos públicos; `public_location` a ≤ 10 km; vistos con ≤ 60 días de diferencia; el avistamiento no es anterior a la pérdida por más de 1 día (la fecha que recuerda el dueño puede fallar); distinto autor; misma `model_version`. Desde `app_v1` las dos `seen_at` van redondeadas a 15 min, en filtros y score, y ya no hay "uno por autor" (porqués en [`plan-app-m2.md`](plan-app-m2.md)).
 - Score: `0,7·coseno + 0,2·exp(−d/2 km) + 0,1·exp(−|Δt|/14 días)`, los pesos fijados en el plan del benchmark. **Sin calibrar**, y en Tulum lugar y fecha solos acertaron más en el top 10. Coseno = el máximo entre las fotos de los dos avisos. Sin atributos hasta calibrar.
-- Se filtra primero y se ordena exacto; no hay índice vectorial (con filtros devuelve de menos, y el HNSW del esquema v1 se borró). Se guardan los 10 mejores por aviso nuevo.
+- Se filtra primero y se ordena exacto; no hay índice vectorial (con filtros devuelve de menos, y el HNSW del esquema v1 se borró). Se guardan los 50 mejores por cálculo y la app muestra 10.
 - `matches.score` no sale nunca a la app.
 
 ## Trampas
