@@ -5,7 +5,7 @@ const px = (values) => Object.fromEntries(Object.entries(values).map(([k, v]) =>
 // Todo va en `theme` (no en `extend`): las paletas y escalas por defecto de Tailwind no existen.
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: ["./app/**/*.tsx", "./components/**/*.tsx"],
+  content: ["./app/**/*.tsx", "./components/**/*.tsx", "./dev/**/*.tsx"],
   presets: [require("nativewind/preset")],
   theme: {
     colors: {

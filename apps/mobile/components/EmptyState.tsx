@@ -1,7 +1,9 @@
 import { color, space } from "@clarita/shared/tokens";
 import type { LucideIcon } from "lucide-react-native";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { Button } from "./Button";
 
 type Props = {
   /** Título de pantalla; se omite cuando la pantalla ya tiene barra de navegación. */
@@ -31,14 +33,9 @@ export function EmptyState({ title, icon: Icon, message, action }: Props) {
         <Text className="text-center font-text text-body text-ink-2">{message}</Text>
       </View>
       {action ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={action.onPress}
-          className="min-h-cta items-center justify-center rounded-pill bg-primary px-6 py-3 active:scale-pressed active:bg-primary-pressed"
-          style={{ marginBottom: insets.bottom }}
-        >
-          <Text className="text-center font-display text-body text-on-primary">{action.label}</Text>
-        </Pressable>
+        <View style={{ marginBottom: insets.bottom }}>
+          <Button label={action.label} onPress={action.onPress} />
+        </View>
       ) : null}
     </ScrollView>
   );
