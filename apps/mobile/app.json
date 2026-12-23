@@ -7,9 +7,11 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "app.claritaalrescate"
     },
     "android": {
+      "package": "app.claritaalrescate",
       "adaptiveIcon": {
         "backgroundColor": "#1E5B50",
         "foregroundImage": "./assets/android-icon-foreground.png",

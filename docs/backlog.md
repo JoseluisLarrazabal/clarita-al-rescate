@@ -40,6 +40,7 @@ Gate go/no-go: Recall@10 del mejor modelo en el subconjunto de calle.
 
 #### E0.2 · Validación ML — `ml` · 1
 - **M0-07 · Set de evaluación con refugios y voluntarios** — `ml` `product` `spike` `must` · 1 · 5 pts
+  - **Reemplazado (2026-12-23, [ADR-0008](adr/0008-evaluacion-con-fotos-de-usuarios.md)):** se evalúa con las fotos que suban los usuarios.
   - ≥150 perros, ≥2 fotos de días o contextos distintos; ≥40 % fotos de calle; consentimiento de los refugios.
   - Metadatos: id de perro, fecha, lugar aproximado, condiciones (noche, lejos, perfil).
 - **M0-08 · Protocolo de evaluación reproducible** — `ml` `spike` `must` · 1 · 3 pts
@@ -51,6 +52,7 @@ Gate go/no-go: Recall@10 del mejor modelo en el subconjunto de calle.
   - Compara DINOv2 ViT-S/14, MegaDescriptor y CLIP, con y sin recorte, con y sin score híbrido.
   - Tabla de resultados + latencia CPU por foto en `docs/ml/benchmark-m0.md`.
 - **M0-11 · Gate go/no-go de M0** — `ml` `product` `must` · 1 · 1 pt · bloqueado por M0-10
+  - Se decide durante el piloto, no antes (ADR-0008).
   - Decisión escrita: modelo elegido o plan B si Recall@10 (calle) < 0,6. Aprobación del CTO registrada.
 - **M0-12 · Servicio de visión v1** — `ml` `backend` `must` · 2 · 5 pts · bloqueado por M0-10
   - FastAPI + ONNX Runtime en contenedor; `POST /embed` devuelve bbox, embedding, model_version o `rejected`.
