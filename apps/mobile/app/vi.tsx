@@ -67,7 +67,7 @@ function Flow() {
   // Lo que ya se vio aquí no vuelve a salir en Cerca.
   useEffect(() => () => dismissNotice(), []);
 
-  if (view === "form") return <Form initial={item} onPublished={() => setView("status")} />;
+  if (view === "form") return <Form correcting={item} onPublished={() => setView("status")} />;
 
   return (
     <ScrollView
@@ -87,7 +87,9 @@ function Flow() {
 
 type Place = Pick<SightingDraft, "lat" | "lng" | "zoneId">;
 
-function Form({ initial, onPublished }: { initial: Pending | null; onPublished: () => void }) {
+function Form({ correcting, onPublished }: { correcting: Pending | null; onPublished: () => void }) {
+  // Fijo desde que se abre: un pendiente que aparezca después no es el que se está corrigiendo.
+  const [initial] = useState(correcting);
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
 

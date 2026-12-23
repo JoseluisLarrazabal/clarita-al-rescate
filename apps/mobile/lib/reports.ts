@@ -12,7 +12,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 
 import { RequestError } from "./query";
-import { supabase } from "./supabase";
+import { reader } from "./supabase";
 
 const TIMEOUT_MS = 15_000;
 
@@ -38,14 +38,14 @@ async function send(
 
 function client() {
   // Las pantallas lo comprueban antes; esto es para que un olvido falle con nombre.
-  if (!supabase) throw new RequestError("Faltan las variables EXPO_PUBLIC_SUPABASE_*", 400);
-  return supabase;
+  if (!reader) throw new RequestError("Faltan las variables EXPO_PUBLIC_SUPABASE_*", 400);
+  return reader;
 }
 
 export function useNearbyReports(center: { lat: number; lng: number } | null, filters: Filters) {
   return useInfiniteQuery({
     queryKey: ["reports", "near", center && searchArgs(center, filters, 0)],
-    enabled: !!center && !!supabase,
+    enabled: !!center && !!reader,
     initialPageParam: 0,
     // Cada respuesta se valida aquí, antes de que llegue a una pantalla.
     queryFn: async ({ pageParam, signal }) =>
@@ -64,7 +64,7 @@ export function useNearbyReports(center: { lat: number; lng: number } | null, fi
 export function useReport(id: string) {
   return useQuery({
     queryKey: ["reports", "one", id],
-    enabled: !!supabase,
+    enabled: !!reader,
     queryFn: async ({ signal }): Promise<ReportDetail | null> => {
       const data = await send(signal, (timed) => client().rpc("get_report", { id }).abortSignal(timed));
       return z.array(reportDetail).parse(data)[0] ?? null;

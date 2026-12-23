@@ -58,6 +58,7 @@ export function reset() {
     reports: [],
     objects: new Set(),
     calls: [],
+    tokens: [],
     gates: new Map(),
     replies: new Map(),
     failRead: false,
@@ -117,6 +118,7 @@ function route(url, method) {
   if (url.pathname === "/auth/v1/logout") return "logout";
   if (url.pathname.startsWith("/storage/v1/object/originals/")) return "upload";
   if (url.pathname === "/rest/v1/rpc/publish_report") return "publish";
+  if (url.pathname === "/rest/v1/rpc/search_reports") return "search";
   if (url.pathname === "/rest/v1/reports" && method === "DELETE") return "delete";
   throw new Error(`llamada sin simular: ${method} ${url.pathname}`);
 }
@@ -125,6 +127,7 @@ function serve(name, url, init) {
   const user = new Headers(init.headers).get("authorization")?.split("token:")[1];
   if (name === "signup") return json(session(`user-${++world.users}`));
   if (name === "refresh") return json(session(JSON.parse(init.body).refresh_token.split(":")[1]));
+  if (name === "search") return json([]);
   if (name === "logout") return new Response(null, { status: 204 });
   if (name === "upload") {
     const path = url.pathname.split("/originals/")[1];
@@ -149,6 +152,7 @@ globalThis.fetch = async (input, init = {}) => {
   const url = new URL(String(input));
   const name = route(url, init.method);
   world.calls.push(name);
+  world.tokens.push(new Headers(init.headers).get("authorization") ?? "");
   if (!world.online) throw new TypeError("Network request failed");
   const held = world.gates.get(name);
   if (held) {

@@ -51,3 +51,13 @@ test("un inicio de sesión colgado vence y después se puede entrar", { timeout:
   mock.timers.reset();
   assert.match(await app.ensureSession(), /^user-/);
 });
+
+test("buscar no espera a la sesión ni la manda", { timeout: 5_000 }, async () => {
+  expired();
+  const hung = gate("refresh");
+  const app = await open();
+  const { error } = await app.reader.rpc("search_reports", { center_lat: 0, center_lng: 0, radius_m: 1000 });
+  assert.strictEqual(error, null);
+  assert.ok(!world.tokens.at(-1).includes("token:"));
+  hung.release();
+});

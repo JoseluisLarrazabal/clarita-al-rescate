@@ -219,7 +219,13 @@ async function finishDiscard() {
 
 async function attempt() {
   if (!state.item!.discarding) await publishPending();
-  if (state.item?.discarding) await finishDiscard();
+  if (!state.item?.discarding) return;
+  // Con un token que la base ya no acepta, "Volver a intentar" repetía el mismo 401 y trababa la cola.
+  await finishDiscard().catch(async (error) => {
+    if (nextStep(error) !== "refresh") throw error;
+    await recover("refresh");
+    await finishDiscard();
+  });
 }
 
 let running: Promise<unknown> | null = null;

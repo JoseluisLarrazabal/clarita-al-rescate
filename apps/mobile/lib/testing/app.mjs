@@ -8,9 +8,9 @@ export async function open() {
   world.onOnline = [];
   const v = ++boot;
   const outbox = await import(`../outbox.ts?v=${v}`);
-  const { supabase, ensureSession } = await import(`../supabase.ts?v=${v}`);
+  const { supabase, reader, ensureSession } = await import(`../supabase.ts?v=${v}`);
   await settle(outbox);
-  return { ...outbox, supabase, ensureSession };
+  return { ...outbox, supabase, reader, ensureSession };
 }
 
 /** Espera a que no quede nada en marcha. */

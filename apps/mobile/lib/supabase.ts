@@ -68,6 +68,13 @@ export const supabase =
       })
     : null;
 
+/**
+ * Para leer avisos públicos, siempre sin sesión: buscar no espera a que se renueve el token (con un 429
+ * eran 25 s) y la zona que se busca no llega al servidor junto con la identidad.
+ */
+export const reader =
+  url && key ? createClient<Database>(url, key, { accessToken: async () => key }) : null;
+
 // En React Native auth-js no sabe si la app está visible y renovaría el token también en segundo plano.
 if (supabase) {
   AppState.addEventListener("change", (state) => {

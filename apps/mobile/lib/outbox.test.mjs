@@ -261,3 +261,18 @@ test("descartar algo intentado con otra identidad no afirma que no se publicó",
   assert.strictEqual(app.useOutbox().notice, "unconfirmed");
   assertNothingLeft();
 });
+
+test("descartar con un token que la base rechaza: lo renueva y borra", async () => {
+  const app = await open();
+  loseResponse();
+  await publish(app);
+  world.replies.clear();
+  world.replies.set("delete", (serve) => {
+    if (world.calls.includes("refresh")) return serve();
+    return new Response('{"code":"PGRST303","message":"JWT expired"}', { status: 401 });
+  });
+  await app.discard(record().clientRef);
+  await settle(app);
+  assert.strictEqual(world.reports.length, 0);
+  assertNothingLeft();
+});
