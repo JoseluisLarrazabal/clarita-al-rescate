@@ -136,6 +136,7 @@ Gate go/no-go: Recall@10 del mejor modelo en el subconjunto de calle.
   - F5; el WhatsApp se revela solo con `accepted`; rate limit de solicitudes; copy anti-estafa.
 - **M2-16 · Marcar reunido** — `mobile` `backend` `must` · 2 · 2 pts
   - Cierra aviso y matches; invalida OG; historia opcional.
+  - Agregar `closed_at` a `reports`, puesta por la base al cambiar `status`: sin ella no se puede medir la métrica norte (`docs/metricas.md`) ni versionar la imagen OG.
 - **M2-17 · Mis avisos** — `mobile` `must` · 2 · 3 pts
   - Editar, pausar, cerrar; ver candidatos y solicitudes pendientes.
 

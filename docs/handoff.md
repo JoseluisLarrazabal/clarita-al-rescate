@@ -22,6 +22,7 @@
 | [`brand.md`](brand.md) | Marca, voz, decisión del bake-off |
 | [`DESIGN.md`](DESIGN.md) | Design system v1: tokens, componentes, anti-patrones |
 | [`design/`](design/) | Fuentes del bake-off (A, B) y A v2 iterada |
+| [`metricas.md`](metricas.md) | Definición de cada métrica, eventos y qué nunca sale a terceros |
 | [`backlog.md`](backlog.md) | Fuente única de los issues de Linear |
 
 ## Externos
