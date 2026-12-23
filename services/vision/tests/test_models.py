@@ -25,7 +25,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 # Referencia del pipeline, comprobada contra torch con bench/parity_onnx.py:
-# caja normalizada y primeros 4 valores del embedding.
+# caja normalizada (perros) y primeros 4 valores del embedding.
 DOGS = {
     "perro-01": (
         [0.0, 0.0, 0.5758, 1.0],
@@ -60,7 +60,10 @@ DOGS = {
         [0.0157, -0.0247, -0.0279, 0.0719],
     ),
 }
-NO_ANIMAL = ["sin-01", "sin-02"]
+NO_ANIMAL = {
+    "sin-01": [-0.0319, -0.0264, 0.031, -0.0589],
+    "sin-02": [-0.0778, -0.0175, -0.007, -0.0251],
+}
 
 
 @pytest.fixture(scope="module")
@@ -87,18 +90,22 @@ def embed(client, name: str) -> dict:
     return body
 
 
-@pytest.mark.parametrize("name", DOGS)
-def test_dog(client, name):
-    bbox, head = DOGS[name]
-    body = embed(client, name)
-    assert body["status"] == "ok"
-    assert body["bbox"] == pytest.approx(bbox, abs=0.005)
+def check_embedding(body: dict, head: list[float]) -> None:
     assert len(body["embedding"]) == 384
     assert np.linalg.norm(body["embedding"]) == pytest.approx(1.0, abs=1e-5)
     assert body["embedding"][:4] == pytest.approx(head, abs=0.002)
 
 
+@pytest.mark.parametrize("name", DOGS)
+def test_dog(client, name):
+    bbox, head = DOGS[name]
+    body = embed(client, name)
+    assert body["bbox"] == pytest.approx(bbox, abs=0.005)
+    check_embedding(body, head)
+
+
 @pytest.mark.parametrize("name", NO_ANIMAL)
 def test_no_animal(client, name):
     body = embed(client, name)
-    assert (body["status"], body["reason"]) == ("rejected", "no_dog")
+    assert body["bbox"] is None and body["score"] is None
+    check_embedding(body, NO_ANIMAL[name])

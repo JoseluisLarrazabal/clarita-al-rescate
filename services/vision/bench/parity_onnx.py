@@ -5,7 +5,7 @@ Uso (desde services/vision, con models/ ya exportado):
         --tulum ~/datasets/clarita-proxy/tulum/fotos
 
 Compara las fotos de tests/fixtures y 20 de Tulum (solo lectura). Falla si el coseno baja de
-0,999, si la caja principal se mueve más de 2 px o si uno rechaza y el otro no.
+0,999, si la caja principal se mueve más de 2 px o si solo uno de los dos ve un animal.
 """
 
 import argparse
@@ -44,22 +44,25 @@ def main():
         img = open_rgb(path)
         ref = choose_dog(only(det.detect_image(img), ANIMALS), p.THRESHOLD, img.size)
         got = onnx(img)
-        if ref is None or got["status"] != "ok":
-            if (ref is None) != (got["status"] != "ok"):
-                mismatches.append(path.name)
-            print(f"{path.name:40} sin animal: torch={ref is None} onnx={got['status'] != 'ok'}")
+        if (ref is None) != (got["bbox"] is None):
+            mismatches.append(path.name)
+            print(f"{path.name:40} desacuerdo: torch={ref is not None} onnx={got['bbox']}")
             continue
-        emb = fwd([pre(img.crop(int_box(ref.main)))])[0]
+        # Sin animal, el benchmark embebe la foto completa (bench/run_tulum.py).
+        emb = fwd([pre(img if ref is None else img.crop(int_box(ref.main)))])[0]
         cos = float(np.dot(emb / np.linalg.norm(emb), got["embedding"]))
+        cosines.append(cos)
+        if ref is None:
+            print(f"{path.name:40} coseno={cos:.6f} sin animal (foto completa)")
+            continue
         w, h = img.size
         diff = float(np.abs(np.array(got["bbox"]) * (w, h, w, h) - ref.main).max())
-        cosines.append(cos)
         box_px.append(diff)
         rel_px.append(diff / max(w, h))
         print(f"{path.name:40} coseno={cos:.6f} caja={diff:.3f}px ({w}x{h})")
 
     print(
-        f"\nfotos={len(fixtures) + len(tulum)} con caja en ambos={len(cosines)} "
+        f"\nfotos={len(fixtures) + len(tulum)} comparadas={len(cosines)} con caja={len(box_px)} "
         f"coseno_min={min(cosines):.6f} caja_max={max(box_px):.3f}px "
         f"caja_max_relativa={max(rel_px):.5f} desacuerdos={mismatches}"
     )

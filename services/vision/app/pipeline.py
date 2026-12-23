@@ -21,18 +21,14 @@ EMBEDDER_COMMIT = "4610ca143709d58a633b6397a74412c2c3842454"
 # El commit va en el nombre: un .onnx exportado de otro commit no se carga.
 DETECTOR_FILE = f"dfine-s-{DETECTOR_COMMIT[:8]}.onnx"
 EMBEDDER_FILE = f"dinov2-s14-{EMBEDDER_COMMIT[:8]}.onnx"
-# `crop10-v1` = preproceso + recorte: subirlo si cambia cualquiera de los dos.
-MODEL_VERSION = f"dinov2-s14@{EMBEDDER_COMMIT[:8]}+dfine-s@{DETECTOR_COMMIT[:8]}+crop10-v1"
+# `crop10-v2` = todo lo que entra al modelo (decodificado, preproceso y recorte): subirlo si cambia.
+MODEL_VERSION = f"dinov2-s14@{EMBEDDER_COMMIT[:8]}+dfine-s@{DETECTOR_COMMIT[:8]}+crop10-v2"
 
 THRESHOLD = 0.1478  # docs/ml/detector.md, modo `animal`
 ANIMAL_IDS = (15, 16, 17, 18, 19, 21)  # COCO: cat, dog, horse, sheep, cow, bear
 MEAN = np.array((0.485, 0.456, 0.406), dtype=np.float32)
 STD = np.array((0.229, 0.224, 0.225), dtype=np.float32)
 MAX_ASPECT = 10
-
-
-def _tensor(img: Image.Image) -> np.ndarray:
-    return np.asarray(img, dtype=np.float32) / 255
 
 
 def _resample_axis(a: np.ndarray, out: int, axis: int) -> np.ndarray:
@@ -84,7 +80,7 @@ def embedder_input(crop: Image.Image) -> np.ndarray:
     size = (256, int(256 * h / w)) if w <= h else (int(256 * w / h), 256)
     left, top = round((size[0] - 224) / 2), round((size[1] - 224) / 2)
     img = crop.resize(size, Image.Resampling.BICUBIC).crop((left, top, left + 224, top + 224))
-    return ((_tensor(img) - MEAN) / STD).transpose(2, 0, 1)[None]
+    return ((np.asarray(img, dtype=np.float32) / 255 - MEAN) / STD).transpose(2, 0, 1)[None]
 
 
 def _cpu_quota() -> int:
@@ -132,18 +128,20 @@ class Pipeline:
     def __call__(self, img: Image.Image) -> dict:
         """`img`: RGB ya girada según EXIF."""
         w, h = img.size
-        meta = {"model_version": MODEL_VERSION, "width": w, "height": h}
         found = self.detect(img)
-        if found is None:
-            return {"status": "rejected", "reason": "no_dog", **meta}
-        x0, y0, x1, y1 = found.main
-        crop = img.crop((math.floor(x0), math.floor(y0), math.ceil(x1), math.ceil(y1)))
+        bbox = score = None
+        crop = img  # sin animal se usa la foto completa, como en el benchmark: avisar, no bloquear
+        if found:
+            x0, y0, x1, y1 = found.main
+            crop = img.crop((math.floor(x0), math.floor(y0), math.ceil(x1), math.ceil(y1)))
+            bbox, score = [x0 / w, y0 / h, x1 / w, y1 / h], found.main_score
         emb = self.embedder.run(None, {"pixel_values": embedder_input(crop)})[0][0]
         emb = emb / max(float(np.linalg.norm(emb)), 1e-12)
         return {
-            "status": "ok",
-            "bbox": [x0 / w, y0 / h, x1 / w, y1 / h],
-            "score": found.main_score,
+            "bbox": bbox,
+            "score": score,
             "embedding": emb.tolist(),
-            **meta,
+            "model_version": MODEL_VERSION,
+            "width": w,
+            "height": h,
         }
