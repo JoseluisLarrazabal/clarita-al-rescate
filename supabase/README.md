@@ -17,6 +17,60 @@ Si `db:start` no encuentra la imagen `postgrest:vX`: `supabase link` guarda en `
 Sesiones anónimas: activas solo en local (`config.jsonc`); en la nube siguen apagadas hasta tener CAPTCHA (M3). Por eso **no se usa `supabase config push`**: subiría esa opción y la confirmación de correo desactivada.
 Studio: http://127.0.0.1:55323. Cambiar el esquema = nueva migración (`pnpm exec supabase migration new <nombre>`), luego `db:reset` y `db:types`.
 
+## Lo que usa la app
+Plan y porqués: [`../docs/plan-app-m2.md`](../docs/plan-app-m2.md). Tipos: `packages/shared/src/database.types.ts`.
+
+| Llamada | Quién | Devuelve |
+|---|---|---|
+| `search_reports(center_lat, center_lng, radius_m, kinds?, max?, skip?, seen_since?)` | todos, sin sesión | avisos públicos |
+| `get_report(id)` | todos, sin sesión | un aviso público |
+| `publish_report(client_ref, kind, lat, lng, seen_at, photo_paths, …)` | con sesión (anónima: solo `sighted`) | id del aviso |
+| `report_matches(report_id)` | autor del perdido | hasta 20 candidatos con `similarity` `high`/`medium` |
+| `decide_match(match_id, is_same?)` | autor del perdido | `true` si cambió algo; sin `is_same` deshace |
+| `respond_contact_request(request_id, accept)`, `contact_whatsapp(request_id)` | cuenta | ver `rls_v1` |
+
+```ts
+// 1. Subir cada foto (JPEG sin EXIF) a originals/<uid>/<uuid>.jpg. Un reintento responde
+//    KeyAlreadyExists: la foto ya está, seguir.
+const path = `${session.user.id}/${randomUUID()}.jpg`
+await supabase.storage.from('originals').upload(path, file, { contentType: 'image/jpeg' })
+
+// 2. Publicar. clientRef (uuid) se crea al empezar el aviso y se guarda en la cola: repetir la
+//    llamada devuelve el mismo id, sin duplicar ni gastar cupo.
+const { data: id, error } = await supabase.rpc('publish_report', {
+  client_ref: clientRef, kind: 'sighted', lat: -17.3938, lng: -66.157,
+  seen_at: seenAt.toISOString(), photo_paths: [path], size: 'medium', colors: ['brown'], has_collar: true,
+})
+
+// Cerca, con filtro de fecha (compara con `seen_at` redondeada a 15 min).
+await supabase.rpc('search_reports', { center_lat, center_lng, radius_m: 3000, seen_since: since.toISOString() })
+
+// Mis avisos: tablas propias. Listar columnas de report_photos: `*` da 42501.
+await supabase.from('reports').select(`id, kind, status, name, seen_at, closed_at, client_ref,
+  report_attributes(size, sex, colors, has_collar),
+  report_photos(id, position, public_path, process_status, bbox),
+  contact_requests(id, message, answer, status, created_at)`)
+// Sin perro en la foto: process_status 'done' y bbox null. 'rejected': no se pudo usar.
+
+await supabase.from('reports').update({ status: 'reunited' }).eq('id', id) // final
+const matches = await supabase.rpc('report_matches', { report_id: id })
+await supabase.rpc('decide_match', { match_id, is_same: false }) // "No es"
+await supabase.rpc('decide_match', { match_id }) // deshacer: guardar el id, el rechazado ya no sale en report_matches
+```
+
+Errores (`error.code`; el mensaje no es para mostrar):
+
+| Código | Qué pasó | Qué hace la app |
+|---|---|---|
+| `KR001` | 10 avisos o reaperturas en la última hora | guardar en la cola y reintentar más tarde |
+| `KR002` | `lost`, `sheltered` o `community` sin cuenta | pedir cuenta |
+| `KR003` | 0 o más de 5 fotos, o una ruta ajena, sin subir, repetida o ya usada | volver a subirlas con un nombre nuevo (la limpieza borra a las 24 h las no publicadas) |
+| `KR004` | dato inválido: falta uno obligatorio, lat/lng fuera de rango, texto largo, más de 8 colores, pregunta en `sighted`, `seen_at` anterior a 2020 | corregir; no reintentar igual |
+| `KR005` | un aviso `reunited` no cambia de estado | crear uno nuevo |
+| `22P02` | valor fuera de un enum o uuid mal formado | error de la app |
+| `22023` | parámetro de búsqueda fuera de rango | error de la app |
+| `42501` | sin sesión, o tabla o columna no permitida | crear la sesión (anónima) antes de subir y publicar |
+
 ## Pipeline de fotos (`process-photo`)
 Plan: [`../docs/plan-pipeline-v1.md`](../docs/plan-pipeline-v1.md). pg_cron revisa cada minuto si hay fotos de avisos ya públicos y, solo entonces, llama a la función con pg_net; la función llama al servicio de visión y guarda con `complete_photo`. Cada hora la misma función (`?task=cleanup`) limpia Storage. No hay webhook.
 

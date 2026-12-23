@@ -61,6 +61,8 @@ from (values
   (30, 1, 'community', 'active', 'Sultán', 'Perro de barrio, de pelo corto y claro. Siempre lo ves en la plaza.', null, -17.3940, -66.1580, 28)
 ) as v (n, author, kind, status, name, descr, q, lat, lon, days);
 
+update public.reports set closed_at = seen_at + interval '2 days' where status <> 'active';
+
 alter table public.reports enable trigger reports_before_write;
 
 -- El 18 queda oculto por moderación (hidden_at, no status).
