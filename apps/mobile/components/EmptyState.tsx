@@ -1,5 +1,6 @@
 import { color, space } from "@clarita/shared/tokens";
 import type { LucideIcon } from "lucide-react-native";
+import type { ReactNode } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -13,12 +14,14 @@ export type StateMessageProps = {
   message: string;
   action?: Action;
   secondaryAction?: Action;
+  /** Cuando la pantalla ya tiene su acción primaria en otro lugar: ninguna de estas lo es. */
+  quiet?: boolean;
   /** Para errores y avisos que aparecen solos: el lector de pantalla los dice. */
   announce?: boolean;
 };
 
 /** Icono, texto y hasta dos acciones; ocupa lo que quede de su contenedor. */
-export function StateMessage({ icon: Icon, message, action, secondaryAction, announce }: StateMessageProps) {
+export function StateMessage({ icon: Icon, message, action, secondaryAction, quiet, announce }: StateMessageProps) {
   useAnnounce(announce ? message : null);
 
   return (
@@ -29,7 +32,12 @@ export function StateMessage({ icon: Icon, message, action, secondaryAction, ann
       </View>
       {action ? (
         <View className="gap-3">
-          <Button label={action.label} onPress={action.onPress} loading={action.loading} />
+          <Button
+            variant={quiet ? "secondary" : "primary"}
+            label={action.label}
+            onPress={action.onPress}
+            loading={action.loading}
+          />
           {secondaryAction ? (
             <Button
               variant="secondary"
@@ -45,10 +53,10 @@ export function StateMessage({ icon: Icon, message, action, secondaryAction, ann
 }
 
 /** Título de pantalla; se omite cuando la pantalla ya tiene barra de navegación. */
-type Props = StateMessageProps & { title?: string };
+type Props = StateMessageProps & { title?: string; header?: ReactNode };
 
 // ScrollView: con la letra al 200 % el contenido puede no entrar en la pantalla.
-export function EmptyState({ title, ...message }: Props) {
+export function EmptyState({ title, header, ...message }: Props) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -65,6 +73,7 @@ export function EmptyState({ title, ...message }: Props) {
           {title}
         </Text>
       ) : null}
+      {header ? <View className="pt-3">{header}</View> : null}
       <StateMessage {...message} />
     </ScrollView>
   );

@@ -63,7 +63,7 @@ Fuente única de los textos de la app. Tuteo, frases cortas, sin signos de excla
 
 Cerca, con un filtro de estado o de fecha activo: **No hay avisos con estos filtros.** Acción: **Quitar filtros**.
 
-La acción de Cerca sin filtro es **Ampliar la zona** mientras no exista "Vi un perrito" (provisional).
+**Vi un perrito** es la acción primaria de Cerca: botón fijo sobre la barra, con o sin avisos. En el vacío sin filtro, **Ampliar la zona** queda como secundaria.
 
 "Te avisamos si aparece" solo se muestra si la persona tiene un aviso de perdido y las notificaciones activas. Si no, el texto termina en "por ahora".
 
@@ -78,8 +78,8 @@ La acción de Cerca sin filtro es **Ampliar la zona** mientras no exista "Vi un 
 ### Errores (qué pasó y qué hacer)
 | Caso | Texto |
 |---|---|
-| Sin señal al publicar | No hay señal. Guardamos tu aviso y se subirá cuando vuelva. |
-| Falla al subir la foto | La foto no se subió. Lo volvemos a intentar en un momento. |
+| Sin señal al publicar | No hay señal. Guardamos tu aviso y se subirá cuando abras la app con señal. |
+| Falla al subir o al publicar | Tu aviso quedó guardado, pero no se pudo subir. Lo volvemos a intentar cuando abras la app. |
 | Falla al cargar | No pudimos cargar los avisos. Revisa tu conexión y vuelve a intentar. |
 | Sin señal, sin nada cargado | No hay señal. Los avisos se cargarán cuando vuelva. En el detalle: No hay señal. El aviso se cargará cuando vuelva. |
 | Sin señal, con avisos en pantalla | No hay señal. Puede que falten avisos nuevos. |
@@ -97,6 +97,31 @@ La acción de Cerca sin filtro es **Ampliar la zona** mientras no exista "Vi un 
 | Aceptar sin WhatsApp guardado | Agrega tu WhatsApp para poder aceptar. Solo lo verá la persona que aceptes. |
 
 Junto a "No pudimos actualizar." va siempre el botón **Volver a intentar**. La paginación de Cerca usa el botón **Ver más**.
+
+### Vi un perrito
+Solo se envía con la app abierta: ningún texto promete envío en segundo plano.
+
+| Caso | Texto | Acciones |
+|---|---|---|
+| Foto, antes del permiso | (tabla de Permisos) | Tomar foto · Elegir de la galería · Abrir ajustes |
+| La foto falló | No pudimos usar la foto. Vuelve a intentar o elige otra. | |
+| Foto elegida | | Tomar otra · Galería |
+| Buscando posición | Buscando tu ubicación… | |
+| Falta el lugar | Para publicar, indica dónde lo viste. | Mi ubicación · Elegir zona |
+| Formulario | ¿Dónde lo viste? · ¿Cuándo? (Ahora · Hace 1 h · Hace 3 h · Ayer) · Señas (opcional) · Con collar · Sin collar · Nota (opcional) | Publicar avistamiento |
+| No se pudo guardar en el teléfono | No pudimos guardar tu aviso en el teléfono. Libera espacio y vuelve a intentar. | |
+| Salir sin publicar | ¿Salir sin publicar? Se pierde lo que cargaste. | Seguir aquí · Salir |
+| Salir al corregir | ¿Salir sin guardar los cambios? Tu aviso queda como estaba. | Seguir aquí · Salir |
+| Descartar | ¿Descartar este aviso? Se borra la foto y no se publica. | Seguir aquí · Descartar |
+| Enviando | Enviando tu aviso… | |
+| Publicado | (Privacidad: Avistamiento publicado) | Volver a Cerca · Entendido |
+| Pendiente sin intentar | Tienes un aviso sin enviar. | Enviar ahora · Descartar |
+| Tope de la hora | Publicaste 10 avisos en la última hora. Tu aviso quedó guardado: se enviará cuando abras la app más tarde. | Enviar ahora · Descartar |
+| La base lo rechaza | No pudimos publicar tu aviso. Revisa los datos y vuelve a publicarlo, o descártalo. | Corregir · Descartar |
+| Ya hay uno pendiente | Primero envía o descarta este aviso: se guarda uno a la vez. | |
+| Descartado uno que sí se publicó | Ese aviso ya se había publicado. Lo borramos. | Entendido |
+| Descartar sin poder confirmar | No pudimos confirmar si ya se publicó, así que lo conservamos. Vuelve a intentar con señal. | Enviar ahora · Descartar |
+| Registro local roto | No pudimos recuperar el aviso que quedó sin enviar. Créalo de nuevo. | Entendido |
 
 ### Atribución
 En la hoja de zonas, como enlace a openstreetmap.org/copyright: **Zonas: © colaboradores de OpenStreetMap**

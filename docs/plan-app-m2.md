@@ -43,6 +43,17 @@ Hecha (`20261223200000_app_v1.sql`). Llamadas, ejemplos y códigos de error: [`.
 - **Sin perro en la foto:** el aviso de F1 llega después, en Mis avisos, porque la foto se procesa al hacerse público el aviso.
 - **Candidatos inmediatos** de F1 y F2: dependen de buscar con foto (gate). Hasta entonces, el texto es "Te avisamos si aparece uno parecido".
 
+## Publicar avistamiento (fila 3, hecha 2026-12-23)
+Pantalla `app/vi.tsx`; cola en `lib/outbox.ts`; la decisión "error a siguiente paso" y la forma del registro, en `packages/shared/src/queue.ts` (con tests).
+- **Entrada:** botón fijo "Vi un perrito" bajo la lista de Cerca, no flotante: no tapa tarjetas ni la barra.
+- **Cámara y ubicación solas** solo si el permiso ya estaba dado. La ubicación se pide **con la foto en mano**: con la cámara encima la app no está a la vista y Android no entrega la posición (comprobado: fallaba).
+- **Uno a la vez:** con un aviso pendiente no se carga otro hasta enviarlo o descartarlo.
+- **Reintentos:** dos intentos como mucho por envío. "fix" (la base lo rechaza) no se reintenta solo; se corrige con el mismo `client_ref`.
+- **Sesión:** solo se crea otra si la guardada está muerta o la base dice que el usuario no existe (`23503`). Un fallo de red al renovar no la cambia.
+- **Descartar:** mientras se envía no hay botones. Si ya se llamó a `publish_report` sin una respuesta que diga que no quedó, primero se borra el aviso en la base por `client_ref`; si no se puede confirmar (sin señal), se conserva.
+- **En el teléfono:** el registro lleva el punto exacto, en el almacenamiento privado de la app y sin copia de Google (`allowBackup=false`); no se escribe en logs ni en rutas.
+- **Límites conocidos:** si Android mata la app con la cámara abierta se pierde esa foto (no se usa `getPendingResultAsync`); la lista de Cerca no se refresca sola al publicar (el aviso tarda ~45 min en verse).
+
 ## Necesita al CTO
 1. Cuenta de Supabase y proyecto activo, para probar contra la nube.
 2. `android.package` / `ios.bundleIdentifier`: no se puede cambiar después de publicar. Propuesta: `app.claritaalrescate`.

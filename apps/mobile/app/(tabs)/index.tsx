@@ -18,6 +18,7 @@ import { Button } from "../../components/Button";
 import { EmptyState, StateMessage } from "../../components/EmptyState";
 import { FilterSheet } from "../../components/FilterSheet";
 import { Notice } from "../../components/Notice";
+import { OutboxCard } from "../../components/OutboxCard";
 import { ReportCard, ReportCardSkeleton } from "../../components/ReportCard";
 import { useAnnounce } from "../../components/useAnnounce";
 import { ZoneSheet } from "../../components/ZoneSheet";
@@ -82,11 +83,21 @@ export default function Cerca() {
     />
   );
 
+  // Siempre a mano, debajo de la lista: no tapa ni las tarjetas ni la barra.
+  const sighting = (
+    <View className="bg-bg px-screen py-3">
+      <Button label={textos.viUnPerrito} onPress={() => router.push("/vi")} />
+    </View>
+  );
+  const pending = <OutboxCard onFix={() => router.push("/vi")} />;
+
   if (center === null) {
     return (
-      <>
+      <View className="flex-1 bg-bg">
         <EmptyState
           title="Cerca"
+          header={pending}
+          quiet
           icon={MapPin}
           message={location.problem ? problemaUbicacion[location.problem] : textos.permisoUbicacion}
           announce={!!location.problem && sheet !== "zone"}
@@ -103,8 +114,9 @@ export default function Cerca() {
           }
           secondaryAction={{ label: "Elegir zona", onPress: () => setSheet("zone") }}
         />
+        {sighting}
         {zoneSheet}
-      </>
+      </View>
     );
   }
 
@@ -166,6 +178,7 @@ export default function Cerca() {
                 onPress={() => setSheet("filters")}
               />
             </View>
+            {pending}
             {banner ? (
               <Notice
                 message={banner}
@@ -188,12 +201,13 @@ export default function Cerca() {
           ) : state === "offline" ? (
             <StateMessage icon={WifiOff} message={textos.sinSenal} announce />
           ) : state === "error" ? (
-            <StateMessage icon={TriangleAlert} message={textos.fallaCarga} action={retry} announce />
+            <StateMessage icon={TriangleAlert} message={textos.fallaCarga} action={retry} quiet announce />
           ) : filters.kinds.length || filters.days ? (
             <StateMessage
               icon={Dog}
               message={textos.cercaVacioFiltrado}
               action={{ label: "Quitar filtros", onPress: () => setFilters({ kinds: [], radiusM: filters.radiusM }) }}
+              quiet
               announce
             />
           ) : (
@@ -203,6 +217,7 @@ export default function Cerca() {
               action={
                 wider ? { label: "Ampliar la zona", onPress: () => setFilters({ ...filters, radiusM: wider }) } : undefined
               }
+              quiet
               announce
             />
           )
@@ -221,6 +236,7 @@ export default function Cerca() {
           ) : undefined
         }
       />
+      {sighting}
       {zoneSheet}
       <FilterSheet
         visible={sheet === "filters"}
