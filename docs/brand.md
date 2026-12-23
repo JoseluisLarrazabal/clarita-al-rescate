@@ -8,7 +8,7 @@
 
 ## Voz
 - Tuteo boliviano, frases cortas, verbos de acción.
-- Esperanza concreta: "Toby fue visto a 1,2 km hace 20 min", no "¡No pierdas la esperanza!".
+- Esperanza concreta: "Vieron a un perrito parecido a Toby a 1,2 km", no "¡No pierdas la esperanza!".
 - Sin culpa al dueño. Sin dramatizar el estado del perro.
 - La tecnología se explica en humano: "La app sugiere, tú decides."
 - Seguridad sin miedo: "Nunca pagues por adelantado para recuperar a tu perrito."
@@ -37,3 +37,78 @@ Crítica `impeccable` + refinamiento `design-taste-frontend`. Fuentes: [`design/
 - 5 ilustraciones de perros criollos en 3 tamaños.
 
 Design system final: [`DESIGN.md`](DESIGN.md).
+
+## Microcopy es-BO (CLA-35 · M1-03)
+Fuente única de los textos de la app. Tuteo, frases cortas, sin signos de exclamación salvo en un reencuentro. `{…}` es una variable.
+
+**Palabras fijas:** aviso (no "post" ni "reporte") · avistamiento · zona aproximada · solicitud de contacto · "perrito" en acciones y vacíos, "perro" en datos. "Denunciar" es avisar de un abuso: nunca "reportar", que se confunde con publicar un aviso.
+
+### Estados del aviso
+| Estado | Etiqueta | Explicación en el detalle |
+|---|---|---|
+| `lost` | Perdido | Su familia lo está buscando. |
+| `sighted` | Avistado | Alguien lo vio en la calle. |
+| `sheltered` | En refugio | Está a salvo y buscan a su familia. |
+| `community` | Comunitario | Vive en el barrio y los vecinos lo cuidan. No está perdido. |
+| `reunited` | Reunido | Ya está en casa. |
+
+### Vacíos
+| Pantalla | Texto | Acción |
+|---|---|---|
+| Cerca | Todavía no hay avisos cerca. Si ves un perrito, sé la primera persona en ayudar. | Vi un perrito |
+| Buscar, sin candidatos | Nada parecido por ahora. Te avisamos si aparece. | Ampliar la zona |
+| Mis avisos | Aquí vas a ver los avisos que publiques. | Perdí a mi perrito |
+| Alertas | Todavía no tienes alertas. Elige una zona y te avisamos cuando alguien publique cerca. | Elegir zona |
+| Solicitudes de contacto | Nadie te escribió todavía. Compartir el aviso ayuda. | Compartir |
+
+"Te avisamos si aparece" solo se muestra si la persona tiene un aviso de perdido y las notificaciones activas. Si no, el texto termina en "por ahora".
+
+### Permisos (antes del cuadro del sistema)
+| Permiso | Texto | Si dice que no |
+|---|---|---|
+| Cámara | Necesitamos la cámara para tomar la foto del perrito. | Puedes elegir una foto de tu galería. |
+| Ubicación | Usamos tu ubicación para mostrar dónde lo viste. Los demás solo ven una zona aproximada. | Elige el lugar en el mapa. |
+| Notificaciones | Te avisamos si aparece un perrito parecido al tuyo. | Puedes activarlas después en Alertas. |
+
+### Errores (qué pasó y qué hacer)
+| Caso | Texto |
+|---|---|
+| Sin señal al publicar | No hay señal. Guardamos tu aviso y se subirá cuando vuelva. |
+| Falla al subir la foto | La foto no se subió. Lo volvemos a intentar en un momento. |
+| Falla al cargar | No pudimos cargar los avisos. Revisa tu conexión y vuelve a intentar. |
+| No se ve un perro | No vemos un perro en la foto. ¿La subes igual? |
+| Tope de avisos | Publicaste 10 avisos en la última hora. Espera un poco para publicar otro. |
+| Aviso que ya no está | Este aviso ya no está disponible. |
+| Enlace a un aviso mal escrito | No encontramos este aviso. Puede que el enlace esté incompleto o mal escrito. |
+| Solicitud que no se pudo enviar | No pudimos enviar tu solicitud. Puede que el aviso ya esté cerrado. |
+| Aceptar sin WhatsApp guardado | Agrega tu WhatsApp para poder aceptar. Solo lo verá la persona que aceptes. |
+
+### Privacidad y contacto
+- Al publicar: **Los demás ven una zona aproximada, nunca el punto exacto.**
+- Avistamiento publicado: **Listo. Se verá en unos 45 minutos: esperamos un rato para cuidar al perrito.**
+- Perdido o en refugio publicado: **Listo. Se verá en unos minutos.**
+- Al aceptar un contacto: **Vas a compartir tu WhatsApp con esta persona. Si cierras el aviso, deja de verlo en la app.**
+- Pregunta de verificación: **Pregunta algo que solo sabría quien tiene a tu perrito. No escribas la respuesta en el aviso.**
+
+### Anti-estafa (visible al pedir, responder y aceptar un contacto)
+- **Nunca pagues por adelantado para recuperar a tu perrito.**
+- **Pide una foto o un video de ahora antes de encontrarte.**
+- **Encuéntrense en un lugar público y ve con alguien.**
+- En avisos "En refugio": **Si te piden plata para devolverlo, denuncia el aviso.**
+
+### Notificaciones
+| Caso | Título | Cuerpo |
+|---|---|---|
+| Candidato para un perdido | Un perrito parecido a {nombre} | Lo vieron a {distancia}. Míralo y dinos si es él. |
+| Varios candidatos | {n} perritos parecidos a {nombre} | Míralos y dinos si alguno es él. |
+| Aviso nuevo en la zona | Nuevo aviso en tu zona | {estado}, a {distancia}. |
+| Solicitud recibida | Alguien quiere contactarte por {nombre} | Lee su mensaje antes de aceptar. |
+| Solicitud aceptada | Aceptaron tu solicitud | Ya puedes escribirle por WhatsApp. |
+
+Sin "hace 20 min": un avistamiento se publica con 30 a 45 minutos de retraso (ADR-0006, CLA-22). Si el perro no tiene nombre: "tu perrito". El mensaje de una solicitud nunca va en la notificación: se ve en la pantalla bloqueada y puede ser una estafa.
+
+### Similitud
+**Muy parecido** · **Parecido**. Nunca un porcentaje. Siempre junto a: **La app sugiere, tú decides.**
+
+### Reencuentro
+**¡{nombre} volvió a casa!** Es la única frase con exclamación.

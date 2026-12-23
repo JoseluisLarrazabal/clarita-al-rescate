@@ -24,7 +24,7 @@ Pedido en el backlog (M0-06). Base: [ADR-0006](adr/0006-privacidad-y-abuso.md), 
 - Borra el original por la API de Storage, nunca con SQL sobre `storage.objects` (dejaría el archivo huérfano). Si el `update` final no encuentra la fila, borra la derivada que acaba de subir.
 
 **Limpieza (M2-07)**
-- Vacía `storage_deletions`, salvo fotos citadas en `flags.target_snapshot -> 'photos'` (evidencia).
+- Vacía `storage_deletions`, salvo fotos citadas en `flags.target_snapshot -> 'photos'` (evidencia), y salvo rutas que una fila viva de `report_photos` use: borrar y volver a insertar la misma ruta a la vez puede pasar el chequeo de `owns_original`.
 - Borra originales de más de 24 h **sin fila `pending` o `failed`** (no "sin fila": una resubida tras `done` quedaría para siempre, con su GPS) y derivadas de `photos` que ningún `public_path` cite.
 - Comprobar si las subidas TUS a medias caducan en la nube; no cuentan para el tope.
 

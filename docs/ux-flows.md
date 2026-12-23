@@ -7,7 +7,7 @@ Tabs: **Cerca** (lista/mapa) · **Buscar con foto** · **Mis avisos** · **Alert
 
 ## F1 — Vi un perrito (avistador, sin cuenta)
 1. Tap "Vi un perrito" → cámara directa (permiso explicado antes del prompt del sistema).
-2. Foto → recorte sugerido sobre el perro. Si no hay perro: "No encontramos un perrito en la foto. ¿Intentas otra?".
+2. Foto → recorte sugerido sobre el perro. Si no hay perro: "No vemos un perro en la foto. ¿La subes igual?" (avisa, no bloquea: ADR-0003).
 3. Ubicación detectada (barrio + calle aproximada), editable con mapa.
 4. Tres grupos de chips de 1 tap: tamaño · color · ¿collar?. Opcional: nota corta, "parece herido".
 5. "Publicar avistamiento" → confirmación + candidatos de perdidos parecidos si existen + "Compartir por WhatsApp".
@@ -27,7 +27,7 @@ Meta: < 30 s mediana. Sin red: se guarda y se sube después.
 4. "Es él" → solicitud de contacto (F5). "No es" → se oculta y alimenta el dataset.
 
 ## F4 — Alerta
-Push: "Un perrito parecido a Toby fue visto a 1,2 km hace 20 min" → detalle comparado → "Es él" / "No es". Límite diario por zona para evitar fatiga.
+Push: "Un perrito parecido a Toby. Lo vieron a 1,2 km." (sin hora: el avistamiento se publica con 30 a 45 min de retraso) → detalle comparado → "Es él" / "No es". Límite diario por zona para evitar fatiga.
 
 ## F5 — Contacto verificado
 1. Solicitante escribe mensaje + responde la pregunta de verificación (si existe).
@@ -43,3 +43,5 @@ Push: "Un perrito parecido a Toby fue visto a 1,2 km hace 20 min" → detalle co
 - Sin candidatos: "Nada parecido por ahora. Te avisamos si aparece."
 - Sin permisos de ubicación: elegir barrio manualmente.
 - Error de subida: reintento automático + "Se subirá cuando tengas señal".
+
+Textos definitivos: [`brand.md`](brand.md), sección Microcopy.

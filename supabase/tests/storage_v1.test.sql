@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(32);
+select plan(33);
 
 insert into auth.users (id, instance_id, aud, role, email, is_anonymous)
 select ('b3000000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'st' || n || '@example.com', n = 2
@@ -64,6 +64,10 @@ insert into storage.objects (bucket_id, name, owner_id) select 'originals', pg_t
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "b3000000-0000-4000-8000-000000000002", "role": "authenticated", "is_anonymous": true}';
 select throws_ok(pg_temp.up(pg_temp.path(2, 3)), '42501', 'too many originals', 'tope de 50 originales vivos');
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "b3000000-0000-4000-8000-000000000001", "role": "authenticated", "is_anonymous": false}';
+select throws_ok(pg_temp.up('b3000000-0000-4000-8000-00000000000_/d3000000-0000-4000-8000-000000000001.jpg'), '42501', 'new row violates row-level security policy for table "objects"', 'comodines en la ruta no cuentan archivos ajenos');
 reset role;
 -- storage-api inserta como superusuario (URL firmadas, TUS): el tope no puede depender de la política.
 select throws_ok($$insert into storage.objects (bucket_id, name) values ('originals', pg_temp.path(2, 4))$$, '42501', 'too many originals', 'el tope vale también sin RLS');
