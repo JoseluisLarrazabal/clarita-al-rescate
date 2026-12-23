@@ -28,7 +28,8 @@ export function Input({ label, help, error, editable = true, onFocus, onBlur, ..
         accessibilityState={{ disabled: !editable }}
         placeholderTextColor={color["ink-2"]}
         cursorColor={color.primary}
-        selectionColor={color.selected}
+        // En iOS este color también pinta el cursor: el claro no se vería.
+        selectionColor={Platform.OS === "ios" ? color.primary : color.selected}
         selectionHandleColor={color.primary}
         onFocus={(event) => {
           setFocused(true);

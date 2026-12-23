@@ -34,9 +34,9 @@ export function Catalog() {
   const [size, setSize] = useState("Mediano");
   const [colors, setColors] = useState<string[]>(["Café"]);
   const [open, setOpen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string } | null>(null);
   const [text, setText] = useState("");
-  const say = (message: string) => () => setToast(message);
+  const say = (message: string) => () => setToast({ text: message });
 
   return (
     <View className="flex-1 bg-bg">

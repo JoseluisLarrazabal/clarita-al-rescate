@@ -2,8 +2,8 @@ import { formatDistance, formatTimeAgo, type Database } from "@clarita/shared";
 import { color, elevation, radius, size, status, statusForKind } from "@clarita/shared/tokens";
 import { Image } from "expo-image";
 import { Dog } from "lucide-react-native";
-import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { useEffect, useRef } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { StatusBadge } from "./StatusBadge";
 
@@ -21,8 +21,15 @@ const card = "flex-row gap-3 rounded-card bg-surface p-3";
 const photoStyle = { width: size.photo, height: size.photo, borderRadius: radius.photo };
 
 export function ReportCard({ report, photoUrl, onPress }: Props) {
-  // Se guarda la URL que falló, no un booleano: en una lista la tarjeta se reutiliza.
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  // expo-image no reintenta solo la misma URL: si falló, se le pide en el siguiente render
+  // (lista refrescada). En un ref, para que el fallo no provoque otro render y entre en bucle.
+  const image = useRef<Image>(null);
+  const failed = useRef(false);
+  useEffect(() => {
+    if (!failed.current) return;
+    failed.current = false;
+    void image.current?.reloadAsync();
+  });
   const name = report.name?.trim() || "Sin nombre";
   const badge = statusForKind[report.kind];
   const distance = formatDistance(report.distance_m);
@@ -36,19 +43,25 @@ export function ReportCard({ report, photoUrl, onPress }: Props) {
       className={`${card} active:scale-pressed active:bg-selected`}
       style={{ boxShadow: elevation.card }}
     >
-      {photoUrl && photoUrl !== failedUrl ? (
-        <Image
-          source={photoUrl}
-          recyclingKey={report.id}
-          contentFit="cover"
-          onError={() => setFailedUrl(photoUrl)}
-          style={photoStyle}
-        />
-      ) : (
-        <View className="items-center justify-center bg-selected" style={photoStyle}>
-          <Dog color={color["ink-2"]} size={40} strokeWidth={2} />
-        </View>
-      )}
+      {/* La foto va encima del marcador: mientras no cargue, se ve el marcador. */}
+      <View className="items-center justify-center overflow-hidden bg-selected" style={photoStyle}>
+        <Dog color={color["ink-2"]} size={40} strokeWidth={2} />
+        {photoUrl ? (
+          <Image
+            ref={image}
+            source={photoUrl}
+            recyclingKey={report.id}
+            contentFit="cover"
+            onError={() => {
+              failed.current = true;
+            }}
+            onLoad={() => {
+              failed.current = false;
+            }}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
+      </View>
       <View className="flex-1 justify-center gap-1">
         <View className="flex-row flex-wrap items-center justify-between gap-2">
           <Text className="shrink font-display text-card text-ink">{name}</Text>

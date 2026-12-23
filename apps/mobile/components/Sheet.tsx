@@ -23,6 +23,11 @@ const CLOSE_VELOCITY = 0.5;
 // Desde dónde sube la hoja al abrirse.
 const ENTER_OFFSET = 240;
 
+function settle(offset: Animated.Value, reduced: boolean) {
+  if (reduced) offset.setValue(0);
+  else Animated.spring(offset, { toValue: 0, ...motion.spring, useNativeDriver: true }).start();
+}
+
 type Props = { visible: boolean; onClose: () => void; title: string; children: ReactNode };
 
 export function Sheet({ visible, onClose, title, children }: Props) {
@@ -31,26 +36,31 @@ export function Sheet({ visible, onClose, title, children }: Props) {
   const [offset] = useState(() => new Animated.Value(0));
   const titleRef = useRef<ComponentRef<typeof Text>>(null);
 
-  const settle = () =>
-    reduced
-      ? offset.setValue(0)
-      : Animated.spring(offset, { toValue: 0, ...motion.spring, useNativeDriver: true }).start();
-
   useEffect(() => {
     if (!visible) return;
     offset.setValue(reduced ? 0 : ENTER_OFFSET);
-    Animated.spring(offset, { toValue: 0, ...motion.spring, useNativeDriver: true }).start();
+    settle(offset, reduced);
   }, [visible, reduced, offset]);
 
-  const drag = PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onPanResponderMove: (_, { dy }) => offset.setValue(Math.max(0, dy)),
-    onPanResponderRelease: (_, { dy, vy }) => {
-      if (dy > CLOSE_DISTANCE || vy > CLOSE_VELOCITY) onClose();
-      else settle();
-    },
-    onPanResponderTerminate: settle,
+  // El PanResponder se crea una sola vez (recrearlo en un render reinicia el arrastre):
+  // lo que puede cambiar lo lee de aquí.
+  const latest = useRef({ onClose, reduced });
+  useEffect(() => {
+    latest.current = { onClose, reduced };
   });
+  // Falso positivo: el ref se lee al mover el dedo, nunca durante el render.
+  // eslint-disable-next-line react-hooks/refs
+  const [drag] = useState(() =>
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderMove: (_, { dy }) => offset.setValue(Math.max(0, dy)),
+      onPanResponderRelease: (_, { dy, vy }) => {
+        if (dy > CLOSE_DISTANCE || vy > CLOSE_VELOCITY) latest.current.onClose();
+        else settle(offset, latest.current.reduced);
+      },
+      onPanResponderTerminate: () => settle(offset, latest.current.reduced),
+    }),
+  );
 
   return (
     <Modal
