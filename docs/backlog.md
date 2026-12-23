@@ -108,9 +108,11 @@ Gate go/no-go: Recall@10 del mejor modelo en el subconjunto de calle.
 #### E2.3 · Pipeline y matching — `backend` `ml` · 1
 - **M2-06 · Edge Function process-photo** — `backend` `must` · 1 · 5 pts · bloqueado por M0-12, M0-04
   - Idempotente por photo_id; guarda bbox, embedding, model_version; estados `done`/`failed`/`rejected`; borra EXIF de la derivada.
+  - Reglas de `docs/plan-storage-v1.md`: ruta al azar, subir la derivada al cerrar la tanda pública, validar formato por bytes.
   - Publicar nunca espera a este proceso.
 - **M2-07 · Reproceso con pg_cron** — `backend` `must` · 2 · 2 pts · bloqueado por M2-06
   - Reintenta `pending`/`failed` con backoff, máximo 5 intentos; alerta en Sentry al agotar.
+  - Limpieza de Storage según las reglas de `docs/plan-storage-v1.md` (CLA-23).
 - **M2-08 · Función match_reports** — `backend` `ml` `must` · 1 · 5 pts · bloqueado por M2-06, M0-10
   - kNN HNSW + filtros (radio, Δt, kind compatible) + score híbrido con pesos calibrados en M0.
   - p95 < 300 ms con 10.000 fotos en staging.
@@ -157,7 +159,7 @@ Gate go/no-go: Recall@10 del mejor modelo en el subconjunto de calle.
   - Sin perro o contenido inapropiado → `rejected` con mensaje amable.
 - **M3-07 · Reportar y ocultar** — `backend` `mobile` `must` · 2 · 5 pts
   - Reportar aviso/usuario con motivo; ocultamiento automático por umbral; cola de revisión.
-  - Un aviso oculto no se puede editar, borrar ni usar para responder solicitudes (hoy sí). Un aviso con solicitudes se borra de forma lógica: hoy el borrado elimina la prueba de la víctima (revisión de CLA-22).
+  - Un aviso oculto no se puede editar (tampoco sus fotos), borrar ni usar para responder solicitudes (hoy sí). Un aviso con solicitudes se borra de forma lógica: hoy el borrado elimina la prueba de la víctima (revisión de CLA-22).
 - **M3-08 · Herramienta interna de moderación** — `backend` `should` · 3 · 3 pts
   - Vista mínima para revisar cola, restaurar u ocultar, banear.
 
