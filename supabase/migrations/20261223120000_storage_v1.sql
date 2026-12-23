@@ -18,14 +18,15 @@ language sql stable set search_path = '' as $$
 
 -- Hasta 50 originales vivos por persona (10 avisos por hora x 5 fotos). En un trigger y no en la política:
 -- Storage evalúa la política antes de guardar (o al firmar la URL de subida) e inserta después como
--- superusuario. user_metadata lo manda el cliente (hasta 1 MB) y ocuparía la base: no se guarda.
+-- superusuario. Prefijo literal, no LIKE: el trigger corre antes que la política y un `_` en la ruta
+-- contaría archivos ajenos y permitiría deducir uids. user_metadata lo manda el cliente (hasta 1 MB) y ocuparía la base: no se guarda.
 create function private.originals_before_insert() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare owner_prefix text := split_part(new.name, '/', 1);
 begin
   perform pg_advisory_xact_lock(hashtextextended('originals/' || owner_prefix, 0));
   if (select count(*) from storage.objects o
-      where o.bucket_id = 'originals' and o.name like owner_prefix || '/%') >= 50 then
+      where o.bucket_id = 'originals' and starts_with(o.name, owner_prefix || '/')) >= 50 then
     raise exception 'too many originals' using errcode = '42501';
   end if;
   new.user_metadata := null;
