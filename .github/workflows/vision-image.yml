@@ -1,0 +1,45 @@
+name: Vision image
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["services/vision/**", ".github/workflows/vision-image.yml"]
+  push:
+    branches: [main]
+    paths: ["services/vision/**", ".github/workflows/vision-image.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vision-image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: vision-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: services/vision
+    env:
+      VISION_URL: http://localhost:8080
+      # Solo para el contenedor efímero de este job.
+      VISION_SECRET: ci-only-secret
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # setup-uv publishes no floating major tag (immutable releases): pinned by SHA, v10.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          working-directory: services/vision
+          enable-cache: true
+      - run: docker build -t clarita-vision .
+      - run: docker run -d --name vision -p 8080:8080 -e VISION_SECRET clarita-vision
+      - run: curl -fsS --retry 30 --retry-delay 1 --retry-all-errors "$VISION_URL/health"
+      - run: uv sync --locked
+      - run: uv run pytest tests/test_models.py
+      - if: failure()
+        run: docker logs vision

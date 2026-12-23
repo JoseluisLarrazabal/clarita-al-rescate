@@ -1,17 +1,13 @@
 // Textos de "Cerca" y "Detalle del aviso". Fuente: docs/brand.md, sección "Microcopy es-BO".
-// Los de `propuesta` no están todavía en esa sección y esperan aprobación.
 import type { LocateProblem } from "./location";
 
 export const textos = {
   cercaVacio: "Todavía no hay avisos cerca. Si ves un perrito, sé la primera persona en ayudar.",
-  permisoUbicacion: "Usamos tu ubicación para mostrar dónde lo viste. Los demás solo ven una zona aproximada.",
+  permisoUbicacion: "Usamos tu ubicación para mostrarte los avisos cercanos. Los demás no la ven.",
   fallaCarga: "No pudimos cargar los avisos. Revisa tu conexión y vuelve a intentar.",
   yaNoEsta: "Este aviso ya no está disponible.",
-  zonaAproximada: "Los demás ven una zona aproximada, nunca el punto exacto.",
+  zonaAproximada: "Es una zona aproximada, nunca el punto exacto.",
   antiEstafa: "Nunca pagues por adelantado para recuperar a tu perrito.",
-};
-
-export const propuesta = {
   sinSenal: "No hay señal. Los avisos se cargarán cuando vuelva.",
   sinSenalConDatos: "No hay señal. Puede que falten avisos nuevos.",
   sinActualizar: "No pudimos actualizar. Desliza hacia abajo para volver a intentar.",

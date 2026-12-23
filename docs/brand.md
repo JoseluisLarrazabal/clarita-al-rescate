@@ -67,7 +67,8 @@ Fuente única de los textos de la app. Tuteo, frases cortas, sin signos de excla
 | Permiso | Texto | Si dice que no |
 |---|---|---|
 | Cámara | Necesitamos la cámara para tomar la foto del perrito. | Puedes elegir una foto de tu galería. |
-| Ubicación | Usamos tu ubicación para mostrar dónde lo viste. Los demás solo ven una zona aproximada. | Elige el lugar en el mapa. |
+| Ubicación, al buscar | Usamos tu ubicación para mostrarte los avisos cercanos. Los demás no la ven. | Sin permiso de ubicación. Elige tu zona de la lista. |
+| Ubicación, al publicar | Usamos tu ubicación para mostrar dónde lo viste. Los demás solo ven una zona aproximada. | Sin permiso de ubicación. Elige tu zona de la lista. |
 | Notificaciones | Te avisamos si aparece un perrito parecido al tuyo. | Puedes activarlas después en Alertas. |
 
 ### Errores (qué pasó y qué hacer)
@@ -76,6 +77,12 @@ Fuente única de los textos de la app. Tuteo, frases cortas, sin signos de excla
 | Sin señal al publicar | No hay señal. Guardamos tu aviso y se subirá cuando vuelva. |
 | Falla al subir la foto | La foto no se subió. Lo volvemos a intentar en un momento. |
 | Falla al cargar | No pudimos cargar los avisos. Revisa tu conexión y vuelve a intentar. |
+| Sin señal, sin nada cargado | No hay señal. Los avisos se cargarán cuando vuelva. |
+| Sin señal, con avisos en pantalla | No hay señal. Puede que falten avisos nuevos. |
+| Falla al actualizar | No pudimos actualizar. Desliza hacia abajo para volver a intentar. |
+| Permiso de ubicación bloqueado | El permiso de ubicación está desactivado. Actívalo en los ajustes o elige tu zona de la lista. |
+| Ubicación del teléfono apagada | La ubicación del teléfono está apagada. Enciéndela o elige tu zona de la lista. |
+| No se encontró la ubicación | No pudimos encontrar tu ubicación. Vuelve a intentar o elige tu zona de la lista. |
 | No se ve un perro | No vemos un perro en la foto. ¿La subes igual? |
 | Tope de avisos | Publicaste 10 avisos en la última hora. Espera un poco para publicar otro. |
 | Aviso que ya no está | Este aviso ya no está disponible. |
@@ -85,6 +92,7 @@ Fuente única de los textos de la app. Tuteo, frases cortas, sin signos de excla
 
 ### Privacidad y contacto
 - Al publicar: **Los demás ven una zona aproximada, nunca el punto exacto.**
+- En el detalle de un aviso: **Es una zona aproximada, nunca el punto exacto.**
 - Avistamiento publicado: **Listo. Se verá en unos 45 minutos: esperamos un rato para cuidar al perrito.**
 - Perdido o en refugio publicado: **Listo. Se verá en unos minutos.**
 - Al aceptar un contacto: **Vas a compartir tu WhatsApp con esta persona. Si cierras el aviso, deja de verlo en la app.**

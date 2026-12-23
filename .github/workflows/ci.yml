@@ -50,6 +50,19 @@ jobs:
       - run: pnpm exec supabase db start
       - run: pnpm exec supabase db reset
       - run: pnpm exec supabase test db
+      # pgTAP tiene una sola conexión: las carreras del pipeline se prueban con dos.
+      - run: bash supabase/scripts/concurrency.sh
+      # setup-deno publica v2 como rama, no como tag: fijado por SHA, v2.0.5
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with:
+          deno-version: v2.x
+      - name: Edge Functions (fmt, lint, tipos, tests)
+        working-directory: supabase/functions/process-photo
+        run: |
+          deno fmt --check
+          deno lint
+          deno check --frozen index.ts
+          deno test --frozen --allow-net --allow-env
 
   python:
     name: python

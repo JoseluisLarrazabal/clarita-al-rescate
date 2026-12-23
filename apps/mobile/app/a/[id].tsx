@@ -26,7 +26,7 @@ import { useCenter } from "../../lib/center";
 import { useOnline } from "../../lib/query";
 import { useReport } from "../../lib/reports";
 import { photoUrl, supabase } from "../../lib/supabase";
-import { propuesta, textos } from "../../lib/textos";
+import { textos } from "../../lib/textos";
 
 // El id llega de un enlace externo: nada lo usa sin pasar por aquí.
 const Params = z.object({ id: z.uuid() });
@@ -50,7 +50,7 @@ function Report({ id }: { id: string }) {
   const [pulled, setPulled] = useState(false);
   const report = query.data;
 
-  const banner = !report ? null : !online ? propuesta.sinSenalConDatos : query.isError ? propuesta.sinActualizar : null;
+  const banner = !report ? null : !online ? textos.sinSenalConDatos : query.isError ? textos.sinActualizar : null;
   useAnnounce(banner);
 
   const state = !supabase
@@ -69,19 +69,19 @@ function Report({ id }: { id: string }) {
         {state === "loading" ? (
           <Skeleton />
         ) : state === "offline" ? (
-          <EmptyState icon={WifiOff} message={propuesta.sinSenal} announce />
+          <EmptyState icon={WifiOff} message={textos.sinSenal} announce />
         ) : state === "error" ? (
           <EmptyState
             icon={TriangleAlert}
             message={textos.fallaCarga}
-            action={{ label: propuesta.reintentar, onPress: () => void query.refetch() }}
+            action={{ label: textos.reintentar, onPress: () => void query.refetch() }}
             secondaryAction={toList}
             announce
           />
         ) : state === "empty" ? (
           <EmptyState icon={FileClock} message={textos.yaNoEsta} action={toList} announce />
         ) : (
-          <EmptyState icon={TriangleAlert} message={__DEV__ ? propuesta.sinConfigurar : textos.fallaCarga} />
+          <EmptyState icon={TriangleAlert} message={__DEV__ ? textos.sinConfigurar : textos.fallaCarga} />
         )}
       </WithBack>
     );

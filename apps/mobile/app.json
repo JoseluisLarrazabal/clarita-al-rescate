@@ -11,9 +11,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#1E5B50",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
@@ -26,12 +25,19 @@
       "expo-router",
       "expo-status-bar",
       "expo-font",
-      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 144,
+          "backgroundColor": "#EFF2EE"
+        }
+      ],
       "expo-image",
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Usamos tu ubicación para mostrar dónde lo viste. Los demás solo ven una zona aproximada.",
+          "locationWhenInUsePermission": "Usamos tu ubicación para mostrarte avisos cercanos y marcar dónde viste a un perrito. Los demás solo ven una zona aproximada.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false
         }

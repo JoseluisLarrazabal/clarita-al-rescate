@@ -26,7 +26,7 @@ import { useLocate } from "../../lib/location";
 import { useOnline } from "../../lib/query";
 import { useNearbyReports } from "../../lib/reports";
 import { photoUrl, supabase } from "../../lib/supabase";
-import { problemaUbicacion, propuesta, textos } from "../../lib/textos";
+import { problemaUbicacion, textos } from "../../lib/textos";
 
 export default function Cerca() {
   const router = useRouter();
@@ -44,15 +44,15 @@ export default function Cerca() {
     query.data === undefined
       ? null
       : !online
-        ? propuesta.sinSenalConDatos
+        ? textos.sinSenalConDatos
         : query.isError && !query.isFetchNextPageError
-          ? propuesta.sinActualizar
+          ? textos.sinActualizar
           : null;
   useAnnounce(banner);
 
   if (!supabase) {
     return (
-      <EmptyState title="Cerca" icon={TriangleAlert} message={__DEV__ ? propuesta.sinConfigurar : textos.fallaCarga} />
+      <EmptyState title="Cerca" icon={TriangleAlert} message={__DEV__ ? textos.sinConfigurar : textos.fallaCarga} />
     );
   }
 
@@ -108,7 +108,7 @@ export default function Cerca() {
   });
   const place = center?.zone ? `${center.zone.name} y alrededores` : "Tu ubicación";
   const wider = RADII_M.find((radiusM) => radiusM > filters.radiusM);
-  const retry = { label: propuesta.reintentar, onPress: () => void query.refetch() };
+  const retry = { label: textos.reintentar, onPress: () => void query.refetch() };
 
   return (
     <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
@@ -173,7 +173,7 @@ export default function Cerca() {
               <ReportCardSkeleton />
             </View>
           ) : state === "offline" ? (
-            <StateMessage icon={WifiOff} message={propuesta.sinSenal} announce />
+            <StateMessage icon={WifiOff} message={textos.sinSenal} announce />
           ) : state === "error" ? (
             <StateMessage icon={TriangleAlert} message={textos.fallaCarga} action={retry} announce />
           ) : (
@@ -192,7 +192,7 @@ export default function Cerca() {
           ) : query.isFetchNextPageError ? (
             <View className="gap-3">
               <Text className="text-center font-text text-body text-ink-2">{textos.fallaCarga}</Text>
-              <Button variant="secondary" label={propuesta.reintentar} onPress={() => void query.fetchNextPage()} />
+              <Button variant="secondary" label={textos.reintentar} onPress={() => void query.fetchNextPage()} />
             </View>
           ) : undefined
         }
