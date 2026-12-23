@@ -14,6 +14,7 @@ pnpm db:stop
 
 `db:reset` carga `supabase/seed.sql`: 5 usuarios `usuarioN@example.com` (sin contraseña usable), 30 avisos ficticios en Cochabamba, 2 coincidencias y 2 solicitudes de contacto; sin fotos. WhatsApp ficticios `+5910000000N`.
 Si `db:start` no encuentra la imagen `postgrest:vX`: `supabase link` guarda en `supabase/.temp/` las versiones de los servicios de la nube y el CLI las usa en local; una versión que no existe como imagen rompe el arranque. Borra `supabase/.temp/rest-version` (caché ignorada por git) y arranca de nuevo.
+Sesiones anónimas: activas solo en local (`config.jsonc`); en la nube siguen apagadas hasta tener CAPTCHA (M3). Por eso **no se usa `supabase config push`**: subiría esa opción y la confirmación de correo desactivada.
 Studio: http://127.0.0.1:55323. Cambiar el esquema = nueva migración (`pnpm exec supabase migration new <nombre>`), luego `db:reset` y `db:types`.
 
 ## Nube (un proyecto free)

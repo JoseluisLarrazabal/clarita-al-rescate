@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(81);
+select plan(83);
 
 -- Helpers (viven en pg_temp: se van con el rollback).
 create function pg_temp.mk_user(n int) returns uuid language sql as $$
@@ -22,26 +22,28 @@ create function pg_temp.v(a int, b int default 0) returns vector language sql as
 select pg_temp.mk_user(1);
 select pg_temp.mk_user(2);
 delete from reports; -- fuera el seed: los máximos y conteos deben ser solo de este test
+delete from flags; -- sobreviven al borrado de avisos: fuera las de pruebas manuales
 
 -- RLS y grants: ninguna relación ni función de public es accesible para anon/authenticated
 select is((select count(*)::int from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'), 10, '10 tablas en public');
 select is((select count(*)::int from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity), 0, 'RLS activada en todas');
-create function pg_temp.open_rels() returns int language sql as $$
-  select count(*)::int from pg_class c, unnest(array['anon', 'authenticated']) r, unnest(array['select', 'insert', 'update', 'delete', 'truncate', 'references', 'trigger']) p
-  where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p', 'f', 'S')
+create function pg_temp.open_rels(roles text[], pat text) returns int language sql as $$
+  select count(*)::int from pg_class c, unnest(roles) r, unnest(array['select', 'insert', 'update', 'delete', 'truncate', 'references', 'trigger']) p
+  where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p', 'f', 'S') and c.relname like pat
     and (has_table_privilege(r, c.oid, p) or (p in ('select', 'insert', 'update', 'references') and has_any_column_privilege(r, c.oid, p))) $$;
-create function pg_temp.open_fns() returns int language sql as $$
-  select count(*)::int from pg_proc f, unnest(array['anon', 'authenticated']) r
-  where f.pronamespace = 'public'::regnamespace and has_function_privilege(r, f.oid, 'execute') $$;
-select is(pg_temp.open_rels(), 0, 'anon y authenticated sin acceso a tablas, vistas ni secuencias');
-select is(pg_temp.open_fns(), 0, 'anon y authenticated sin execute en funciones');
-select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace), 4, 'hay 4 funciones que comprobar');
+create function pg_temp.open_fns(roles text[], pat text) returns int language sql as $$
+  select count(*)::int from pg_proc f, unnest(roles) r
+  where f.pronamespace = 'public'::regnamespace and f.proname like pat and has_function_privilege(r, f.oid, 'execute') $$;
+-- La apertura real (CLA-22) se prueba en rls_v1.test.sql; aquí: anon sin tablas y lo nuevo nace cerrado.
+select is(pg_temp.open_rels(array['anon'], '%'), 0, 'anon sin acceso a tablas, vistas ni secuencias');
+select is(pg_temp.open_fns(array['anon'], '%'), 2, 'anon solo con execute en search_reports y get_report');
+select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace), 8, 'hay 8 funciones que comprobar');
 -- Default privileges (H): objetos creados después también nacen cerrados.
 create table public.zz_probe (id int);
 create sequence public.zz_probe_seq;
 create function public.zz_probe_fn() returns int language sql as 'select 1';
-select is(pg_temp.open_rels(), 0, 'tabla y secuencia nuevas nacen cerradas');
-select is(pg_temp.open_fns(), 0, 'función nueva nace sin execute para PUBLIC/anon/authenticated');
+select is(pg_temp.open_rels(array['anon', 'authenticated'], 'zz\_probe%'), 0, 'tabla y secuencia nuevas nacen cerradas');
+select is(pg_temp.open_fns(array['anon', 'authenticated'], 'zz\_probe%'), 0, 'función nueva nace sin execute para PUBLIC/anon/authenticated');
 select ok(has_table_privilege('service_role', 'public.reports', 'select, insert, update, delete'), 'service_role con permisos explícitos');
 
 -- Perfil automático
@@ -79,21 +81,26 @@ create temp table cm as select
 select is((select a from cm), (select b from cm), 'community: dos puntos a ~500 m comparten celda');
 -- La celda fina cae entera dentro de la gruesa: mismo índice de celda gruesa para centro fino y punto.
 select is((select count(*)::int from reports where kind = 'lost'
-  and (floor(st_x(location::geometry) / 0.009) <> floor(st_x(public_location::geometry) / 0.009)
-    or floor(st_y(location::geometry) / 0.009) <> floor(st_y(public_location::geometry) / 0.009))), 0,
+  and (floor(floor(st_x(location::geometry) / 0.003) / 3) <> floor(floor(st_x(public_location::geometry) / 0.003) / 3)
+    or floor(floor(st_y(location::geometry) / 0.003) / 3) <> floor(floor(st_y(public_location::geometry) / 0.003) / 3))), 0,
   'celda fina de 0,003 dentro de la gruesa de 0,009 (3000 puntos)');
 select isnt((select a from cm), (select c from cm), 'celda de lost distinta de la de community');
+-- Cuadrícula: índices finos -9..9 (negativos y no múltiplos de 3), en el centro de la celda y sobre el borde.
+create temp table grid as
+select i, off, (select r from pg_temp.mk_report('b0000000-0000-4000-8000-000000000001', 'lost', (i + off) * 0.003, (i + off) * 0.003) r) f,
+  (select r from pg_temp.mk_report('b0000000-0000-4000-8000-000000000001', 'community', (i + off) * 0.003, (i + off) * 0.003) r) c
+from generate_series(-9, 9) i, (values (0.5), (0.0)) o (off);
+select is((select count(*)::int from grid where off = 0.5
+  and (abs(st_x((c).public_location::geometry) - (floor(i / 3.0) + 0.5) * 0.009) > 1e-9
+    or abs(st_y((c).public_location::geometry) - (floor(i / 3.0) + 0.5) * 0.009) > 1e-9
+    or abs(st_x((f).public_location::geometry) - (i + 0.5) * 0.003) > 1e-9)), 0, 'cuadrícula: centros esperados con índices negativos y no múltiplos de 3');
+select is((select count(*)::int from grid where
+  abs(st_x((c).public_location::geometry) - st_x((f).public_location::geometry)) > 0.003 + 1e-9
+  or abs(st_y((c).public_location::geometry) - st_y((f).public_location::geometry)) > 0.003 + 1e-9), 0, 'cuadrícula: la celda fina cae dentro de la gruesa, también sobre los bordes');
+select is((select count(*)::int from grid where off = 0 and st_x((f).public_location::geometry) = st_x((f).location::geometry)), 0, 'cuadrícula: el centro nunca coincide con el punto sobre un borde');
+drop table grid;
 select ok(not exists (select 1 from pg_indexes where schemaname = 'public' and indexdef ilike '%(location)%'), 'D: sin índice sobre location');
 select ok(col_description('public.reports'::regclass, (select attnum from pg_attribute where attrelid = 'public.reports'::regclass and attname = 'location')) like '%public_location%', 'D: comentario de columna con la regla');
--- Insertar como authenticated con una columna generada que usa una función no ejecutable por él
-create policy zz_ins on reports for insert to authenticated with check (true);
-grant insert on reports to authenticated;
-set local role authenticated;
-select lives_ok($$insert into reports (author_id, kind, location, seen_at) values ('b0000000-0000-4000-8000-000000000001', 'community', st_makepoint(-66.157, -17.39)::geography, now())$$, 'insert como authenticated con public_point no ejecutable');
-reset role;
-revoke insert on reports from authenticated;
-drop policy zz_ins on reports;
-
 -- created_at / public_after los pone la base
 delete from reports;
 create temp table r as select
@@ -194,17 +201,21 @@ insert into reports (author_id, kind, name, description, location, seen_at)
 values ('b0000000-0000-4000-8000-000000000001', 'lost', 'Fido', 'Descripción original', st_makepoint(-66.157, -17.39)::geography, now());
 update profiles set whatsapp = '+59100000009' where id = 'b0000000-0000-4000-8000-000000000001';
 create temp table fid as select id from reports where name = 'Fido';
+-- La denuncia exige aviso visible: se atrasa public_after (solo el dueño de la tabla puede, sin trigger).
+alter table reports disable trigger reports_before_write;
+update reports set public_after = now() - interval '1 hour' where id = (select id from fid);
+alter table reports enable trigger reports_before_write;
 insert into flags (target_type, target_id, reporter_id, reason, target_author_id, target_snapshot)
 select 'report', id, 'b0000000-0000-4000-8000-000000000002', 'estafa', '00000000-0000-0000-0000-000000000000', '{"falso": true}' from fid;
 select is((select target_author_id from flags where target_type = 'report'), 'b0000000-0000-4000-8000-000000000001'::uuid, 'F: target_author_id sale de la fila real');
-select is((select target_snapshot from flags where target_type = 'report'), '{"name": "Fido", "description": "Descripción original", "kind": "lost"}'::jsonb, 'F: snapshot del aviso ignora lo que manda el cliente');
+select is((select target_snapshot from flags where target_type = 'report'), '{"name": "Fido", "description": "Descripción original", "kind": "lost", "verification_question": null, "breed_guess": null}'::jsonb, 'F: snapshot del aviso ignora lo que manda el cliente');
 select ok((select target_snapshot::text from flags where target_type = 'report') !~* 'location|whatsapp|\+591|POINT', 'F: snapshot sin ubicación exacta ni WhatsApp');
 insert into flags (target_type, target_id, reporter_id, reason)
 select 'contact_request', id, 'b0000000-0000-4000-8000-000000000001', 'acoso' from contact_requests;
 select is((select target_snapshot from flags where target_type = 'contact_request'),
   (select jsonb_build_object('message', message, 'answer', answer, 'report_id', report_id) from contact_requests), 'F: snapshot del pedido de contacto');
 select is((select target_author_id from flags where target_type = 'contact_request'), 'b0000000-0000-4000-8000-000000000002'::uuid, 'F: target_author_id del pedido = solicitante');
-select throws_ok($$insert into flags (target_type, target_id, reporter_id, reason) values ('report', gen_random_uuid(), 'b0000000-0000-4000-8000-000000000001', 'x')$$, 'P0001', 'flag target does not exist', 'F: objetivo inexistente rechazado');
+select throws_ok($$insert into flags (target_type, target_id, reporter_id, reason) values ('report', gen_random_uuid(), 'b0000000-0000-4000-8000-000000000001', 'x')$$, 'P0001', 'flag not allowed', 'F: objetivo inexistente rechazado');
 select throws_ok(format($$insert into flags (target_type, target_id, reporter_id, reason) values ('report', %L, 'b0000000-0000-4000-8000-000000000002', 'otra vez')$$, (select id from fid)), '23505', null, 'F: una denuncia por persona y objetivo');
 select col_is_null('flags', 'reporter_id', 'F: reporter_id nullable');
 

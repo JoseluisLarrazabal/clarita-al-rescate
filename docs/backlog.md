@@ -151,10 +151,13 @@ Gate go/no-go: Recall@10 del mejor modelo en el subconjunto de calle.
 #### E3.2 · Moderación y anti-abuso — `backend` · 2
 - **M3-05 · Rate limiting** — `backend` `must` `security` · 1 · 3 pts
   - Límites por uid, dispositivo e IP en publicar, buscar y contactar; respuesta clara al usuario.
+  - Ya existe el tope de 10 avisos por hora (CLA-22). Faltan `contact_requests` y `flags`: hoy una cuenta puede escribir a todos los avisos `lost`.
+  - CAPTCHA antes de activar sesiones anónimas en la nube.
 - **M3-06 · Rechazo automático de fotos** — `ml` `backend` `must` · 2 · 3 pts · bloqueado por M2-06
   - Sin perro o contenido inapropiado → `rejected` con mensaje amable.
 - **M3-07 · Reportar y ocultar** — `backend` `mobile` `must` · 2 · 5 pts
   - Reportar aviso/usuario con motivo; ocultamiento automático por umbral; cola de revisión.
+  - Un aviso oculto no se puede editar, borrar ni usar para responder solicitudes (hoy sí). Un aviso con solicitudes se borra de forma lógica: hoy el borrado elimina la prueba de la víctima (revisión de CLA-22).
 - **M3-08 · Herramienta interna de moderación** — `backend` `should` · 3 · 3 pts
   - Vista mínima para revisar cola, restaurar u ocultar, banear.
 

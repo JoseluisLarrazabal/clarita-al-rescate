@@ -37,7 +37,7 @@ Decisiones en [`adr/`](adr/). Council en [`council-2026-12-09-arquitectura.md`](
 | `flags` | target_type (`report`·`contact_request`), target_id, reporter_id (null si se borra la cuenta), reason, target_author_id, target_snapshot | Unique por reporter y objetivo. Un trigger copia autor y contenido denunciado (nunca ubicación exacta ni WhatsApp): la prueba sobrevive al borrado de cuentas y avisos. Ocultamiento automático por umbral |
 | `storage_deletions` | id, created_at, storage_path, public_path | Cola: un trigger anota los archivos de cada `report_photos` borrada (también en cascada); la consume un job con service_role |
 
-Las 10 tablas tienen RLS activada y **ningún grant** a `anon`/`authenticated` hasta CLA-22; los privilegios por defecto de `postgres` en `public` están cerrados (tablas, secuencias y funciones futuras), `service_role` con grants explícitos. Borrar la cuenta borra todo en cascada. Valores cerrados = enums de Postgres, verificados contra los de `@clarita/shared` en `tsc`.
+Las 10 tablas tienen RLS activada; los permisos de cada rol están en Seguridad; los privilegios por defecto de `postgres` en `public` están cerrados (tablas, secuencias y funciones futuras), `service_role` con grants explícitos. Borrar la cuenta borra todo en cascada. Valores cerrados = enums de Postgres, verificados contra los de `@clarita/shared` en `tsc`.
 
 ## Flujos de sistema
 
@@ -49,7 +49,10 @@ Las 10 tablas tienen RLS activada y **ningún grant** a `anon`/`authenticated` h
 
 ## Seguridad
 - RLS en todas las tablas; políticas con tests (pgTAP o SQL en CI).
-- Lectura pública solo por vistas que exponen `public_location` y respetan `public_after` y `hidden_at is null`.
+- **Permisos v1 (CLA-22, [`plan-rls-v1.md`](plan-rls-v1.md)):** `anon` no toca ninguna tabla. La lectura pública sale solo por `search_reports` y `get_report` (funciones `security definer`, sin vistas): `public_location`, fechas en tandas de 15 min, sin autor ni datos de moderación. Un aviso aparece al cerrar la tanda de su `public_after`.
+- La sesión anónima también es `authenticated`: publica solo `sighted`. Perdidos, refugio, comunitarios, contacto, denuncias y WhatsApp exigen cuenta (`private.is_account()`: claim `is_anonymous` en `false`).
+- En las tablas cada quien ve y edita solo lo suyo, con grants por columna. El contacto se responde con `respond_contact_request` y el WhatsApp del autor sale solo por `contact_whatsapp`, a quien pidió y fue aceptado, mientras el aviso siga activo.
+- Tope de 10 avisos por autor y hora en la base; el rate limit completo es M3.
 - Service-role solo en Edge Functions. Secreto compartido rota entre Supabase y visión.
 - Rate limit en Edge Functions por uid + dispositivo + IP.
 - Storage: originales privados; derivadas públicas sin EXIF.
