@@ -6,10 +6,14 @@ import { Figtree_700Bold } from "@expo-google-fonts/figtree/700Bold";
 import { Gabarito_700Bold } from "@expo-google-fonts/gabarito/700Bold";
 import { Gabarito_800ExtraBold } from "@expo-google-fonts/gabarito/800ExtraBold";
 import { color, typography } from "@clarita/shared/tokens";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import { DefaultTheme, SplashScreen, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+
+import { CenterProvider } from "../lib/center";
+import { queryClient } from "../lib/query";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -54,24 +58,29 @@ export default function RootLayout() {
   if (!loaded && !error) return null;
 
   return (
-    <ThemeProvider value={theme}>
-      <Stack
-        screenOptions={{
-          headerShadowVisible: false,
-          headerTitleStyle: { fontFamily: typography.family.display },
-          headerStyle: { backgroundColor: color.bg },
-          headerBackButtonDisplayMode: "minimal",
-          // iOS: VoiceOver y el menú del botón leen este título; sin él leen "(tabs)".
-          headerBackTitle: "Volver",
-          // Con la fuente del tema, iOS anterior a 26 ignora "minimal" y muestra el título.
-          headerBackTitleStyle: { fontFamily: "System" },
-        }}
-      >
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="+not-found" options={{ title: "" }} />
-        <Stack.Screen name="catalogo" options={{ title: __DEV__ ? "Catálogo" : "" }} />
-      </Stack>
-      <StatusBar style="dark" />
-    </ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <CenterProvider>
+        <ThemeProvider value={theme}>
+          <Stack
+            screenOptions={{
+              headerShadowVisible: false,
+              headerTitleStyle: { fontFamily: typography.family.display },
+              headerStyle: { backgroundColor: color.bg },
+              headerBackButtonDisplayMode: "minimal",
+              // iOS: VoiceOver y el menú del botón leen este título; sin él leen "(tabs)".
+              headerBackTitle: "Volver",
+              // Con la fuente del tema, iOS anterior a 26 ignora "minimal" y muestra el título.
+              headerBackTitleStyle: { fontFamily: "System" },
+            }}
+          >
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="a/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="+not-found" options={{ title: "" }} />
+            <Stack.Screen name="catalogo" options={{ title: __DEV__ ? "Catálogo" : "" }} />
+          </Stack>
+          <StatusBar style="dark" />
+        </ThemeProvider>
+      </CenterProvider>
+    </QueryClientProvider>
   );
 }
