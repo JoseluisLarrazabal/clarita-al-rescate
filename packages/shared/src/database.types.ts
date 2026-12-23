@@ -235,7 +235,15 @@ isOneToOne: true
             [_ in never]: never
           }
           Functions: {
-            "contact_whatsapp":
+            "claim_photos":
+{ Args: { "n": number }; Returns: {
+              "id": string,"storage_path": string
+            }[]
+                           },
+"complete_photo":
+{ Args: { "bbox": (number)[],"embedding": string,"model_version": string,"photo_id": string,"public_path": string }; Returns: boolean
+                           },
+"contact_whatsapp":
 { Args: { "request_id": string }; Returns: string
                            },
 "get_report":
@@ -249,6 +257,11 @@ isOneToOne: true
 "search_reports":
 { Args: { "center_lat": number,"center_lng": number,"kinds"?: (Database["public"]['Enums']["report_kind"])[],"max"?: number,"radius_m": number,"skip"?: number }; Returns: {
               "breed_guess": string,"colors": (Database["public"]['Enums']["dog_color"])[],"description": string,"distance_m": number,"has_collar": boolean,"id": string,"kind": Database["public"]['Enums']["report_kind"],"lat": number,"lng": number,"name": string,"photo_path": string,"published_at": string,"seen_at": string,"sex": Database["public"]['Enums']["dog_sex"],"size": Database["public"]['Enums']["dog_size"],"verification_question": string
+            }[]
+                           },
+"storage_cleanup":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "bucket_id": string,"name": string
             }[]
                            }
           }

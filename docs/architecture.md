@@ -41,7 +41,7 @@ Las 10 tablas tienen RLS activada; los permisos de cada rol están en Seguridad;
 
 ## Flujos de sistema
 
-**Publicar + matching (asíncrono):** la app crea `reports` + sube foto → fila `report_photos` en `pending` → webhook de BD invoca `process-photo` (idempotente por photo_id) → visión devuelve bbox + embedding o `rejected` (sin perro) → guarda → `match_reports(report_id)` (kNN + filtros) → inserta `matches` nuevos → `notify` envía push a dueños de `lost` afectados. `pg_cron` reintenta `pending`/`failed` con backoff (máx. 5).
+**Publicar + matching (asíncrono, [`plan-pipeline-v1.md`](plan-pipeline-v1.md)):** la app sube el original y crea `reports` + `report_photos` en `pending` → cuando el aviso se hace público, `pg_cron` (cada minuto, sin webhook) llama a `process-photo` por `pg_net` → `claim_photos` toma de a una y deja programado el reintento → visión devuelve bbox (null si no ve un perro), embedding y la derivada WebP; 413/415/422 = `rejected` → la derivada va a `photos` → `complete_photo` guarda y crea `matches` (`private.match_reports`: filtros duros y orden exacto, sin HNSW) → se borra el original. Las fallas pasajeras quedan `failed` y se reintentan con backoff (máx. 5). Cada hora se limpia Storage. El envío de push (`notify`) es M3.
 
 **Buscar con foto:** `search-by-photo` embebe la foto sin persistirla (o la persiste solo si el usuario publica) → `match_reports` con centro y radio del usuario → top-k.
 
