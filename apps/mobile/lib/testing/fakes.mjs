@@ -63,6 +63,8 @@ export function reset() {
     codes: new Map(),
     profiles: new Map(),
     objects: new Set(),
+    /** Cada subida que llegó a guardarse, en orden. */
+    uploads: [],
     calls: [],
     tokens: [],
     gates: new Map(),
@@ -106,6 +108,7 @@ export const snapshot = () => ({
   dirs: new Set(world.dirs),
   reports: world.reports.map((report) => ({ ...report })),
   objects: new Set(world.objects),
+  uploads: [...world.uploads],
   users: world.users,
 });
 
@@ -134,6 +137,7 @@ function route(url, method) {
   if (url.pathname === "/rest/v1/profiles") return "profile";
   if (url.pathname.startsWith("/storage/v1/object/originals/")) return "upload";
   if (url.pathname === "/rest/v1/rpc/publish_report") return "publish";
+  if (url.pathname === "/rest/v1/rpc/discard_originals") return "discardOriginals";
   if (url.pathname === "/rest/v1/rpc/search_reports") return "search";
   if (url.pathname === "/rest/v1/reports" && method === "DELETE") return "delete";
   throw new Error(`llamada sin simular: ${method} ${url.pathname}`);
@@ -182,14 +186,30 @@ function serve(name, url, init) {
     const path = url.pathname.split("/originals/")[1];
     if (world.objects.has(path)) return json({ statusCode: "409", code: "KeyAlreadyExists", message: "existe" }, 400);
     world.objects.add(path);
+    world.uploads.push(path);
     return json({ Id: path, Key: `originals/${path}` });
   }
   if (name === "publish") {
-    const { client_ref, photo_paths } = JSON.parse(init.body);
-    if (!world.objects.has(photo_paths[0])) return json({ code: "KR003", message: "sin subir" }, 400);
+    const { client_ref, photo_paths, ...args } = JSON.parse(init.body);
     let report = world.reports.find((r) => r.author === user && r.clientRef === client_ref);
-    if (!report) world.reports.push((report = { id: `aviso-${++world.ids}`, author: user, clientRef: client_ref }));
+    if (report) return json(report.id);
+    const claims = JSON.parse(Buffer.from(authorization.split(".")[1], "base64url"));
+    if (args.kind !== "sighted" && claims.is_anonymous) return json({ code: "KR002", message: "cuenta" }, 400);
+    if (!photo_paths.every((path) => path?.startsWith(`${user}/`) && world.objects.has(path))) {
+      return json({ code: "KR003", message: "sin subir" }, 400);
+    }
+    report = { id: `aviso-${++world.ids}`, author: user, clientRef: client_ref, kind: args.kind, paths: photo_paths };
+    world.reports.push(report);
     return json(report.id);
+  }
+  if (name === "discardOriginals") {
+    // Como en la base: solo los propios que ningún aviso usa.
+    const used = new Set(world.reports.flatMap((report) => report.paths));
+    const queued = JSON.parse(init.body).paths.filter(
+      (path) => path.startsWith(`${user}/`) && world.objects.has(path) && !used.has(path),
+    );
+    queued.forEach((path) => world.objects.delete(path));
+    return json(queued.length);
   }
   const ref = url.searchParams.get("client_ref").replace("eq.", "");
   const mine = world.reports.filter((r) => r.author === user && r.clientRef === ref);
@@ -313,13 +333,16 @@ export class Directory {
 }
 
 // --- expo-image-picker, expo-image-manipulator ---
-export const launchCameraAsync = async () => ({ assets: world.picked ? [{ uri: world.picked }] : null });
+export const launchCameraAsync = async (options) => {
+  world.options = options;
+  return { assets: world.picked ? [world.picked].flat().map((uri) => ({ uri })) : null };
+};
 export const launchImageLibraryAsync = launchCameraAsync;
 export const SaveFormat = { JPEG: "jpeg" };
 export const ImageManipulator = {
-  manipulate: () => ({
+  manipulate: (source) => ({
     renderAsync: async () => {
-      if (world.failRender) throw new Error("foto rota");
+      if (world.failRender || source.includes("rota")) throw new Error("foto rota");
       return {
         saveAsync: async () => {
           const uri = `file:///cache/procesada-${++world.ids}.jpg`;

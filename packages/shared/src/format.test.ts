@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDistance, formatTimeAgo } from "./format";
+import { dayInput, daysAgo, formatDistance, formatTimeAgo, maskDay, parseDay } from "./format";
 
 describe("formatDistance", () => {
   it.each([
@@ -35,4 +35,27 @@ describe("formatTimeAgo", () => {
   ])("hace %i minutos → %s", (minutes, text) => {
     expect(formatTimeAgo(new Date(now - minutes * 60_000).toISOString(), now)).toBe(text.replace("~", "\u00a0"));
   });
+});
+
+describe("fecha de la pérdida", () => {
+  const now = new Date(2026, 11, 23, 9, 30).getTime();
+
+  it("hoy es ahora; otro día, su mediodía", () => {
+    expect(daysAgo(0, now)).toBe(new Date(now).toISOString());
+    expect(daysAgo(7, now)).toBe(new Date(2026, 11, 16, 12).toISOString());
+  });
+
+  it("pone las barras al escribir", () => {
+    expect(["0", "091", "09122026", "09/12/20261"].map(maskDay)).toEqual(["0", "09/1", "09/12/2026", "09/12/2026"]);
+  });
+
+  it("acepta un día pasado y hoy antes del mediodía, sin pasarse de ahora", () => {
+    expect(parseDay("09/12/2026", now)).toBe(new Date(2026, 11, 9, 12).toISOString());
+    expect(parseDay("23/12/2026", now)).toBe(new Date(now).toISOString());
+    expect(dayInput(parseDay("09/12/2026", now)!)).toBe("09/12/2026");
+  });
+
+  it.each(["", "9/12/2026", "31/02/2026", "24/12/2026", "31/12/2019", "12/13/2026"])("rechaza %j", (input) =>
+    expect(parseDay(input, now)).toBeNull(),
+  );
 });

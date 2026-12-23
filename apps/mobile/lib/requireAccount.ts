@@ -10,7 +10,8 @@ export function useRequireAccount() {
   const router = useRouter();
   const account = useAccount();
   return () => {
-    if (account.status === "account") return true;
+    // Sin señal y con el token vencido la cuenta sigue ahí: se puede escribir y el aviso espera en la cola.
+    if (account.status === "account" || (account.status === "offline" && account.hadAccount)) return true;
     router.navigate("/entrar");
     return false;
   };

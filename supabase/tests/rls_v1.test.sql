@@ -48,7 +48,7 @@ select is((select count(*)::int from pg_class c where relnamespace = 'public'::r
 select is((select array_agg(proname::text order by proname) from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')),
   array['get_report', 'search_reports'], 'anon ejecuta solo search_reports y get_report');
 select is((select array_agg(proname::text order by proname) from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', oid, 'execute')),
-  array['contact_whatsapp', 'decide_match', 'get_report', 'publish_report', 'report_matches', 'respond_contact_request', 'search_reports'], 'authenticated ejecuta solo las 7 funciones públicas');
+  array['contact_whatsapp', 'decide_match', 'discard_originals', 'get_report', 'publish_report', 'report_matches', 'respond_contact_request', 'search_reports'], 'authenticated ejecuta solo las 8 funciones públicas');
 select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and prosecdef and not (coalesce(proconfig, '{}') @> array['search_path=""'])), 0, 'toda función security definer con search_path vacío');
 select ok(not has_schema_privilege('anon', 'private', 'usage') and has_schema_privilege('authenticated', 'private', 'usage'), 'private: sin USAGE para anon, con USAGE para authenticated (políticas)');
 select is((select count(*)::int from pg_proc where pronamespace = 'private'::regnamespace and has_function_privilege('anon', oid, 'execute')), 0, 'private: nada ejecutable por anon ni PUBLIC');

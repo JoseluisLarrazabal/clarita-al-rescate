@@ -25,6 +25,7 @@ Plan y porqués: [`../docs/plan-app-m2.md`](../docs/plan-app-m2.md). Tipos: `pac
 | `search_reports(center_lat, center_lng, radius_m, kinds?, max?, skip?, seen_since?)` | todos, sin sesión | avisos públicos |
 | `get_report(id)` | todos, sin sesión | un aviso público |
 | `publish_report(client_ref, kind, lat, lng, seen_at, photo_paths, …)` | con sesión (anónima: solo `sighted`) | id del aviso |
+| `discard_originals(paths)` | con sesión | cuántos originales propios y sin usar quedaron para borrar (al descartar un aviso a medio subir) |
 | `report_matches(report_id)` | autor del perdido | hasta 10 candidatos con `similarity` `high`/`medium`; tras un "No es", volver a llamar trae el siguiente |
 | `decide_match(match_id, is_same?)` | autor del perdido | `true` si cambió algo; sin `is_same` deshace. `is_same: true` da `false` si el candidato ya no está visible: volver a pedir la lista |
 | `respond_contact_request(request_id, accept)`, `contact_whatsapp(request_id)` | cuenta | ver `rls_v1` |

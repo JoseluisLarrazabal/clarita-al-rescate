@@ -1,4 +1,4 @@
-// Un avistamiento sin publicar a la vez: registro en AsyncStorage y foto en la carpeta de documentos.
+// Un aviso sin publicar a la vez: registro en AsyncStorage y fotos en la carpeta de documentos.
 // Nada de aquí se registra en consola: el registro lleva el punto exacto.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
@@ -7,7 +7,8 @@ import {
   parsePending,
   publishArgs,
   type Pending,
-  type SightingDraft,
+  type Queued,
+  type ReportDraft,
   type Step,
 } from "@clarita/shared";
 import { onlineManager } from "@tanstack/react-query";
@@ -17,7 +18,7 @@ import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
 import { discardTemp } from "./photo";
-import { ensureSession, renewOrDrop, sessionSettled, supabase, withTimeout } from "./supabase";
+import { ensureSession, isAccountToken, renewOrDrop, sessionSettled, supabase, withTimeout } from "./supabase";
 
 const KEY = "clarita.pendiente";
 const UPLOAD_MS = 60_000;
@@ -29,7 +30,7 @@ type State = {
   item: Pending | null;
   sending: boolean;
   /** Algo que pasó solo y la persona todavía no vio. "unconfirmed": quizá quedó publicado. */
-  notice: "sent" | "deleted" | "unconfirmed" | "lost" | null;
+  notice: "sent" | "sentLost" | "deleted" | "unconfirmed" | "lost" | null;
 };
 
 let state: State = { ready: false, item: null, sending: false, notice: null };
@@ -53,7 +54,7 @@ export const useOutbox = () =>
 
 const folder = () => new Directory(Paths.document, "pendiente");
 // Solo se guarda el nombre: en iOS la ruta de la app cambia al actualizarla.
-export const photoFile = (item: Pick<Pending, "photo">) => new File(folder(), item.photo);
+export const photoFile = (name: string) => new File(folder(), name);
 
 function remove(file: File | Directory) {
   try {
@@ -76,7 +77,10 @@ async function persist(item: Pending) {
   set({ item });
 }
 
-const update = (patch: Partial<Pending>) => inTurn(() => persist({ ...state.item!, ...patch }));
+const update = (patch: Partial<Queued>) => inTurn(() => persist({ ...state.item!, ...patch }));
+
+const setPhoto = (index: number, patch: Partial<Queued["photos"][number]>) =>
+  update({ photos: state.item!.photos.map((photo, i) => (i === index ? { ...photo, ...patch } : photo)) });
 
 // El registro y el aviso de lo que pasó cambian juntos: entre uno y otro no hay un estado vacío.
 async function forget(notice: State["notice"]) {
@@ -90,7 +94,7 @@ async function load() {
   // Sin registro, una foto en la carpeta es de un guardado que no terminó.
   if (raw === null) return remove(folder());
   const item = parsePending(raw);
-  if (item && (item.discarding || photoFile(item).exists)) set({ item });
+  if (item && (item.discarding || item.photos.every((photo) => photoFile(photo.file).exists))) set({ item });
   else await forget("lost");
 }
 
@@ -109,23 +113,33 @@ function loaded() {
     .finally(() => set({ ready: true })));
 }
 
+/** El usuario de la sesión de cuenta. Un perdido no crea sesiones: sin cuenta espera a que la persona entre. */
+async function accountId() {
+  const { data, error } = await supabase!.auth.getSession();
+  if (data.session && isAccountToken(data.session.access_token)) return data.session.user.id;
+  if (error && !data.session && !isDeadSession(error)) throw error;
+  throw { code: "KR002" };
+}
+
 async function deliver() {
   const client = supabase!;
-  const userId = await withTimeout(ensureSession);
-  // Sesión nueva o nombre gastado: ruta nueva.
-  if (!state.item!.path?.startsWith(`${userId}/`)) {
-    await update({ path: `${userId}/${randomUUID()}.jpg`, uploaded: false });
-  }
-  const item = state.item as Pending & { path: string };
+  const userId = await withTimeout(state.item!.kind === "lost" ? accountId : ensureSession);
 
-  if (!item.uploaded && !state.item!.discarding) {
-    const bytes = await photoFile(item).arrayBuffer();
+  // De a una y anotando cada subida: tras un corte solo suben las que faltan.
+  for (let index = 0; index < state.item!.photos.length && !state.item!.discarding; index++) {
+    // Sesión nueva o nombre gastado: ruta nueva.
+    if (!state.item!.photos[index]!.path?.startsWith(`${userId}/`)) {
+      await setPhoto(index, { path: `${userId}/${randomUUID()}.jpg`, uploaded: false });
+    }
+    const photo = state.item!.photos[index]!;
+    if (photo.uploaded || state.item!.discarding) continue;
+    const bytes = await photoFile(photo.file).arrayBuffer();
     const { error } = await withTimeout(
-      () => client.storage.from("originals").upload(item.path, bytes, { contentType: "image/jpeg" }),
+      () => client.storage.from("originals").upload(photo.path!, bytes, { contentType: "image/jpeg" }),
       UPLOAD_MS,
     );
     if (error && nextStep(error) !== "exists") throw error;
-    await update({ uploaded: true });
+    await setPhoto(index, { uploaded: true });
   }
 
   const tried = state.item!.publishTried;
@@ -133,7 +147,7 @@ async function deliver() {
   // Descartado mientras se subía: no se publica.
   if (state.item!.discarding) return void (await update({ publishTried: tried }));
   const { data, error, status } = await withTimeout((signal) =>
-    client.rpc("publish_report", publishArgs(item)).abortSignal(signal),
+    client.rpc("publish_report", publishArgs(state.item!)).abortSignal(signal),
   );
   // Solo el id confirma: un 204 o un 200 vacío (un intermediario) no dicen que se guardó.
   if (!error && typeof data === "string" && data) return;
@@ -147,7 +161,10 @@ async function recover(step: Step) {
   // "newSession" también renueva primero: bad_jwt no dice que la sesión haya muerto. Si nace otra
   // identidad, deliver pone la ruta nueva.
   if (step === "refresh" || step === "newSession") await withTimeout(renewOrDrop);
-  else if (step === "reupload") await update({ path: null, uploaded: false });
+  // No se sabe cuál falló: todas con nombre nuevo.
+  else if (step === "reupload") {
+    await update({ photos: state.item!.photos.map((photo) => ({ ...photo, path: null, uploaded: false })) });
+  }
   else return false;
   return true;
 }
@@ -161,36 +178,47 @@ async function publishPending() {
         // Descartado mientras se enviaba: no se da por terminado, lo borra `attempt`.
         if (state.item!.discarding) return;
         sent = state.item;
-        await forget("sent");
+        await forget(sent!.kind === "lost" ? "sentLost" : "sent");
       });
     } catch (error) {
       if (state.item!.discarding) return;
       const step = nextStep(error);
       if (tries < 2 && (await recover(step).catch(() => false))) continue;
-      await update({ problem: step === "quota" ? "quota" : step === "fix" || step === "reupload" ? "fix" : "later" });
+      const problem = step === "quota" || step === "account" ? step : step === "fix" || step === "reupload" ? "fix" : "later";
+      await update({ problem });
       return;
     }
   }
 }
 
-/** Termina un descarte. Si ya se llamó a publish_report, primero borra allá; si falla, queda marcado. */
+/**
+ * Termina un descarte. Borra allá el aviso si se llegó a llamar a publish_report, y pide borrar las fotos
+ * subidas que ningún aviso usa; si falla, queda marcado. Sin sesión, la limpieza de 24 h las borra.
+ */
 async function finishDiscard() {
   const item = state.item!;
+  const paths = item.photos.flatMap((photo) => photo.path ?? []);
   let notice: State["notice"] = null;
-  if (item.publishTried && supabase) {
+  if ((item.publishTried || item.photos.some((photo) => photo.uploaded)) && supabase) {
     const client = supabase;
     const { data, error } = await withTimeout(() => client.auth.getSession());
     if (error && !isDeadSession(error)) throw error;
     const userId = data.session?.user.id;
     if (userId) {
-      const deletion = await withTimeout((signal) =>
-        client.from("reports").delete().eq("client_ref", item.clientRef).select("id").abortSignal(signal),
-      );
-      if (deletion.error) throw deletion.error;
-      if (deletion.data.length > 0) notice = "deleted";
+      if (item.publishTried) {
+        const deletion = await withTimeout((signal) =>
+          client.from("reports").delete().eq("client_ref", item.clientRef).select("id").abortSignal(signal),
+        );
+        if (deletion.error) throw deletion.error;
+        if (deletion.data.length > 0) notice = "deleted";
+      }
+      const queued = await withTimeout((signal) => client.rpc("discard_originals", { paths }).abortSignal(signal));
+      if (queued.error) throw { code: queued.error.code, status: queued.status };
     }
     // Se intentó con otra identidad: desde aquí no se puede saber ni borrar.
-    if (!notice && (!userId || (item.path && !item.path.startsWith(`${userId}/`)))) notice = "unconfirmed";
+    if (item.publishTried && !notice && (!userId || paths.some((path) => !path.startsWith(`${userId}/`)))) {
+      notice = "unconfirmed";
+    }
   }
   await inTurn(() => forget(notice));
 }
@@ -221,9 +249,11 @@ function exclusive(work: () => Promise<void>) {
 
 /**
  * Para cambiar de identidad: espera a que la cola quede quieta y no deja enviar mientras dura `work`,
- * que recibe si hay un aviso sin enviar (null: no se pudo leer el disco).
+ * que recibe si hay un aviso sin enviar (null: no se pudo leer el disco) y si ese aviso exige cuenta.
  */
-export async function withQueueIdle<T>(work: (pending: boolean | null) => Promise<T>): Promise<T> {
+export async function withQueueIdle<T>(
+  work: (pending: boolean | null, needsAccount: boolean) => Promise<T>,
+): Promise<T> {
   const read = await loaded();
   while (running) await running.catch(() => {});
   const job = (async () => {
@@ -232,7 +262,7 @@ export async function withQueueIdle<T>(work: (pending: boolean | null) => Promis
       // No es falta de señal: el "timeout" de `work` sí lo es y tiene que llegar tal cual.
       throw new Error("la cola sigue ocupada");
     });
-    return work(read ? state.item !== null : null);
+    return work(read ? state.item !== null : null, state.item?.kind === "lost");
   })();
   running = job;
   try {
@@ -257,40 +287,47 @@ export async function send(manual = false) {
  * Guarda en disco y recién después intenta enviar. `correcting` es el client_ref del pendiente que se
  * corrige. false: hay otro pendiente y no se toca.
  */
-export async function enqueue(draft: SightingDraft, photoUri: string, correcting?: string) {
+export async function enqueue(draft: ReportDraft, photoUris: string[], correcting?: string) {
   if (!(await loaded())) throw new Error("no se pudo leer la cola");
   await running?.catch(() => {});
   const queued = await inTurn(async () => {
     const previous = state.item;
-    if (previous && (previous.clientRef !== correcting || previous.discarding)) return false;
+    if (previous && (previous.clientRef !== correcting || previous.discarding || previous.kind !== draft.kind)) {
+      return false;
+    }
     const clientRef = correcting ?? randomUUID();
-    const keeps = !!previous && photoUri === photoFile(previous).uri;
-    const photo = keeps ? previous.photo : `${randomUUID()}.jpg`;
-    const target = photoFile({ photo });
     if (!previous) {
       remove(folder());
       folder().create({ intermediates: true });
     }
-    // Hasta que el registro nuevo esté escrito, la foto anterior y la temporal siguen donde estaban.
+    const copies: File[] = [];
+    const photos: Queued["photos"] = [];
+    // Hasta que el registro nuevo esté escrito, las fotos anteriores y las temporales siguen donde estaban.
     try {
-      if (!keeps) await new File(photoUri).copy(target);
+      for (const uri of photoUris) {
+        let file = previous?.photos.find((photo) => photoFile(photo.file).uri === uri)?.file;
+        if (!file) {
+          file = `${randomUUID()}.jpg`;
+          copies.push(photoFile(file));
+          await new File(uri).copy(photoFile(file));
+        }
+        photos.push({ file, path: null, uploaded: false });
+      }
       await persist({
         ...draft,
         clientRef,
-        photo,
-        path: null,
-        uploaded: false,
+        photos,
         publishTried: previous?.publishTried ?? false,
         discarding: false,
         problem: null,
       });
     } catch (error) {
-      if (!keeps) remove(target);
+      copies.forEach(remove);
       throw error;
     }
-    if (!keeps) {
-      discardTemp(photoUri);
-      if (previous) remove(photoFile(previous));
+    photoUris.forEach(discardTemp);
+    for (const old of previous?.photos ?? []) {
+      if (!photos.some((photo) => photo.file === old.file)) remove(photoFile(old.file));
     }
     set({ notice: null });
     return true;

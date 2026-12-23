@@ -249,6 +249,9 @@ isOneToOne: true
 "decide_match":
 { Args: { "is_same"?: boolean,"match_id": string }; Returns: boolean
                            },
+"discard_originals":
+{ Args: { "paths": (string)[] }; Returns: number
+                           },
 "get_report":
 { Args: { "id": string }; Returns: {
               "breed_guess": string,"colors": (Database["public"]['Enums']["dog_color"])[],"description": string,"has_collar": boolean,"id": string,"kind": Database["public"]['Enums']["report_kind"],"lat": number,"lng": number,"name": string,"photo_paths": (string)[],"published_at": string,"seen_at": string,"sex": Database["public"]['Enums']["dog_sex"],"size": Database["public"]['Enums']["dog_size"],"verification_question": string

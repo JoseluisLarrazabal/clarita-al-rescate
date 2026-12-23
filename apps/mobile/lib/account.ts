@@ -22,10 +22,12 @@ import {
 
 export type Account =
   /**
-   * "offline": hay una sesión guardada que ahora no se puede renovar; no se sabe de quién es.
+   * "offline": hay una sesión guardada que ahora no se puede renovar; `hadAccount` dice si era de cuenta.
    * "closed": había una cuenta y la sesión se cerró sin que la persona lo pidiera.
    */
-  { status: "loading" | "offline" | "guest" | "closed" } | { status: "account"; id: string; email: string };
+  | { status: "loading" | "guest" | "closed" }
+  | { status: "offline"; hadAccount: boolean }
+  | { status: "account"; id: string; email: string };
 
 let account: Account = { status: "loading" };
 const listeners = new Set<() => void>();
@@ -44,9 +46,10 @@ const fromSession = (session: Session): Account =>
 export async function readAccount() {
   if (!supabase) return set({ status: "guest" });
   const { data, error } = await supabase.auth.getSession();
-  if (data.session) set(fromSession(data.session));
-  else if (error && !isDeadSession(error)) set({ status: "offline" });
-  else set({ status: (await hadAccount().catch(() => false)) ? "closed" : "guest" });
+  if (data.session) return set(fromSession(data.session));
+  const had = await hadAccount().catch(() => false);
+  if (error && !isDeadSession(error)) set({ status: "offline", hadAccount: had });
+  else set({ status: had ? "closed" : "guest" });
 }
 
 supabase?.auth.onAuthStateChange((event, session) => {
@@ -196,14 +199,15 @@ async function verify(request: CodeRequest, token: string) {
  * "pending": hay un aviso sin enviar y verificar cambiaría de usuario.
  */
 export async function verifyCode(request: CodeRequest, token: string): Promise<"ok" | "changed" | "pending"> {
-  const work = async (pending: boolean | null) => {
+  const work = async (pending: boolean | null, needsAccount: boolean) => {
     const session = await currentSession();
     if ((session?.user.id ?? null) !== request.from) {
       await forgetRequest();
       return "changed" as const;
     }
-    // Sumar el correo no cambia el id; sin sesión no hay identidad que perder.
-    if (pending !== false && request.kind === "signin" && session) {
+    // Sumar el correo no cambia el id; sin sesión no hay identidad que perder. Un perdido en cola no salió
+    // con la anónima: justo está esperando la cuenta.
+    if (pending !== false && !needsAccount && request.kind === "signin" && session) {
       if (pending === null) throw UNREADABLE;
       return "pending" as const;
     }

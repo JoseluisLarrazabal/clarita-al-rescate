@@ -34,5 +34,6 @@ En cada uno: el orden de lectura sigue el orden visual, el foco entra en la hoja
 | Cerca y detalle (#24) | Hecho, salvo 9 en dispositivo | Pendiente |
 | "Vi un perrito" | Hecho, salvo 9 en dispositivo | Pendiente |
 | Entrar, perfil y cuenta en "Mis avisos" | Hecho, salvo 9 en dispositivo | Pendiente |
+| "Perdí a mi perrito" | Hecho, salvo 9 en dispositivo | Pendiente |
 
 **No verificado:** TalkBack y VoiceOver reales, en ninguna pantalla. No hay teléfono conectado a esta máquina; en el emulador solo se revisó el árbol de accesibilidad.

@@ -14,17 +14,19 @@ import { useAnnounce } from "./useAnnounce";
 
 const notices = {
   sent: textos.publicado,
+  sentLost: textos.publicadoPerdido,
   deleted: textos.borradoPublicado,
   unconfirmed: textos.borradoSinConfirmar,
   lost: textos.perdido,
 };
 
 export function GuestSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { item } = useOutbox();
   return (
     <ConfirmSheet
       visible={visible}
       title={textos.seguirSinCuentaTitulo}
-      message={textos.seguirSinCuentaDetalle}
+      message={item?.kind === "lost" ? textos.seguirSinCuentaPerdidoDetalle : textos.seguirSinCuentaDetalle}
       confirmLabel={textos.seguirSinCuenta}
       onCancel={onClose}
       onConfirm={() => {
@@ -36,14 +38,17 @@ export function GuestSheet({ visible, onClose }: { visible: boolean; onClose: ()
 }
 
 /** El aviso sin enviar, o lo que le pasó al último. Sin nada que contar, no pinta nada. */
-export function OutboxCard({ onFix, closable = true }: { onFix: () => void; closable?: boolean }) {
+export function OutboxCard({ onFix, closable = true }: { onFix?: () => void; closable?: boolean }) {
   const { item, sending, notice } = useOutbox();
   const online = useOnline();
   const router = useRouter();
   const account = useAccount();
   const [leaving, setLeaving] = useState(false);
-  // La sesión de la cuenta se cerró: el aviso espera a que entre de nuevo.
-  const closed = !!item && !item.discarding && !sending && account.status === "closed";
+  // Un perdido no sale sin cuenta, se haya cerrado sola o se haya seguido sin ella: no hay "sin cuenta".
+  const lostWaits =
+    !!item && !item.discarding && item.kind === "lost" && (account.status === "closed" || account.status === "guest");
+  // La sesión de la cuenta se cerró: el avistamiento espera a que entre de nuevo, o a seguir sin ella.
+  const closed = !!item && !item.discarding && !lostWaits && !sending && account.status === "closed";
   // El client_ref que se quiere descartar: el envío puede terminar con la hoja abierta.
   const [asking, setAsking] = useState<string | null>(null);
   // Se recuerda para que el texto de la hoja no cambie si el registro desaparece mientras tanto.
@@ -57,6 +62,10 @@ export function OutboxCard({ onFix, closable = true }: { onFix: () => void; clos
         : online
           ? textos.borradoPendiente
           : textos.borradoSinSenal
+      : lostWaits
+        ? account.status === "closed"
+          ? textos.sesionCerrada
+          : textos.perdidoSinCuenta
       : sending
         ? textos.enviando
         : closed
@@ -87,19 +96,32 @@ export function OutboxCard({ onFix, closable = true }: { onFix: () => void; clos
         <Icon color={color.primary} size={24} strokeWidth={2} />
         <Text className="flex-1 font-text-semibold text-body text-ink">{message}</Text>
       </View>
+      {!item && notice === "sentLost" ? (
+        <Text className="font-text text-body text-ink">{textos.antiEstafa}</Text>
+      ) : null}
       {!item ? (
         closable && <Button variant="secondary" label="Entendido" onPress={dismissNotice} />
-      ) : sending ? null : item.discarding ? (
+      ) : sending && !lostWaits ? null : item.discarding ? (
         <Button variant="secondary" label={textos.reintentar} onPress={() => void send()} />
       ) : (
         <View className="gap-2">
-          {closed ? (
+          {closed || lostWaits ? (
             <>
-              <Button variant="secondary" label={textos.entrarDeNuevo} onPress={() => router.navigate("/entrar")} />
-              <Button variant="secondary" label={textos.seguirSinCuenta} onPress={() => setLeaving(true)} />
+              <Button
+                variant="secondary"
+                label={account.status === "closed" ? textos.entrarDeNuevo : textos.entrarConCorreo}
+                onPress={() => router.navigate("/entrar")}
+              />
+              {closed ? (
+                <Button variant="secondary" label={textos.seguirSinCuenta} onPress={() => setLeaving(true)} />
+              ) : null}
             </>
           ) : item.problem === "fix" ? (
-            <Button variant="secondary" label="Corregir" onPress={onFix} />
+            <Button
+              variant="secondary"
+              label="Corregir"
+              onPress={onFix ?? (() => router.navigate(item.kind === "lost" ? "/perdi" : "/vi"))}
+            />
           ) : (
             <Button variant="secondary" label="Enviar ahora" onPress={() => void send(true)} />
           )}

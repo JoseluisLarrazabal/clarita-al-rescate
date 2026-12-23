@@ -11,6 +11,7 @@ import { useFonts } from "expo-font";
 import { DefaultTheme, SplashScreen, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { Text } from "react-native";
 
 import { CenterProvider } from "../lib/center";
 import { queryClient } from "../lib/query";
@@ -81,6 +82,23 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="a/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="vi" options={{ title: textos.viUnPerrito }} />
+            <Stack.Screen
+              name="perdi"
+              options={{
+                title: textos.perdi,
+                // La barra no crece en alto: sin tope, con la letra al 200 % este título se corta.
+                headerTitle: ({ children }) => (
+                  <Text
+                    accessibilityRole="header"
+                    maxFontSizeMultiplier={1.5}
+                    className="font-display text-ink"
+                    style={{ fontSize: 20 }}
+                  >
+                    {children}
+                  </Text>
+                ),
+              }}
+            />
             <Stack.Screen name="entrar" options={{ title: textos.entrar }} />
             <Stack.Screen name="perfil" options={{ title: "Tu perfil" }} />
             <Stack.Screen name="+not-found" options={{ title: "" }} />

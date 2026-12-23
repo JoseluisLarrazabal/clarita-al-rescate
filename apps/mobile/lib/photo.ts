@@ -4,24 +4,41 @@ import * as ImagePicker from "expo-image-picker";
 
 const MAX_SIDE = 1600;
 
-/** null si la persona cerró la cámara o la galería sin elegir. El permiso de cámara se pide antes. */
-export async function pickPhoto(from: "camera" | "library"): Promise<string | null> {
-  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 1 };
+/**
+ * Hasta `max` fotos, en el orden elegido; vacío si se cerró la cámara o la galería sin elegir. El permiso
+ * de cámara se pide antes. Lanza si ninguna se pudo usar; `failed`: algunas sí y otras no.
+ */
+export async function pickPhotos(from: "camera" | "library", max = 1): Promise<{ uris: string[]; failed: boolean }> {
+  const options: ImagePicker.ImagePickerOptions = {
+    mediaTypes: ["images"],
+    quality: 1,
+    ...(from === "library" && max > 1
+      ? { allowsMultipleSelection: true, selectionLimit: max, orderedSelection: true }
+      : {}),
+  };
   const result =
     from === "camera"
       ? await ImagePicker.launchCameraAsync(options)
       : await ImagePicker.launchImageLibraryAsync(options);
-  const source = result.assets?.[0]?.uri;
-  if (!source) return null;
 
-  try {
-    // Se vuelve a codificar desde los píxeles: el archivo que sale no lleva EXIF ni GPS.
-    const image = await ImageManipulator.manipulate(source, { maxWidth: MAX_SIDE, maxHeight: MAX_SIDE }).renderAsync();
-    return (await image.saveAsync({ compress: 0.8, format: SaveFormat.JPEG })).uri;
-  } finally {
-    // La copia del selector todavía tiene el EXIF: se borra también si el procesado falla.
-    discardTemp(source);
+  const uris: string[] = [];
+  let failure: unknown;
+  // De a una: decodificar varias fotos grandes a la vez puede dejar sin memoria a un teléfono chico.
+  for (const [index, { uri: source }] of (result.assets ?? []).entries()) {
+    try {
+      if (index >= max) continue;
+      // Se vuelve a codificar desde los píxeles: el archivo que sale no lleva EXIF ni GPS.
+      const image = await ImageManipulator.manipulate(source, { maxWidth: MAX_SIDE, maxHeight: MAX_SIDE }).renderAsync();
+      uris.push((await image.saveAsync({ compress: 0.8, format: SaveFormat.JPEG })).uri);
+    } catch (error) {
+      failure = error;
+    } finally {
+      // La copia del selector todavía tiene el EXIF: se borra también si el procesado falla.
+      discardTemp(source);
+    }
   }
+  if (failure && !uris.length) throw failure;
+  return { uris, failed: !!failure };
 }
 
 /** Borra una copia temporal (la del selector todavía tiene el EXIF). Solo dentro de la caché de la app. */
