@@ -8,24 +8,29 @@ export type LocateProblem = "denied" | "blocked" | "off" | "failed";
 
 const TIMEOUT_MS = 15_000;
 
-async function locate(): Promise<Location.LocationObjectCoords | LocateProblem> {
+// Para buscar alcanza una posición de hace un rato y gruesa.
+const ROUGH: Location.LocationLastKnownOptions = { maxAge: 2 * 60_000, requiredAccuracy: 500 };
+/** Para publicar: se guarda como el punto donde se vio al perro y no se puede retocar. */
+export const EXACT: Location.LocationLastKnownOptions = { maxAge: 15_000, requiredAccuracy: 50 };
+
+async function locate(recent: Location.LocationLastKnownOptions): Promise<Location.LocationObjectCoords | LocateProblem> {
   let permission = await Location.getForegroundPermissionsAsync();
   if (!permission.granted && permission.canAskAgain) permission = await Location.requestForegroundPermissionsAsync();
   if (!permission.granted) return permission.canAskAgain ? "denied" : "blocked";
   if (!(await Location.hasServicesEnabledAsync())) return "off";
-  return readPosition();
+  return readPosition(recent);
 }
 
 // Para releer sin molestar: sin permiso o con la ubicación apagada no hace nada.
 async function locateQuietly() {
   const permission = await Location.getForegroundPermissionsAsync();
   if (!permission.granted || !(await Location.hasServicesEnabledAsync())) return null;
-  return readPosition();
+  return readPosition(ROUGH);
 }
 
-async function readPosition(): Promise<Location.LocationObjectCoords> {
+async function readPosition(recent: Location.LocationLastKnownOptions): Promise<Location.LocationObjectCoords> {
   // Una posición reciente sirve y evita esperar al GPS.
-  const last = await Location.getLastKnownPositionAsync({ maxAge: 2 * 60_000, requiredAccuracy: 500 });
+  const last = await Location.getLastKnownPositionAsync(recent);
   if (last) return last.coords;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -44,7 +49,7 @@ async function readPosition(): Promise<Location.LocationObjectCoords> {
 }
 
 /** La ubicación se pide solo al llamar a `run`, nunca al abrir la pantalla. */
-export function useLocate(onFound: (coords: Location.LocationObjectCoords) => void) {
+export function useLocate(onFound: (coords: Location.LocationObjectCoords) => void, recent = ROUGH) {
   const [locating, setLocating] = useState(false);
   const [problem, setProblem] = useState<LocateProblem | null>(null);
 
@@ -56,7 +61,7 @@ export function useLocate(onFound: (coords: Location.LocationObjectCoords) => vo
     const isLatest = requests.start();
     setLocating(true);
     setProblem(null);
-    const result = await locate().catch(() => "failed" as const);
+    const result = await locate(recent).catch(() => "failed" as const);
     if (!isLatest()) return false;
     setLocating(false);
     if (typeof result === "string") setProblem(result);

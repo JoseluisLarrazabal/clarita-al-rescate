@@ -14,11 +14,14 @@ export async function pickPhoto(from: "camera" | "library"): Promise<string | nu
   const source = result.assets?.[0]?.uri;
   if (!source) return null;
 
-  // Se vuelve a codificar desde los píxeles: el archivo que sale no lleva EXIF ni GPS.
-  const image = await ImageManipulator.manipulate(source, { maxWidth: MAX_SIDE, maxHeight: MAX_SIDE }).renderAsync();
-  const saved = await image.saveAsync({ compress: 0.8, format: SaveFormat.JPEG });
-  discardTemp(source);
-  return saved.uri;
+  try {
+    // Se vuelve a codificar desde los píxeles: el archivo que sale no lleva EXIF ni GPS.
+    const image = await ImageManipulator.manipulate(source, { maxWidth: MAX_SIDE, maxHeight: MAX_SIDE }).renderAsync();
+    return (await image.saveAsync({ compress: 0.8, format: SaveFormat.JPEG })).uri;
+  } finally {
+    // La copia del selector todavía tiene el EXIF: se borra también si el procesado falla.
+    discardTemp(source);
+  }
 }
 
 /** Borra una copia temporal (la del selector todavía tiene el EXIF). Solo dentro de la caché de la app. */

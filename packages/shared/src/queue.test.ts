@@ -4,6 +4,7 @@ import { isDeadSession, nextStep, parsePending, publishArgs, type Pending, type 
 
 const item: Pending = {
   clientRef: "c1a41a00-0000-4000-8000-000000000001",
+  photo: "f0f0f0f0-0000-4000-8000-000000000001.jpg",
   lat: -17.3936512,
   lng: -66.1569123,
   zoneId: null,
@@ -16,6 +17,7 @@ const item: Pending = {
   path: null,
   uploaded: false,
   publishTried: false,
+  discarding: false,
   problem: null,
 };
 

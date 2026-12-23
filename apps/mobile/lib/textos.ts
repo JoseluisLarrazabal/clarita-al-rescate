@@ -34,7 +34,13 @@ export const textos = {
   salirSinCambios: "¿Salir sin guardar los cambios?",
   salirSinCambiosDetalle: "Tu aviso queda como estaba.",
   descartarTitulo: "¿Descartar este aviso?",
-  descartarDetalle: "Se borra la foto y no se publica.",
+  descartarDetalle: "Se borra de tu teléfono y no se publica.",
+  descartarIntentadoDetalle: "Se borra de tu teléfono. Si ya se había publicado, intentamos borrarlo también.",
+  descartando: "Descartando…",
+  borradoSinSenal: "Lo borraremos cuando abras la app con señal.",
+  borradoPendiente: "Todavía no pudimos borrarlo. Lo volvemos a intentar cuando abras la app.",
+  borradoSinConfirmar:
+    "Lo borramos de tu teléfono. Si ya se había publicado con tu sesión anterior, no podemos borrarlo.",
   enviando: "Enviando tu aviso…",
   publicado: "Listo. Se verá en unos 45 minutos: esperamos un rato para cuidar al perrito.",
   sinEnviar: "Tienes un aviso sin enviar.",
@@ -45,7 +51,6 @@ export const textos = {
   enColaCorregir: "No pudimos publicar tu aviso. Revisa los datos y vuelve a publicarlo, o descártalo.",
   unoALaVez: "Primero envía o descarta este aviso: se guarda uno a la vez.",
   borradoPublicado: "Ese aviso ya se había publicado. Lo borramos.",
-  noSeConfirmo: "No pudimos confirmar si ya se publicó, así que lo conservamos. Vuelve a intentar con señal.",
   perdido: "No pudimos recuperar el aviso que quedó sin enviar. Créalo de nuevo.",
   sinConfigurar: "Falta configurar EXPO_PUBLIC_SUPABASE_URL y EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY en apps/mobile/.env.",
 };

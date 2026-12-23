@@ -2,6 +2,7 @@
 // Nada de aquí se registra en consola: el registro lleva el punto exacto.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
+  isDeadSession,
   nextStep,
   parsePending,
   publishArgs,
@@ -26,12 +27,14 @@ type State = {
   ready: boolean;
   item: Pending | null;
   sending: boolean;
-  /** Algo que pasó solo y la persona todavía no vio. */
-  notice: "sent" | "deleted" | "lost" | null;
+  /** Algo que pasó solo y la persona todavía no vio. "unconfirmed": quizá quedó publicado. */
+  notice: "sent" | "deleted" | "unconfirmed" | "lost" | null;
 };
 
 let state: State = { ready: false, item: null, sending: false, notice: null };
 const listeners = new Set<() => void>();
+// Lo último enviado: si se confirma "Descartar" con la hoja abierta desde antes, hay que borrarlo allá.
+let sent: Pending | null = null;
 
 function set(patch: Partial<State>) {
   state = { ...state, ...patch };
@@ -49,37 +52,61 @@ export const useOutbox = () =>
 
 const folder = () => new Directory(Paths.document, "pendiente");
 // Solo se guarda el nombre: en iOS la ruta de la app cambia al actualizarla.
-export const photoFile = (item: Pick<Pending, "clientRef">) => new File(folder(), `${item.clientRef}.jpg`);
+export const photoFile = (item: Pick<Pending, "photo">) => new File(folder(), item.photo);
 
-async function save(item: Pending) {
+function remove(file: File | Directory) {
+  try {
+    if (file.exists) file.delete();
+  } catch {
+    // Queda suelta hasta que se vacíe la carpeta.
+  }
+}
+
+// Las escrituras del registro van en fila: cada una parte de lo que dejó la anterior y ninguna pisa a otra.
+let writing: Promise<unknown> = Promise.resolve();
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const job = writing.then(work);
+  writing = job.catch(() => {});
+  return job;
+}
+
+async function persist(item: Pending) {
   await AsyncStorage.setItem(KEY, JSON.stringify(item));
   set({ item });
 }
 
-const update = (patch: Partial<Pending>) => save({ ...state.item!, ...patch });
+const update = (patch: Partial<Pending>) => inTurn(() => persist({ ...state.item!, ...patch }));
 
 // El registro y el aviso de lo que pasó cambian juntos: entre uno y otro no hay un estado vacío.
-async function clear(notice: State["notice"] = null) {
+async function forget(notice: State["notice"]) {
   await AsyncStorage.removeItem(KEY);
   set({ item: null, notice });
-  try {
-    if (folder().exists) folder().delete();
-  } catch {
-    // Queda una foto suelta hasta el próximo aviso, que vacía la carpeta.
-  }
+  remove(folder());
 }
 
 async function load() {
   const raw = await AsyncStorage.getItem(KEY);
-  if (raw === null) return;
+  // Sin registro, una foto en la carpeta es de un guardado que no terminó.
+  if (raw === null) return remove(folder());
   const item = parsePending(raw);
-  if (item && photoFile(item).exists) set({ item });
-  else await clear("lost");
+  if (item && (item.discarding || photoFile(item).exists)) set({ item });
+  else await forget("lost");
 }
 
-const loaded = load()
-  .catch(() => {})
-  .finally(() => set({ ready: true }));
+let reading: Promise<boolean> | null = null;
+
+/** false: no se pudo leer el disco. Mientras tanto no se envía ni se guarda nada encima. */
+function loaded() {
+  return (reading ??= load()
+    .then(
+      () => true,
+      () => {
+        reading = null;
+        return false;
+      },
+    )
+    .finally(() => set({ ready: true })));
+}
 
 // El tope cubre hasta tener la respuesta entera. Lo que siga en vuelo no hace daño: la ruta y el
 // client_ref son los mismos en el reintento.
@@ -110,7 +137,7 @@ async function deliver() {
   }
   const item = state.item as Pending & { path: string };
 
-  if (!item.uploaded) {
+  if (!item.uploaded && !state.item!.discarding) {
     const bytes = await photoFile(item).arrayBuffer();
     const { error } = await withTimeout(
       () => client.storage.from("originals").upload(item.path, bytes, { contentType: "image/jpeg" }),
@@ -120,14 +147,18 @@ async function deliver() {
     await update({ uploaded: true });
   }
 
+  const tried = state.item!.publishTried;
   await update({ publishTried: true });
-  const { error, status } = await withTimeout((signal) =>
+  // Descartado mientras se subía: no se publica.
+  if (state.item!.discarding) return void (await update({ publishTried: tried }));
+  const { data, error, status } = await withTimeout((signal) =>
     client.rpc("publish_report", publishArgs(item)).abortSignal(signal),
   );
-  if (!error) return;
+  // Solo el id confirma: un 204 o un 200 vacío (un intermediario) no dicen que se guardó.
+  if (!error && typeof data === "string" && data) return;
   // La función mira primero el client_ref: si contesta con un error propio, el aviso no existe.
-  if (/^(KR|22|0A)/.test(error.code)) await update({ publishTried: false });
-  throw { code: error.code, status };
+  if (error && /^(KR|22|0A)/.test(error.code)) await update({ publishTried: false });
+  throw { code: error?.code, status };
 }
 
 // Qué rehacer antes del segundo intento; los demás errores esperan al próximo envío.
@@ -143,14 +174,19 @@ async function recover(step: Step) {
   return true;
 }
 
-async function attempt() {
+async function publishPending() {
   // Dos intentos como mucho: así un error que no se arregla no entra en bucle.
   for (let tries = 1; ; tries++) {
     try {
       await deliver();
-      await clear("sent");
-      return;
+      return await inTurn(async () => {
+        // Descartado mientras se enviaba: no se da por terminado, lo borra `attempt`.
+        if (state.item!.discarding) return;
+        sent = state.item;
+        await forget("sent");
+      });
     } catch (error) {
+      if (state.item!.discarding) return;
       const step = nextStep(error);
       if (tries < 2 && (await recover(step).catch(() => false))) continue;
       await update({ problem: step === "quota" ? "quota" : step === "fix" || step === "reupload" ? "fix" : "later" });
@@ -159,10 +195,37 @@ async function attempt() {
   }
 }
 
+/** Termina un descarte. Si ya se llamó a publish_report, primero borra allá; si falla, queda marcado. */
+async function finishDiscard() {
+  const item = state.item!;
+  let notice: State["notice"] = null;
+  if (item.publishTried && supabase) {
+    const client = supabase;
+    const { data, error } = await withTimeout(() => client.auth.getSession());
+    if (error && !isDeadSession(error)) throw error;
+    const userId = data.session?.user.id;
+    if (userId) {
+      const deletion = await withTimeout((signal) =>
+        client.from("reports").delete().eq("client_ref", item.clientRef).select("id").abortSignal(signal),
+      );
+      if (deletion.error) throw deletion.error;
+      if (deletion.data.length > 0) notice = "deleted";
+    }
+    // Se intentó con otra identidad: desde aquí no se puede saber ni borrar.
+    if (!notice && (!userId || (item.path && !item.path.startsWith(`${userId}/`)))) notice = "unconfirmed";
+  }
+  await inTurn(() => forget(notice));
+}
+
+async function attempt() {
+  if (!state.item!.discarding) await publishPending();
+  if (state.item?.discarding) await finishDiscard();
+}
+
 let running: Promise<unknown> | null = null;
 
-// Un solo trabajo sobre la cola a la vez: enviar y descartar no se pisan.
-function exclusive<T>(work: () => Promise<T>): Promise<T> {
+// Un solo trabajo sobre la cola a la vez.
+function exclusive(work: () => Promise<void>) {
   set({ sending: true });
   const job = work().finally(() => {
     running = null;
@@ -174,68 +237,76 @@ function exclusive<T>(work: () => Promise<T>): Promise<T> {
 
 /** `manual` también reintenta lo que espera corrección. */
 export async function send(manual = false) {
-  await loaded;
+  if (!(await loaded())) return;
   if (running) return void (await running.catch(() => {}));
-  if (!supabase || !state.item || (state.item.problem === "fix" && !manual)) return;
+  const item = state.item;
+  if (!item || (!item.discarding && (!supabase || (item.problem === "fix" && !manual)))) return;
   // Si ni siquiera se puede escribir en disco, queda como estaba y se reintenta después.
   await exclusive(attempt).catch(() => {});
 }
 
-/** Guarda en disco y recién después intenta enviar. Con un pendiente, lo reemplaza (corrección). */
-export async function enqueue(draft: SightingDraft, photoUri: string) {
-  await loaded;
+/**
+ * Guarda en disco y recién después intenta enviar. `correcting` es el client_ref del pendiente que se
+ * corrige. false: hay otro pendiente y no se toca.
+ */
+export async function enqueue(draft: SightingDraft, photoUri: string, correcting?: string) {
+  if (!(await loaded())) throw new Error("no se pudo leer la cola");
   await running?.catch(() => {});
-  const previous = state.item;
-  const clientRef = previous?.clientRef ?? randomUUID();
-  const target = photoFile({ clientRef });
-
-  if (!previous) {
-    if (folder().exists) folder().delete();
-    folder().create({ intermediates: true });
-  }
-  if (photoUri !== target.uri) {
-    await new File(photoUri).copy(target, { overwrite: true });
-    discardTemp(photoUri);
-  }
-  await save({
-    ...draft,
-    clientRef,
-    path: null,
-    uploaded: false,
-    publishTried: previous?.publishTried ?? false,
-    problem: null,
+  const queued = await inTurn(async () => {
+    const previous = state.item;
+    if (previous && (previous.clientRef !== correcting || previous.discarding)) return false;
+    const clientRef = correcting ?? randomUUID();
+    const keeps = !!previous && photoUri === photoFile(previous).uri;
+    const photo = keeps ? previous.photo : `${randomUUID()}.jpg`;
+    const target = photoFile({ photo });
+    if (!previous) {
+      remove(folder());
+      folder().create({ intermediates: true });
+    }
+    // Hasta que el registro nuevo esté escrito, la foto anterior y la temporal siguen donde estaban.
+    try {
+      if (!keeps) await new File(photoUri).copy(target);
+      await persist({
+        ...draft,
+        clientRef,
+        photo,
+        path: null,
+        uploaded: false,
+        publishTried: previous?.publishTried ?? false,
+        discarding: false,
+        problem: null,
+      });
+    } catch (error) {
+      if (!keeps) remove(target);
+      throw error;
+    }
+    if (!keeps) {
+      discardTemp(photoUri);
+      if (previous) remove(photoFile(previous));
+    }
+    set({ notice: null });
+    return true;
   });
-  set({ notice: null });
-  void send(true);
+  if (queued) void send(true);
+  return queued;
 }
 
 /**
- * "busy": se está enviando y no se toca. "unsure": quizá ya se publicó y no se pudo confirmar, así que
- * se conserva. Si ya estaba publicado, se borra también allá.
+ * La marca se guarda antes de tocar la red, así el descarte sobrevive a un cierre o a la falta de
+ * señal. Si mientras tanto se publicó, se borra también allá.
  */
-export async function discard(): Promise<"done" | "busy" | "unsure"> {
-  await loaded;
-  if (running) return "busy";
-  if (!state.item) return "done";
-  return exclusive(async () => {
-    const item = state.item!;
-    let deleted = false;
-    if (item.publishTried && supabase) {
-      const client = supabase;
-      const session = await withTimeout(() => client.auth.getSession());
-      if (session.error) throw session.error;
-      // Sin sesión no queda forma de llegar a ese aviso: solo se borra lo del teléfono.
-      if (session.data.session) {
-        const { data, error } = await withTimeout((signal) =>
-          client.from("reports").delete().eq("client_ref", item.clientRef).select("id").abortSignal(signal),
-        );
-        if (error) throw error;
-        deleted = data.length > 0;
-      }
-    }
-    await clear(deleted ? "deleted" : null);
-    return "done" as const;
-  }).catch(() => "unsure" as const);
+export async function discard(clientRef: string) {
+  if (!(await loaded())) return;
+  await inTurn(async () => {
+    const item = state.item ?? (sent && { ...sent, publishTried: true });
+    if (item?.clientRef !== clientRef) return;
+    const marked = { ...item, discarding: true };
+    set({ notice: null });
+    // Si el disco falla, la marca vale al menos mientras la app siga abierta.
+    await persist(marked).catch(() => set({ item: marked }));
+  });
+  await running?.catch(() => {});
+  await send();
 }
 
 export const dismissNotice = () => set({ notice: null });

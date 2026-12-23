@@ -112,7 +112,12 @@ Solo se envía con la app abierta: ningún texto promete envío en segundo plano
 | No se pudo guardar en el teléfono | No pudimos guardar tu aviso en el teléfono. Libera espacio y vuelve a intentar. | |
 | Salir sin publicar | ¿Salir sin publicar? Se pierde lo que cargaste. | Seguir aquí · Salir |
 | Salir al corregir | ¿Salir sin guardar los cambios? Tu aviso queda como estaba. | Seguir aquí · Salir |
-| Descartar | ¿Descartar este aviso? Se borra la foto y no se publica. | Seguir aquí · Descartar |
+| Descartar | ¿Descartar este aviso? Se borra de tu teléfono y no se publica. | Seguir aquí · Descartar |
+| Descartar, si ya se intentó publicar | ¿Descartar este aviso? Se borra de tu teléfono. Si ya se había publicado, intentamos borrarlo también. | Seguir aquí · Descartar |
+| Descartando | Descartando… | |
+| Falta borrarlo, sin señal | Lo borraremos cuando abras la app con señal. | Volver a intentar |
+| Falta borrarlo, con señal | Todavía no pudimos borrarlo. Lo volvemos a intentar cuando abras la app. | Volver a intentar |
+| Intentado con otra sesión | Lo borramos de tu teléfono. Si ya se había publicado con tu sesión anterior, no podemos borrarlo. | Entendido |
 | Enviando | Enviando tu aviso… | |
 | Publicado | (Privacidad: Avistamiento publicado) | Volver a Cerca · Entendido |
 | Pendiente sin intentar | Tienes un aviso sin enviar. | Enviar ahora · Descartar |
@@ -120,7 +125,6 @@ Solo se envía con la app abierta: ningún texto promete envío en segundo plano
 | La base lo rechaza | No pudimos publicar tu aviso. Revisa los datos y vuelve a publicarlo, o descártalo. | Corregir · Descartar |
 | Ya hay uno pendiente | Primero envía o descarta este aviso: se guarda uno a la vez. | |
 | Descartado uno que sí se publicó | Ese aviso ya se había publicado. Lo borramos. | Entendido |
-| Descartar sin poder confirmar | No pudimos confirmar si ya se publicó, así que lo conservamos. Vuelve a intentar con señal. | Enviar ahora · Descartar |
 | Registro local roto | No pudimos recuperar el aviso que quedó sin enviar. Créalo de nuevo. | Entendido |
 
 ### Atribución

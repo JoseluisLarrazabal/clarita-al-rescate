@@ -13,6 +13,7 @@ import { useAnnounce } from "./useAnnounce";
 const notices = {
   sent: textos.publicado,
   deleted: textos.borradoPublicado,
+  unconfirmed: textos.borradoSinConfirmar,
   lost: textos.perdido,
 };
 
@@ -20,15 +21,21 @@ const notices = {
 export function OutboxCard({ onFix, closable = true }: { onFix: () => void; closable?: boolean }) {
   const { item, sending, notice } = useOutbox();
   const online = useOnline();
-  const [asking, setAsking] = useState(false);
-  const [unsure, setUnsure] = useState(false);
+  // El client_ref que se quiere descartar: el envío puede terminar con la hoja abierta.
+  const [asking, setAsking] = useState<string | null>(null);
+  // Se recuerda para que el texto de la hoja no cambie si el registro desaparece mientras tanto.
+  const [tried, setTried] = useState(false);
 
   const message = !item
     ? notice && notices[notice]
-    : sending
-      ? textos.enviando
-      : unsure
-        ? textos.noSeConfirmo
+    : item.discarding
+      ? sending
+        ? textos.descartando
+        : online
+          ? textos.borradoPendiente
+          : textos.borradoSinSenal
+      : sending
+        ? textos.enviando
         : item.problem === "fix"
           ? textos.enColaCorregir
           : item.problem === "quota"
@@ -42,10 +49,10 @@ export function OutboxCard({ onFix, closable = true }: { onFix: () => void; clos
   if (!message) return null;
 
   const Icon = item
-    ? item.problem === "fix"
+    ? item.problem === "fix" && !item.discarding
       ? TriangleAlert
       : CloudUpload
-    : notice === "lost"
+    : notice === "lost" || notice === "unconfirmed"
       ? TriangleAlert
       : CircleCheck;
 
@@ -57,34 +64,34 @@ export function OutboxCard({ onFix, closable = true }: { onFix: () => void; clos
       </View>
       {!item ? (
         closable && <Button variant="secondary" label="Entendido" onPress={dismissNotice} />
-      ) : sending ? null : (
-        // Mientras se envía no hay botones: descartar ahí podría dejar publicado un aviso descartado.
+      ) : sending ? null : item.discarding ? (
+        <Button variant="secondary" label={textos.reintentar} onPress={() => void send()} />
+      ) : (
         <View className="gap-2">
           {item.problem === "fix" ? (
             <Button variant="secondary" label="Corregir" onPress={onFix} />
           ) : (
-            <Button
-              variant="secondary"
-              label="Enviar ahora"
-              onPress={() => {
-                setUnsure(false);
-                void send(true);
-              }}
-            />
+            <Button variant="secondary" label="Enviar ahora" onPress={() => void send(true)} />
           )}
-          <Button variant="tertiary" label="Descartar" onPress={() => setAsking(true)} />
+          <Button
+            variant="tertiary"
+            label="Descartar"
+            onPress={() => {
+              setTried(item.publishTried);
+              setAsking(item.clientRef);
+            }}
+          />
         </View>
       )}
       <ConfirmSheet
-        visible={asking}
+        visible={asking !== null}
         title={textos.descartarTitulo}
-        message={textos.descartarDetalle}
+        message={tried ? textos.descartarIntentadoDetalle : textos.descartarDetalle}
         confirmLabel="Descartar"
-        onCancel={() => setAsking(false)}
+        onCancel={() => setAsking(null)}
         onConfirm={() => {
-          setAsking(false);
-          setUnsure(false);
-          void discard().then((result) => setUnsure(result === "unsure"));
+          setAsking(null);
+          if (asking) void discard(asking);
         }}
       />
     </View>

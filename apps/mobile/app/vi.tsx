@@ -18,7 +18,7 @@ import { Stack, usePreventRemove, useRouter } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { Camera } from "lucide-react-native";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
-import { KeyboardAvoidingView, Linking, ScrollView, Text, View } from "react-native";
+import { AppState, KeyboardAvoidingView, Linking, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "../components/Button";
@@ -29,9 +29,9 @@ import { Input } from "../components/Input";
 import { OutboxCard } from "../components/OutboxCard";
 import { useAnnounce } from "../components/useAnnounce";
 import { ZoneSheet } from "../components/ZoneSheet";
-import { useLocate } from "../lib/location";
+import { EXACT, useLocate } from "../lib/location";
 import { dismissNotice, enqueue, photoFile, useOutbox } from "../lib/outbox";
-import { pickPhoto } from "../lib/photo";
+import { discardTemp, pickPhoto } from "../lib/photo";
 import { problemaUbicacion, textos } from "../lib/textos";
 
 const whenLabels = { 0: "Ahora", 1: "Hace 1\u00a0h", 3: "Hace 3\u00a0h", 24: "Ayer" };
@@ -53,7 +53,9 @@ function Flow() {
   const { item, notice } = useOutbox();
   // Se decide al entrar y al publicar, no con cada cambio de la cola: si lo pendiente se envía solo
   // mientras se mira, la pantalla no puede saltar a una foto nueva.
-  const [view, setView] = useState<"form" | "status">(item && item.problem !== "fix" ? "status" : "form");
+  const [view, setView] = useState<"form" | "status">(
+    item && (item.discarding || item.problem !== "fix") ? "status" : "form",
+  );
   const [blocked] = useState(view === "status");
 
   // Descartado: no queda nada que mostrar.
@@ -74,7 +76,7 @@ function Flow() {
       contentContainerStyle={{ paddingTop: space[4], paddingBottom: insets.bottom + space[4] }}
     >
       <View className="gap-3">
-        {blocked && item ? <Text className="font-text text-body text-ink-2">{textos.unoALaVez}</Text> : null}
+        {blocked && item && !item.discarding ? <Text className="font-text text-body text-ink-2">{textos.unoALaVez}</Text> : null}
         {/* Aquí ya está "Volver a Cerca" para cerrar. */}
         <OutboxCard closable={false} onFix={() => setView("form")} />
       </View>
@@ -104,7 +106,7 @@ function Form({ initial, onPublished }: { initial: Pending | null; onPublished: 
   const [note, setNote] = useState(initial?.note ?? "");
   const [sheet, setSheet] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveProblem, setSaveProblem] = useState<string | null>(null);
   // Salir de verdad: repite la navegación que se detuvo.
   const [leave, setLeave] = useState<(() => void) | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -112,7 +114,10 @@ function Form({ initial, onPublished }: { initial: Pending | null; onPublished: 
   // Un doble toque llega antes de que el botón se desactive.
   const busy = useRef(false);
 
-  const location = useLocate(({ latitude, longitude }) => setPlace({ lat: latitude, lng: longitude, zoneId: null }));
+  const location = useLocate(
+    ({ latitude, longitude }) => setPlace({ lat: latitude, lng: longitude, zoneId: null }),
+    EXACT,
+  );
 
   const values = JSON.stringify([photo, place, hoursAgo, retimed, size, colors, hasCollar, note]);
   const [first] = useState(values);
@@ -134,7 +139,10 @@ function Form({ initial, onPublished }: { initial: Pending | null; onPublished: 
       }
       setPreparing(true);
       const uri = await pickPhoto(from);
-      if (uri) setPhoto(uri);
+      if (uri) {
+        if (photo) discardTemp(photo);
+        setPhoto(uri);
+      }
     } catch {
       setPhotoProblem("failed");
     } finally {
@@ -166,21 +174,47 @@ function Form({ initial, onPublished }: { initial: Pending | null; onPublished: 
     if (photo) findPlace();
   }, [photo]);
 
+  // Al volver de los ajustes con el permiso ya dado, la pantalla no puede seguir diciendo que falta.
+  const recheck = useEffectEvent(() => {
+    if (photoProblem === "denied" || photoProblem === "blocked") {
+      ImagePicker.getCameraPermissionsAsync().then(
+        (permission) => permission.granted && setPhotoProblem(null),
+        () => {},
+      );
+    }
+    if (location.problem) {
+      Location.getForegroundPermissionsAsync().then(
+        (permission) => permission.granted && void location.run(),
+        () => {},
+      );
+    }
+  });
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") recheck();
+    });
+    return () => subscription.remove();
+  }, []);
+
   async function publish() {
     if (busy.current || !photo || !place) return;
     busy.current = true;
     setSaving(true);
-    setSaveFailed(false);
+    setSaveProblem(null);
+    const fail = (message: string) => {
+      setSaveProblem(message);
+      busy.current = false;
+      setSaving(false);
+    };
     try {
       const seenAt =
         !retimed && initial ? initial.seenAt : new Date(Date.now() - hoursAgo * 3_600_000).toISOString();
-      await enqueue({ ...place, hoursAgo, seenAt, size, colors, hasCollar, note }, photo);
+      const draft = { ...place, hoursAgo, seenAt, size, colors, hasCollar, note };
+      if (!(await enqueue(draft, photo, initial?.clientRef))) return fail(textos.unoALaVez);
       setPublished(true);
       onPublished();
     } catch {
-      setSaveFailed(true);
-      busy.current = false;
-      setSaving(false);
+      fail(textos.fallaGuardar);
     }
   }
 
@@ -193,6 +227,7 @@ function Form({ initial, onPublished }: { initial: Pending | null; onPublished: 
       onCancel={() => setLeave(null)}
       onConfirm={() => {
         setLeaving(true);
+        if (photo) discardTemp(photo);
         leave?.();
       }}
     />
@@ -207,7 +242,7 @@ function Form({ initial, onPublished }: { initial: Pending | null; onPublished: 
   useAnnounce(photoProblem ? photoMessage : null);
   const locationProblem = location.problem ? problemaUbicacion[location.problem] : null;
   useAnnounce(sheet ? null : locationProblem);
-  useAnnounce(saveFailed ? textos.fallaGuardar : null);
+  useAnnounce(saveProblem);
 
   const openSettings = { label: "Abrir ajustes", onPress: () => void Linking.openSettings() };
 
@@ -241,7 +276,6 @@ function Form({ initial, onPublished }: { initial: Pending | null; onPublished: 
         <View className="gap-3">
           <Image
             source={photo}
-            // El mismo nombre de archivo cambia de contenido al corregir.
             cachePolicy="none"
             contentFit="cover"
             accessible
@@ -341,7 +375,7 @@ function Form({ initial, onPublished }: { initial: Pending | null; onPublished: 
       </ScrollView>
 
       <View className="gap-2 px-screen pt-2" style={{ paddingBottom: insets.bottom + space[3] }}>
-        {saveFailed ? <Text className="font-text-semibold text-body text-ink">{textos.fallaGuardar}</Text> : null}
+        {saveProblem ? <Text className="font-text-semibold text-body text-ink">{saveProblem}</Text> : null}
         {place ? null : <Text className="text-center font-text text-meta text-ink-2">{textos.faltaLugar}</Text>}
         <Button label={textos.publicar} disabled={!place || preparing} loading={saving} onPress={() => void publish()} />
       </View>

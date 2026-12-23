@@ -24,11 +24,15 @@ export type SightingDraft = z.infer<typeof sightingDraft>;
 
 const pendingSighting = sightingDraft.extend({
   clientRef: z.uuid(),
+  /** Nombre de la foto en la carpeta de la cola; cambia con cada foto, así corregir no pisa la anterior. */
+  photo: z.string().regex(/^[\w-]+\.jpg$/),
   /** Ruta en "originals"; se guarda antes de subir para que un reintento use la misma. */
   path: z.string().nullable(),
   uploaded: z.boolean(),
   /** Se llamó a publish_report y no hubo respuesta que diga que no quedó guardado. */
   publishTried: z.boolean(),
+  /** La persona pidió descartarlo: ya no se publica, solo falta terminar de borrarlo. */
+  discarding: z.boolean(),
   /** "fix" no se reintenta solo. */
   problem: z.enum(["later", "quota", "fix"]).nullable(),
 });
