@@ -25,6 +25,7 @@ const textPairs: [Name, Name][] = [
   ["ink-2", "selected"],
   ["on-primary", "primary"],
   ["on-primary", "primary-pressed"],
+  ["on-primary", "ink"],
   ["primary", "bg"],
   ["primary", "surface"],
 ];

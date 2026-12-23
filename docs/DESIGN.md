@@ -54,10 +54,10 @@ Ordenados por luminosidad relativa (L) para distinguirse en escala de grises; ra
 ## 5. Componentes
 - **Botón primario:** píldora 56 px de alto, relleno Eucalipto, texto Gabarito 16 blanco. Uno por pantalla, en la barra del pulgar. Presionado: escala 0,98 + oscurecer 8 %. Cargando: texto se mantiene + indicador lineal dentro, nunca spinner circular solo.
 - **Botón secundario:** píldora con aro 2 px Tinta, fondo transparente. **Terciario:** texto Eucalipto subrayado al presionar.
-- **Chip (1 tap):** píldora 44 px, aro `color.line`; seleccionado = `color.selected` + aro primario 2 px + check.
+- **Chip (1 tap):** píldora 48 px, aro `color.line`; seleccionado = `color.selected` + aro primario 2 px + check.
 - **Insignia de estado:** 28 px, radio 8, relleno + aro + icono + texto del estado.
-- **Tarjeta de aviso:** foto 84 px a la izquierda (radio 14) más pesada que el texto · nombre Gabarito 18 + insignia · "1,2 km · hace 2 h" Figtree 16/600 en Tinta 2 · barrio 14. Toda la tarjeta es tocable (≥ 44 px).
-- **Pin de mapa:** 44 px, color e icono del estado, aro claro; ubicación siempre aproximada.
+- **Tarjeta de aviso:** foto 84 px a la izquierda (radio 14) más pesada que el texto · nombre Gabarito 18 + insignia · "1,2 km · hace 2 h" Figtree 16/600 en Tinta 2 · barrio 14 (pendiente: la búsqueda no devuelve barrio). Toda la tarjeta es tocable (≥ 48 px).
+- **Pin de mapa:** 48 px, color e icono del estado, aro claro; ubicación siempre aproximada.
 - **Input:** etiqueta arriba, aro 2 px, ayuda debajo, error debajo en Perdido con icono. Sin labels flotantes.
 - **Hoja inferior (sheet):** radio 28 arriba, tirador visible, cierra con gesto y con botón.
 - **Carga:** skeletons con la forma exacta de la tarjeta. "Buscando perritos parecidos…" en procesamiento de foto.
@@ -77,7 +77,7 @@ Ordenados por luminosidad relativa (L) para distinguirse en escala de grises; ra
 - Sin bucles perpetuos (batería, distracción en la calle). Desviación consciente del skill base.
 
 ## 8. Accesibilidad (no negociable)
-AA en todo texto · 3:1 en bordes de controles · targets ≥ 44 pt · estados distinguibles sin color · VoiceOver/TalkBack con roles y labels reales · tamaño dinámico · nada depende de gestos sin alternativa.
+AA en todo texto · 3:1 en bordes de controles · targets ≥ 48 (mínimo de Android; iOS pide 44) · estados distinguibles sin color · VoiceOver/TalkBack con roles y labels reales · tamaño dinámico · nada depende de gestos sin alternativa.
 
 ## 9. Anti-patrones (prohibido)
 Emoji · Inter · serif genéricos · #000000 · glow o sombras neón · degradados morados o texto con degradado · claymorphism o estética infantil · naranja + azul SaaS genérico · crema + serif + óxido · barra de acento a la izquierda en tarjetas · eyebrows en mayúsculas espaciadas · 3 tarjetas iguales en fila · porcentajes crudos de similitud ("87 %") en vez de palabras · cifras o testimonios inventados · nombres genéricos ("John Doe") · copys de IA ("Eleva", "Sin fisuras") · "desliza para ver más" · barra de estado falsa en mocks · teléfono o dirección exacta visibles.

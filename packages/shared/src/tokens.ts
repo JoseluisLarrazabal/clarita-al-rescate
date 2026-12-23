@@ -56,8 +56,8 @@ export const radius = { badge: 8, photo: 14, card: 20, bar: 28, pill: 999 } as c
 
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24 } as const;
 
-// Medidas fijas: margen lateral, target táctil mínimo y alto del botón primario.
-export const size = { screen: 20, touch: 44, cta: 56 } as const;
+// Medidas fijas: margen lateral, target táctil mínimo, botón primario, foto de tarjeta e insignia.
+export const size = { screen: 20, touch: 48, cta: 56, photo: 84, badge: 28 } as const;
 
 // Sombras tintadas con primary (el sufijo es el alfa). Solo barra, hojas y tarjetas sobre mapa.
 export const elevation = {
@@ -66,7 +66,8 @@ export const elevation = {
 } as const;
 
 export const motion = {
-  duration: { fast: 120, base: 200 },
+  // progress: una pasada del indicador de carga. toast: cuánto queda a la vista.
+  duration: { fast: 120, base: 200, progress: 1000, toast: 4000 },
   spring: { stiffness: 100, damping: 20 },
   pressedScale: 0.98,
 } as const;
