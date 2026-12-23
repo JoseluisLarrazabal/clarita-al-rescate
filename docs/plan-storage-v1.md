@@ -17,7 +17,7 @@ Pedido en el backlog (M0-06). Base: [ADR-0006](adr/0006-privacidad-y-abuso.md), 
 7. La salida pública suma `photo_path` (portada) en `search_reports` y `photo_paths` en `get_report`, solo de fotos ya procesadas.
 
 ## Reglas para quien siga
-**`process-photo` (M2-06)**
+**`process-photo` (M2-06)** — la derivada (WebP ≤ 1080 px, sin metadatos) la genera el servicio de visión y la devuelve en `photo`; la validación de formato y píxeles también es suya.
 - `public_path` es un UUID al azar, sin el uid ni el id del aviso (delataría al autor). Borra EXIF.
 - **La derivada se sube recién cuando cierra la tanda de 15 min del aviso** (`private.bin15(public_after) + 15 min`). Cualquiera puede leer `created_at` de un objeto público, y subirla enseguida revelaría la hora exacta que CLA-22 oculta.
 - El tipo declarado no es confiable (TUS permite omitirlo): detectar el formato por los bytes, aceptar solo jpeg, png y webp, y limitar los píxeles antes de decodificar.
