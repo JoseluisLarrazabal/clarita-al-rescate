@@ -1,13 +1,13 @@
 import assert from "node:assert";
-import { beforeEach, test } from "node:test";
+import { beforeEach, mock, test } from "node:test";
 
-import { CODE, connect, gate, reset, session, world } from "./testing/fakes.mjs";
+import { CODE, connect, gate, MARK_KEY, reset, SESSION_KEY, session, world } from "./testing/fakes.mjs";
 import { draft, open, photo, record, settle, storedSession } from "./testing/app.mjs";
 
 beforeEach(() => reset());
 
 const TO = "vecina@example.com";
-const WRONG = "000000";
+const WRONG = "00000000";
 const REQUEST_KEY = "clarita.entrar";
 
 const claim = () => JSON.parse(Buffer.from(storedSession().access_token.split(".")[1], "base64url")).is_anonymous;
@@ -121,8 +121,9 @@ test("respuesta perdida al vincular: el código ya gastado igual deja la cuenta 
 test("respuesta perdida y se vuelve a pedir el código: queda con cuenta", async () => {
   const { app, id } = await anonymous();
   world.emails.set(TO, id);
-  await app.requestCode(TO);
+  assert.strictEqual(await app.requestCode(TO), "done");
   assert.deepStrictEqual(stored(), { id, anonymous: false });
+  assert.strictEqual(world.storage.get(REQUEST_KEY), undefined);
 });
 
 test("usuario anónimo borrado en el servidor: no queda trabado, pide el código de entrada", async () => {
@@ -258,4 +259,238 @@ test("cada error tiene su texto", async () => {
   assert.strictEqual(app.problemOf({ code: "unexpected_failure", status: 500 }), "falla");
   assert.strictEqual(app.email.safeParse(" Vecina@Example.com ").data, TO);
   assert.strictEqual(app.email.safeParse("vecina@").success, false);
+});
+
+// --- Sesión de cuenta que se cierra sola ---
+
+async function withAccount() {
+  const app = await open();
+  await app.verifyCode(await app.requestCode(TO), CODE);
+  return { app, id: stored().id };
+}
+const status = async (app) => {
+  await app.readAccount();
+  return app.useAccount().status;
+};
+const answer = (body, code) => () =>
+  new Response(JSON.stringify(body), { status: code, headers: { "content-type": "application/json" } });
+/** Sin red al renovar; el reloj corre para que auth-js no reintente durante 30 s de verdad. */
+const noSignalToRenew = () =>
+  world.replies.set("refresh", () => {
+    world.clock += 60_000;
+    throw new TypeError("Network request failed");
+  });
+
+test("la sesión de la cuenta muere: el aviso espera y sale con la cuenta al volver a entrar", async () => {
+  const { id } = await withAccount();
+  world.clock += 3_600_000;
+  world.replies.set("refresh", answer({ error_code: "refresh_token_not_found" }, 400));
+  const app = await open();
+  assert.strictEqual(await app.enqueue(draft, photo()), true);
+  await settle(app);
+  assert.strictEqual(storedSession(), null);
+  assert.strictEqual(calls("signup"), 0);
+  assert.ok(record());
+  assert.strictEqual(await status(app), "closed");
+  world.replies.clear();
+  assert.strictEqual(await app.verifyCode(await app.requestCode(TO), CODE), "ok");
+  await settle(app);
+  assert.strictEqual(world.reports[0].author, id);
+  assert.strictEqual(record(), null);
+});
+
+test("seguir sin cuenta: se quita la marca y el aviso sale como anónimo", async () => {
+  await withAccount();
+  world.storage.delete(SESSION_KEY);
+  const app = await open();
+  await app.enqueue(draft, photo());
+  await settle(app);
+  assert.strictEqual(calls("signup"), 0);
+  await app.continueWithoutAccount();
+  await settle(app);
+  assert.strictEqual(calls("signup"), 1);
+  assert.strictEqual(world.reports.length, 1);
+  assert.strictEqual(world.storage.get(MARK_KEY), undefined);
+});
+
+test("sin poder leer la marca no se crea la anónima", async () => {
+  world.failMark = true;
+  const app = await open();
+  await assert.rejects(app.ensureSession());
+  assert.strictEqual(calls("signup"), 0);
+});
+
+test("una cuenta guardada sin marca la recibe al leer la sesión", async () => {
+  await withAccount();
+  world.storage.delete(MARK_KEY);
+  const app = await open();
+  await app.ensureSession();
+  assert.strictEqual(world.storage.get(MARK_KEY), "1");
+  assert.ok(!world.storage.get(MARK_KEY).includes("@"));
+});
+
+test("cerrar sesión a pedido quita la marca: publicar después vuelve a ser anónimo", async () => {
+  const { app } = await withAccount();
+  assert.strictEqual(world.storage.get(MARK_KEY), "1");
+  assert.strictEqual(await app.signOut(), "ok");
+  assert.strictEqual(world.storage.get(MARK_KEY), undefined);
+  assert.strictEqual(await status(app), "guest");
+  await app.ensureSession();
+  assert.strictEqual(calls("signup"), 1);
+});
+
+// --- Alta anónima tardía ---
+
+const tick = async (ms) => {
+  mock.timers.tick(ms);
+  for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+};
+
+/** El envío arranca, la sesión tarda 10 s en leerse y el envío se rinde a los 15 s. */
+async function lateSignup(app) {
+  let read;
+  world.holdSession = new Promise((resolve) => (read = resolve));
+  const held = gate("signup");
+  mock.timers.enable({ apis: ["setTimeout"] });
+  await app.enqueue(draft, photo());
+  await tick(0);
+  await tick(10_000);
+  return { held, read };
+}
+
+test("un alta anónima que sigue en vuelo no pisa la cuenta", async () => {
+  const app = await open();
+  const request = await app.requestCode(TO);
+  const { held, read } = await lateSignup(app);
+  read();
+  await held.arrived;
+  await tick(5_000);
+  // El envío ya se rindió; el alta sigue en vuelo.
+  assert.strictEqual(app.useOutbox().sending, false);
+  let result;
+  const verifying = app.verifyCode(request, CODE).then((value) => (result = value));
+  await tick(0);
+  assert.strictEqual(result, undefined);
+  assert.strictEqual(calls("verify"), 0);
+  held.release();
+  await verifying;
+  // La sesión nació mientras se esperaba: el código ya no corresponde y se pide otro.
+  assert.strictEqual(result, "changed");
+  mock.timers.reset();
+  assert.strictEqual(await app.verifyCode(await app.requestCode(TO), CODE), "ok");
+  await settle(app);
+  assert.strictEqual(stored().anonymous, false);
+});
+
+test("si la sesión no termina de resolverse, no se sigue: vuelve a intentar", async () => {
+  const app = await open();
+  const request = await app.requestCode(TO);
+  const { read } = await lateSignup(app);
+  await tick(5_000);
+  assert.strictEqual(app.useOutbox().sending, false);
+  let failure;
+  const verifying = app.verifyCode(request, CODE).catch((error) => (failure = error));
+  await tick(0);
+  await tick(30_000);
+  await verifying;
+  assert.strictEqual(app.problemOf(failure), "falla");
+  assert.strictEqual(calls("verify"), 0);
+  mock.timers.reset();
+  world.gates.clear();
+  read();
+  await settle(app);
+});
+
+// --- Perfil ---
+
+test("guardar el perfil no devuelve un WhatsApp borrado desde otro teléfono", async () => {
+  const { app, id } = await withAccount();
+  const shown = { display_name: "Ana", whatsapp: "+59171234567" };
+  world.profiles.set(id, { display_name: "Ana", whatsapp: null });
+  await app.saveProfile(id, app.profileChanges(shown, "Ana Q", "71234567"));
+  assert.deepStrictEqual(world.profiles.get(id), { display_name: "Ana Q", whatsapp: null });
+
+  const before = calls("profile");
+  await app.saveProfile(id, app.profileChanges(shown, "Ana", "71234567"));
+  assert.strictEqual(calls("profile"), before);
+
+  assert.strictEqual(app.profileChanges(shown, "Ana", "-"), null);
+  assert.deepStrictEqual(app.profileChanges(shown, "Ana", ""), { whatsapp: null });
+});
+
+// --- Disco, respuestas que fallan, sin señal ---
+
+test("sin poder leer la cola, entrar a otra cuenta y salir lo dicen", async () => {
+  await withAccount();
+  world.failRead = true;
+  let app = await open();
+  await assert.rejects(app.signOut(), (error) => app.problemOf(error) === "disco");
+  assert.ok(storedSession());
+
+  reset();
+  existing();
+  world.failRead = true;
+  app = await open();
+  await app.ensureSession();
+  const request = await app.signInCode(TO);
+  await assert.rejects(app.verifyCode(request, CODE), (error) => app.problemOf(error) === "disco");
+  assert.strictEqual(calls("verify"), 0);
+});
+
+test("el correo ya era suyo y no se pudo renovar: no se dice que salió un código", async () => {
+  const { app, id } = await anonymous();
+  world.emails.set(TO, id);
+  world.replies.set("refresh", () => {
+    world.clock += 60_000;
+    return answer({}, 500)();
+  });
+  await assert.rejects(app.requestCode(TO));
+  assert.strictEqual(world.storage.get(REQUEST_KEY), undefined);
+});
+
+test("el código pendiente se muestra sin esperar a la red", async () => {
+  const { app } = await anonymous();
+  await app.requestCode(TO);
+  const again = await open();
+  // El token ya venció y no hay red para renovarlo.
+  world.storage.set(SESSION_KEY, JSON.stringify({ ...storedSession(), expires_at: 1 }));
+  noSignalToRenew();
+  world.calls.length = 0;
+  assert.strictEqual((await again.pendingRequest()).email, TO);
+  assert.strictEqual(calls("refresh"), 0);
+});
+
+test("al abrir la app se borra el correo de un código vencido", async () => {
+  world.storage.set(REQUEST_KEY, JSON.stringify({ email: TO, kind: "signin", from: null, sentAt: 0 }));
+  await open();
+  assert.strictEqual(world.storage.get(REQUEST_KEY), undefined);
+});
+
+test("otro usuario registró el correo antes de verificar: pide otro código", async () => {
+  const { app } = await anonymous();
+  const request = await app.requestCode(TO);
+  world.replies.set("verify", answer({ code: "23505", message: "duplicate" }, 500));
+  await assert.rejects(app.verifyCode(request, CODE), (error) => app.problemOf(error) === "rechazado");
+});
+
+test("quién es: sin sesión es visitante, y con el token vencido y sin red no se sabe", async () => {
+  let app = await open();
+  assert.strictEqual(await status(app), "guest");
+  await app.ensureSession();
+  world.clock += 3_600_000;
+  noSignalToRenew();
+  app = await open();
+  assert.strictEqual(await status(app), "offline");
+  assert.ok(storedSession());
+});
+
+test("cerrar sesión sin red y con el token vencido sale al primer intento", async () => {
+  const { app } = await withAccount();
+  world.clock += 3_600_000;
+  world.online = false;
+  world.calls.length = 0;
+  assert.strictEqual(await app.signOut(), "ok");
+  assert.strictEqual(calls("refresh"), 1);
+  assert.strictEqual(storedSession(), null);
+  assert.strictEqual(world.storage.get(MARK_KEY), undefined);
 });

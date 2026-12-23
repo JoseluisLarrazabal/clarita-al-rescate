@@ -1,6 +1,6 @@
-import { NAME_MAX, parseWhatsapp, whatsappInput } from "@clarita/shared";
+import { NAME_MAX, whatsappInput } from "@clarita/shared";
 import { space } from "@clarita/shared/tokens";
-import { Redirect, Stack, useRouter } from "expo-router";
+import { Redirect, Stack, useNavigation, useRouter } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { CloudOff, UserRound } from "lucide-react-native";
 import { useRef, useState, type ComponentRef } from "react";
@@ -11,7 +11,7 @@ import { Button } from "../components/Button";
 import { EmptyState } from "../components/EmptyState";
 import { Input } from "../components/Input";
 import { useAnnounce } from "../components/useAnnounce";
-import { problemOf, saveProfile, useAccount, useProfile, type Profile } from "../lib/account";
+import { problemOf, profileChanges, saveProfile, useAccount, useProfile, type Profile } from "../lib/account";
 import { useOnline } from "../lib/query";
 import { problemaCuenta, textos } from "../lib/textos";
 
@@ -22,7 +22,7 @@ export default function Perfil() {
       <Stack.Screen options={{ title: "Tu perfil" }} />
       {account.status === "account" ? (
         <Loader userId={account.id} />
-      ) : account.status === "guest" ? (
+      ) : account.status === "guest" || account.status === "closed" ? (
         // Sin cuenta aquí solo se llega por un enlace, o al cerrarse la sesión.
         <Redirect href="/mis-avisos" />
       ) : account.status === "offline" ? (
@@ -52,8 +52,11 @@ function Loader({ userId }: { userId: string }) {
 
 function Form({ userId, initial }: { userId: string; initial: Profile }) {
   const router = useRouter();
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
+  // Lo que se mostró al abrir: contra esto se decide qué cambió, aunque la consulta se refresque.
+  const [before] = useState(initial);
   const [name, setName] = useState(initial.display_name ?? "");
   const [whatsapp, setWhatsapp] = useState(() => whatsappInput(initial.whatsapp));
   const [badNumber, setBadNumber] = useState(false);
@@ -65,8 +68,8 @@ function Form({ userId, initial }: { userId: string; initial: Profile }) {
 
   async function save() {
     if (busy.current) return;
-    const number = parseWhatsapp(whatsapp);
-    if (number === null) {
+    const changes = profileChanges(before, name, whatsapp);
+    if (changes === null) {
       setBadNumber(true);
       return numberField.current?.focus();
     }
@@ -74,14 +77,15 @@ function Form({ userId, initial }: { userId: string; initial: Profile }) {
     setSaving(true);
     setProblem(null);
     try {
-      await saveProfile(userId, { display_name: name.trim() || null, whatsapp: number || null });
+      await saveProfile(userId, changes);
       AccessibilityInfo.announceForAccessibility(textos.perfilGuardado);
-      router.back();
+      // Si ya salió de aquí, "atrás" cerraría otra pantalla.
+      if (navigation.isFocused()) return router.back();
     } catch (error) {
       setProblem(problemaCuenta[problemOf(error)]);
-      busy.current = false;
-      setSaving(false);
     }
+    busy.current = false;
+    setSaving(false);
   }
 
   return (

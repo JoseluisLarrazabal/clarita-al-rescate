@@ -10,6 +10,8 @@ describe("parseWhatsapp", () => {
     ["+591 7123 4567", "+59171234567"],
     ["+54 9 11 2345-6789", "+5491123456789"],
     ["+1 (415) 555.0100", "+14155550100"],
+    ["\u202a+591 7123\u20114567\u202c", "+59171234567"],
+    ["\u200e7123\u20134567\u200f", "+59171234567"],
   ])("%s → %s", (input, expected) => expect(parseWhatsapp(input)).toBe(expected));
 
   it.each([
@@ -25,6 +27,9 @@ describe("parseWhatsapp", () => {
     "7123456a",
     "++59171234567",
     "+",
+    "-",
+    " () - . ",
+    "\u2014",
   ])("rechaza %s", (input) => expect(parseWhatsapp(input)).toBeNull());
 
   it("vacío es borrar", () => expect(parseWhatsapp("  ")).toBe(""));

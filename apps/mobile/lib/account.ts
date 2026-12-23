@@ -1,30 +1,23 @@
 // Cuenta por código de correo, y su perfil. El correo no va a consola ni a rutas.
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { isDeadSession, nextStep } from "@clarita/shared";
+import { isDeadSession, nextStep, parseWhatsapp, whatsappInput } from "@clarita/shared";
 import type { Session } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 import { z } from "zod";
 
-import { withQueueIdle } from "./outbox";
+import { send, withQueueIdle } from "./outbox";
 import { queryClient, useOnline } from "./query";
-import { supabase, withTimeout } from "./supabase";
-
-/** Lo mismo que mira la base (private.is_account): el claim del token, no el objeto del usuario. */
-function isAccountToken(token: string | undefined) {
-  try {
-    const payload = token!.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/");
-    return JSON.parse(atob(payload)).is_anonymous === false;
-  } catch {
-    return false;
-  }
-}
+import { hadAccount, isAccountToken, signOutLocal, supabase, unmarkAccount, withTimeout } from "./supabase";
 
 // --- Quién es ---
 
 export type Account =
-  /** "offline": hay una sesión guardada que ahora no se puede renovar; no se sabe de quién es. */
-  { status: "loading" | "offline" | "guest" } | { status: "account"; id: string; email: string };
+  /**
+   * "offline": hay una sesión guardada que ahora no se puede renovar; no se sabe de quién es.
+   * "closed": había una cuenta y la sesión se cerró sin que la persona lo pidiera.
+   */
+  { status: "loading" | "offline" | "guest" | "closed" } | { status: "account"; id: string; email: string };
 
 let account: Account = { status: "loading" };
 const listeners = new Set<() => void>();
@@ -40,19 +33,19 @@ const fromSession = (session: Session): Account =>
     ? { status: "account", id: session.user.id, email: session.user.email ?? "" }
     : { status: "guest" };
 
-async function readAccount() {
+export async function readAccount() {
   if (!supabase) return set({ status: "guest" });
   const { data, error } = await supabase.auth.getSession();
   if (data.session) set(fromSession(data.session));
-  else set({ status: error && !isDeadSession(error) ? "offline" : "guest" });
+  else if (error && !isDeadSession(error)) set({ status: "offline" });
+  else set({ status: (await hadAccount().catch(() => false)) ? "closed" : "guest" });
 }
 
 supabase?.auth.onAuthStateChange((event, session) => {
   if (session) return set(fromSession(session));
-  // Sin sesión y sin cierre: puede ser que no se pudo renovar. Fuera del callback, que tiene el candado.
-  if (event !== "SIGNED_OUT") return void setTimeout(() => void readAccount().catch(() => {}));
-  queryClient.removeQueries({ queryKey: ["profile"] });
-  set({ status: "guest" });
+  if (event === "SIGNED_OUT") queryClient.removeQueries({ queryKey: ["profile"] });
+  // Fuera del callback, que tiene el candado.
+  setTimeout(() => void readAccount().catch(() => {}));
 });
 
 export function useAccount() {
@@ -72,6 +65,7 @@ export function useAccount() {
 // --- Entrar ---
 
 const REQUEST_KEY = "clarita.entrar";
+const UNREADABLE = { code: "cola_ilegible" };
 // Lo que dura el código (supabase/config.jsonc, otp_expiry).
 const CODE_MS = 3_600_000;
 
@@ -110,30 +104,35 @@ export const forgetRequest = () => AsyncStorage.removeItem(REQUEST_KEY).catch(()
 /** El código que se está esperando, para seguir donde se dejó al volver de la app de correo. */
 export async function pendingRequest(): Promise<CodeRequest | null> {
   try {
-    const request = codeRequest.parse(JSON.parse((await AsyncStorage.getItem(REQUEST_KEY))!));
-    // Sin poder leer la sesión se sigue: al verificar se vuelve a comprobar.
-    const from = await currentSession().then(
-      (session) => session?.user.id ?? null,
-      () => request.from,
-    );
-    if (from === request.from && Date.now() - request.sentAt < CODE_MS) return request;
+    const raw = await AsyncStorage.getItem(REQUEST_KEY);
+    if (raw === null) return null;
+    // La identidad no se mira aquí (sin red tardaría): la comprueba verifyCode.
+    const request = codeRequest.parse(JSON.parse(raw));
+    if (Date.now() - request.sentAt < CODE_MS) return request;
   } catch {
-    // No hay, o está roto.
+    // Está roto.
   }
   await forgetRequest();
   return null;
 }
 
+// Al arrancar: el correo no se queda guardado más de lo que dura su código.
+void pendingRequest();
+
 /**
  * Manda el código. Con sesión anónima lo suma al mismo usuario, que así conserva sus avisos.
  * "exists": ese correo es de otro usuario; entrar ahí es cambiar de identidad (signInCode).
+ * "done": el correo ya era de esta sesión; no sale ningún código y la cuenta ya quedó lista.
  */
-export async function requestCode(to: string): Promise<CodeRequest | "exists"> {
+export async function requestCode(to: string): Promise<CodeRequest | "exists" | "done"> {
   const session = await currentSession();
   if (session && !isAccountToken(session.access_token)) {
     const { data, error } = await supabase!.auth.updateUser({ email: to });
-    // Ya lo tenía (se perdió la respuesta al verificar): no llega ningún código, basta renovar.
-    if (!error && data.user.email === to) await supabase!.auth.refreshSession();
+    if (!error && data.user.email === to) {
+      // Se perdió la respuesta al verificar: basta renovar.
+      if (!(await renewedAsAccount())) throw new Error("la sesión sigue anónima");
+      return "done";
+    }
     if (!error) return remember({ email: to, kind: "link", from: session.user.id });
     if (error.code === "email_exists") return "exists";
     if (nextStep(error) !== "newSession") throw error;
@@ -155,7 +154,8 @@ export const resendCode = (request: CodeRequest) =>
   request.kind === "link" ? requestCode(request.email) : signInCode(request.email);
 
 async function renewedAsAccount() {
-  const { data } = await supabase!.auth.refreshSession();
+  const { data, error } = await supabase!.auth.refreshSession();
+  if (error) throw error;
   return isAccountToken(data.session?.access_token);
 }
 
@@ -167,8 +167,10 @@ async function verify(request: CodeRequest, token: string) {
   });
   if (error) {
     // Si se perdió la respuesta, el código ya está gastado pero el usuario ya es cuenta.
-    const done = request.kind === "link" && error.code === "otp_expired" && (await renewedAsAccount());
-    if (!done) throw error;
+    const done =
+      request.kind === "link" && error.code === "otp_expired" && (await renewedAsAccount().catch(() => false));
+    // Al sumar el correo, Auth responde 500 si mientras tanto lo registró otro usuario.
+    if (!done) throw request.kind === "link" && error.status === 500 ? { code: "otro_codigo" } : error;
   } else if (!isAccountToken(data.session?.access_token) && !(await renewedAsAccount())) {
     // Con un token anónimo la base seguiría rechazando todo lo de cuenta.
     throw new Error("la sesión sigue anónima");
@@ -181,14 +183,17 @@ async function verify(request: CodeRequest, token: string) {
  * "pending": hay un aviso sin enviar y verificar cambiaría de usuario.
  */
 export async function verifyCode(request: CodeRequest, token: string): Promise<"ok" | "changed" | "pending"> {
-  const work = async (pending: boolean) => {
+  const work = async (pending: boolean | null) => {
     const session = await currentSession();
     if ((session?.user.id ?? null) !== request.from) {
       await forgetRequest();
       return "changed" as const;
     }
     // Sumar el correo no cambia el id; sin sesión no hay identidad que perder.
-    if (pending && request.kind === "signin" && session) return "pending" as const;
+    if (pending !== false && request.kind === "signin" && session) {
+      if (pending === null) throw UNREADABLE;
+      return "pending" as const;
+    }
     await verify(request, token);
     return "ok" as const;
   };
@@ -198,22 +203,36 @@ export async function verifyCode(request: CodeRequest, token: string): Promise<"
 /** Solo en este teléfono. "pending": hay un aviso sin enviar y no se cambia de identidad. */
 export function signOut(): Promise<"ok" | "pending"> {
   return withQueueIdle(async (pending) => {
+    if (pending === null) throw UNREADABLE;
     if (pending) return "pending";
-    // auth-js borra la sesión local antes de avisar al servidor: sin red también se sale.
-    const { error } = await supabase!.auth.signOut({ scope: "local" });
+    // La marca se quita antes, para que salir a pedido no se vea como "se cerró".
+    await unmarkAccount();
+    const { error } = await signOutLocal();
     if (error && (await supabase!.auth.getSession()).data.session) throw error;
+    // Al renovar mientras salía pudo volver a ponerse.
+    await unmarkAccount();
     await forgetRequest();
     queryClient.removeQueries({ queryKey: ["profile"] });
+    await readAccount();
     return "ok";
   });
 }
 
-export type Problem = "codigo" | "intentos" | "correos" | "correo" | "sinRed" | "falla";
+/** La salida cuando no se puede volver a entrar: lo pendiente se envía sin cuenta. */
+export async function continueWithoutAccount() {
+  await unmarkAccount();
+  await readAccount();
+  void send();
+}
+
+export type Problem = "codigo" | "rechazado" | "intentos" | "correos" | "correo" | "disco" | "sinRed" | "falla";
 
 /** Qué texto mostrar; el mensaje técnico no sale nunca. */
 export function problemOf(error: unknown): Problem {
   const { code, status, message } = (error ?? {}) as { code?: string; status?: number; message?: string };
   if (code === "otp_expired") return "codigo";
+  if (code === "otro_codigo") return "rechazado";
+  if (code === "cola_ilegible") return "disco";
   if (code === "over_email_send_rate_limit") return "correos";
   if (code === "over_request_rate_limit" || status === 429) return "intentos";
   if (code === "validation_failed" || code === "email_address_invalid") return "correo";
@@ -240,7 +259,23 @@ export async function fetchProfile(userId: string): Promise<Profile> {
 export const useProfile = (userId: string) =>
   useQuery({ queryKey: ["profile", userId], queryFn: () => fetchProfile(userId) });
 
-export async function saveProfile(userId: string, values: Profile) {
+/**
+ * Solo lo que la persona cambió: reescribir lo demás devolvería un número ya borrado desde otro teléfono.
+ * null: el número está mal escrito.
+ */
+export function profileChanges(before: Profile, name: string, whatsapp: string): Partial<Profile> | null {
+  const changes: Partial<Profile> = {};
+  if (name !== (before.display_name ?? "")) changes.display_name = name.trim() || null;
+  if (whatsapp !== whatsappInput(before.whatsapp)) {
+    const number = parseWhatsapp(whatsapp);
+    if (number === null) return null;
+    changes.whatsapp = number || null;
+  }
+  return changes;
+}
+
+export async function saveProfile(userId: string, values: Partial<Profile>) {
+  if (Object.keys(values).length === 0) return;
   for (let tries = 1; ; tries++) {
     const { data, error, status } = await withTimeout((signal) =>
       supabase!.from("profiles").update(values).eq("id", userId).select(COLUMNS).abortSignal(signal).single(),

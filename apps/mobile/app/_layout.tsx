@@ -17,6 +17,8 @@ import { queryClient } from "../lib/query";
 import { textos } from "../lib/textos";
 // Se importa aquí para que la cola envíe lo pendiente desde que la app abre.
 import "../lib/outbox";
+// Y la cuenta: al abrir borra un correo pendiente ya vencido.
+import "../lib/account";
 
 SplashScreen.preventAutoHideAsync();
 

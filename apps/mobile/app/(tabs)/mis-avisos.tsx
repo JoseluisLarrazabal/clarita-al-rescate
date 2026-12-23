@@ -9,7 +9,7 @@ import { Button } from "../../components/Button";
 import { ConfirmSheet } from "../../components/ConfirmSheet";
 import { EmptyState, StateMessage } from "../../components/EmptyState";
 import { Notice } from "../../components/Notice";
-import { OutboxCard } from "../../components/OutboxCard";
+import { GuestSheet, OutboxCard } from "../../components/OutboxCard";
 import { useAnnounce } from "../../components/useAnnounce";
 import { problemOf, signOut, useAccount, useProfile } from "../../lib/account";
 import { useOutbox } from "../../lib/outbox";
@@ -24,6 +24,7 @@ export default function MisAvisos() {
   const requireAccount = useRequireAccount();
 
   if (account.status === "account") return <Cuenta userId={account.id} email={account.email} />;
+  if (account.status === "closed") return <Cerrada onEnter={requireAccount} />;
   if (account.status === "offline") {
     return <EmptyState title={TITLE} icon={CloudOff} message={textos.cuentaSinSenal} announce />;
   }
@@ -34,6 +35,24 @@ export default function MisAvisos() {
       message={textos.invitaEntrar}
       action={account.status === "guest" ? { label: textos.entrarConCorreo, onPress: requireAccount } : undefined}
     />
+  );
+}
+
+function Cerrada({ onEnter }: { onEnter: () => void }) {
+  const { item } = useOutbox();
+  const [leaving, setLeaving] = useState(false);
+  return (
+    <>
+      <EmptyState
+        title={TITLE}
+        icon={ClipboardList}
+        message={item && !item.discarding ? textos.sesionCerrada : textos.sesionCerradaSinAviso}
+        action={{ label: textos.entrarDeNuevo, onPress: onEnter }}
+        secondaryAction={{ label: textos.seguirSinCuenta, onPress: () => setLeaving(true) }}
+        announce
+      />
+      <GuestSheet visible={leaving} onClose={() => setLeaving(false)} />
+    </>
   );
 }
 

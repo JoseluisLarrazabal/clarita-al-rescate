@@ -17,10 +17,12 @@ import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
 import { discardTemp } from "./photo";
-import { ensureSession, supabase, withTimeout } from "./supabase";
+import { ensureSession, sessionSettled, supabase, withTimeout } from "./supabase";
 
 const KEY = "clarita.pendiente";
 const UPLOAD_MS = 60_000;
+// Cambiar de identidad espera lo que tarde una renovación con sus reintentos.
+const SETTLE_MS = 30_000;
 
 type State = {
   ready: boolean;
@@ -222,12 +224,18 @@ function exclusive(work: () => Promise<void>) {
 
 /**
  * Para cambiar de identidad: espera a que la cola quede quieta y no deja enviar mientras dura `work`,
- * que recibe si hay un aviso sin enviar. Sin poder leer el disco, se supone que lo hay.
+ * que recibe si hay un aviso sin enviar (null: no se pudo leer el disco).
  */
-export async function withQueueIdle<T>(work: (pending: boolean) => Promise<T>): Promise<T> {
+export async function withQueueIdle<T>(work: (pending: boolean | null) => Promise<T>): Promise<T> {
   const read = await loaded();
   while (running) await running.catch(() => {});
-  const job = work(!read || state.item !== null);
+  const job = (async () => {
+    // Un alta anónima que el envío dejó de esperar pisaría la cuenta nueva: si no termina, no se sigue.
+    await withTimeout(sessionSettled, SETTLE_MS);
+    return work(read ? state.item !== null : null);
+  })().catch((error) => {
+    throw error?.message === "timeout" ? new Error("la cola sigue ocupada") : error;
+  });
   running = job;
   try {
     return await job;

@@ -1,5 +1,5 @@
 import { space } from "@clarita/shared/tokens";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useIsFocused, useRouter } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, ScrollView, Text, TextInput, View } from "react-native";
@@ -24,7 +24,7 @@ import {
   type Problem,
 } from "../lib/account";
 import { useOutbox } from "../lib/outbox";
-import { problemaCuenta, textos } from "../lib/textos";
+import { CODE_LENGTH, problemaCuenta, textos } from "../lib/textos";
 
 const RESEND_MS = 60_000;
 
@@ -40,13 +40,15 @@ export default function Entrar() {
 
   // Con cuenta (recién verificada, o ya la tenía) se vuelve adonde estaba.
   const signedIn = account.status === "account";
+  // Con otra pantalla encima, "atrás" la cerraría a ella: se espera a volver.
+  const focused = useIsFocused();
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn || !focused) return;
     void forgetRequest();
     AccessibilityInfo.announceForAccessibility(textos.entraste);
     if (router.canGoBack()) router.back();
     else router.replace("/mis-avisos");
-  }, [signedIn, router]);
+  }, [signedIn, focused, router]);
 
   return (
     <>
@@ -71,7 +73,11 @@ function Steps({ request, onRequest }: { request: CodeRequest | null; onRequest:
   const [blocked, setBlocked] = useState(false);
   const [working, setWorking] = useState<"main" | "resend" | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  // "Cambiar correo": el código pedido sigue valiendo hasta que salga otro.
+  const [editing, setEditing] = useState(false);
+  const coding = !!request && !editing;
   const busy = useRef(false);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const field = useRef<ComponentRef<typeof TextInput>>(null);
 
   const left = request ? Math.max(0, Math.ceil((request.sentAt + RESEND_MS - now) / 1000)) : 0;
@@ -82,13 +88,24 @@ function Steps({ request, onRequest }: { request: CodeRequest | null; onRequest:
     return () => clearInterval(timer);
   }, [waiting]);
 
-  useAnnounce(request ? textos.codigoEnviado(request.email) : null);
-  useAnnounce(request && !waiting ? textos.yaPuedesReenviar : null);
+  // Al sumar el correo, Auth hace esperar entre envíos aunque se cambie de dirección.
+  const mustWait =
+    editing && waiting && request?.kind === "link" && emailSchema.safeParse(address).data !== request.email;
+
+  useAnnounce(coding ? textos.codigoEnviado(request.email) : null);
+  useAnnounce(coding && !waiting ? textos.yaPuedesReenviar : null);
+  useAnnounce(blocked && item ? textos.pendienteBloquea : null);
   useAnnounce(problem && !problem.field ? problem.text : null);
+
+  function block() {
+    Keyboard.dismiss();
+    setBlocked(true);
+  }
 
   function sent(next: CodeRequest) {
     setNow(Date.now());
     setCode("");
+    setEditing(false);
     onRequest(next);
   }
 
@@ -117,7 +134,7 @@ function Steps({ request, onRequest }: { request: CodeRequest | null; onRequest:
 
   // Cambiar de usuario con un aviso en cola lo publicaría con otra identidad.
   function offer(to: string) {
-    if (item) return setBlocked(true);
+    if (item) return block();
     Keyboard.dismiss();
     setTaken(to);
   }
@@ -126,19 +143,23 @@ function Steps({ request, onRequest }: { request: CodeRequest | null; onRequest:
     void run("main", async () => {
       const parsed = emailSchema.safeParse(address);
       if (!parsed.success) return fail("correo");
+      // El mismo correo antes de la espera: el código que llegó sigue sirviendo.
+      if (editing && waiting && parsed.data === request?.email) return setEditing(false);
+      if (mustWait) return;
       const result = await requestCode(parsed.data);
       if (result === "exists") return offer(parsed.data);
-      sent(result);
+      // "done": ya quedó con cuenta y la pantalla se cierra sola.
+      if (result !== "done") sent(result);
     });
 
   const verify = () =>
     void run("main", async () => {
-      if (code.length !== 6) {
+      if (code.length !== CODE_LENGTH) {
         setProblem({ text: textos.codigoIncompleto, field: true });
         return field.current?.focus();
       }
       const result = await verifyCode(request!, code);
-      if (result === "pending") setBlocked(true);
+      if (result === "pending") block();
       if (result === "changed") {
         onRequest(null);
         setProblem({ text: textos.identidadCambio, field: false });
@@ -152,7 +173,7 @@ function Steps({ request, onRequest }: { request: CodeRequest | null; onRequest:
         onRequest(null);
         return offer(request!.email);
       }
-      sent(result);
+      if (result !== "done") sent(result);
     });
 
   const fieldError = problem?.field ? problem.text : undefined;
@@ -160,11 +181,14 @@ function Steps({ request, onRequest }: { request: CodeRequest | null; onRequest:
   return (
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={headerHeight} className="flex-1 bg-bg">
       <ScrollView
+        ref={scroll}
+        // El aviso que bloquea sale al final: se lleva a la vista.
+        onContentSizeChange={() => blocked && scroll.current?.scrollToEnd()}
         keyboardShouldPersistTaps="handled"
         contentContainerClassName="gap-4 px-screen pb-4"
         contentContainerStyle={{ paddingTop: space[2] }}
       >
-        {request ? (
+        {coding ? (
           <>
             <Text className="font-text text-body text-ink">{textos.codigoEnviado(request.email)}</Text>
             <Input
@@ -174,7 +198,7 @@ function Steps({ request, onRequest }: { request: CodeRequest | null; onRequest:
               value={code}
               // Al pegarlo puede venir con espacios.
               onChangeText={(text) => {
-                setCode(text.replace(/\D/g, "").slice(0, 6));
+                setCode(text.replace(/\D/g, "").slice(0, CODE_LENGTH));
                 setProblem(null);
               }}
               error={fieldError}
@@ -198,10 +222,9 @@ function Steps({ request, onRequest }: { request: CodeRequest | null; onRequest:
               label={textos.cambiarCorreo}
               disabled={working !== null}
               onPress={() => {
-                void forgetRequest();
                 setProblem(null);
                 setBlocked(false);
-                onRequest(null);
+                setEditing(true);
               }}
             />
           </>
@@ -225,7 +248,10 @@ function Steps({ request, onRequest }: { request: CodeRequest | null; onRequest:
               textContentType="emailAddress"
               returnKeyType="send"
               onSubmitEditing={send}
+              // Al venir de "Cambiar correo" el foco no se pierde.
+              autoFocus={editing}
             />
+            {mustWait ? <Text className="font-text text-meta text-ink-2">{textos.esperaReenvio(left)}</Text> : null}
           </>
         )}
         {blocked && item ? (
@@ -241,10 +267,10 @@ function Steps({ request, onRequest }: { request: CodeRequest | null; onRequest:
           <Text className="font-text-semibold text-body text-ink">{problem.text}</Text>
         ) : null}
         <Button
-          label={request ? textos.entrar : textos.enviarCodigo}
-          disabled={working === "resend"}
+          label={coding ? textos.entrar : textos.enviarCodigo}
+          disabled={working === "resend" || mustWait}
           loading={working === "main"}
-          onPress={request ? verify : send}
+          onPress={coding ? verify : send}
         />
       </View>
 

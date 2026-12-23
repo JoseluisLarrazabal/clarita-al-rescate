@@ -131,13 +131,16 @@ Solo se envía con la app abierta: ningún texto promete envío en segundo plano
 | Caso | Texto | Acciones |
 |---|---|---|
 | Mis avisos, sin cuenta | Con una cuenta podrás publicar a tu perrito perdido y compartir tu WhatsApp solo con quien aceptes. Te mandamos un código al correo, sin contraseña. | Entrar con mi correo |
-| Pedir el código | Te mandamos un código de 6 números a tu correo. No necesitas contraseña. | Enviarme el código |
+| Pedir el código | Te mandamos un código de 8 números a tu correo. No necesitas contraseña. | Enviarme el código |
 | Escribir el código | Escribe el código que mandamos a {correo}. Si no llega, revisa el correo no deseado. | Entrar · Reenviar código · Cambiar correo |
 | Espera para reenviar | Puedes pedir otro en {n} s. / Ya puedes pedir otro código. | |
-| Código incompleto | Escribe los 6 números del código. | |
+| Código incompleto | Escribe los 8 números del código. | |
 | Entró | Listo, entraste a tu cuenta. | |
-| El correo ya tiene cuenta (título) | Ese correo ya está registrado | Seguir aquí · Entrar a esa cuenta |
-| El correo ya tiene cuenta (detalle) | Si entras a esa cuenta, los avisos que publicaste sin cuenta en este teléfono no pasan a ella y ya no podrás cambiarlos ni borrarlos. Para conservarlos, usa otro correo. | |
+| El correo ya se usó (título) | Ese correo ya se usó antes | Seguir aquí · Seguir con este correo |
+| El correo ya se usó (detalle) | Puede que ya tengas una cuenta o que alguien haya pedido un código con él. Si sigues con este correo, los avisos que publicaste sin cuenta en este teléfono no pasan con él y ya no podrás cambiarlos ni borrarlos. Para conservarlos, usa otro correo. | |
+| La sesión de la cuenta se cerró, con aviso en cola | Tu sesión se cerró. Entra de nuevo para enviar tu aviso. | Entrar de nuevo · Seguir sin cuenta · Descartar |
+| La sesión de la cuenta se cerró, en Mis avisos | Tu sesión se cerró. Entra de nuevo para ver tu cuenta. | Entrar de nuevo · Seguir sin cuenta |
+| Seguir sin cuenta | ¿Seguir sin cuenta? Este teléfono deja de recordar tu cuenta. Si tienes un aviso sin enviar, se publica sin ella y no quedará en tus avisos. | Seguir aquí · Seguir sin cuenta |
 | Cambiar de cuenta o salir con un aviso en cola | Primero envía o descarta tu aviso sin enviar. Después puedes cambiar de cuenta o cerrar sesión. | |
 | La identidad cambió mientras esperaba el código | Pasó algo en este teléfono desde que pediste el código. Pide uno nuevo. | |
 | WhatsApp, quién lo ve | Solo lo verá la persona que aceptes. | |
@@ -154,6 +157,8 @@ Errores al entrar o guardar:
 | Caso | Texto |
 |---|---|
 | Código equivocado o vencido | El código no es correcto o ya venció. Revísalo o pide otro. |
+| Otro usuario registró el correo mientras tanto | No pudimos confirmar ese código. Pide otro con «Reenviar código». |
+| No se puede leer la cola | No pudimos revisar si tienes un aviso sin enviar. Cierra la app, ábrela y vuelve a intentar. |
 | Demasiados intentos | Hiciste muchos intentos. Espera unos minutos y vuelve a probar. |
 | Límite de correos | Ya salió un correo hace poco o se llegó al límite. Espera unos minutos. |
 | Correo mal escrito | Revisa el correo: falta algo o está mal escrito. |
@@ -161,6 +166,8 @@ Errores al entrar o guardar:
 | Cualquier otra falla | No pudimos completar. Vuelve a intentar en un momento. |
 
 Correo del código (`supabase/templates/codigo.html`): asunto **Tu código de Clarita al Rescate**; cuerpo: el código, "Escríbelo en la app. Vence en una hora." y "Si no lo pediste, ignora este correo." Sin enlaces.
+
+Correo de contraseña (`contrasena.html`): asunto **Clarita al Rescate no usa contraseñas**; cuerpo: "Alguien pidió cambiar una contraseña con este correo en Clarita al Rescate." y "La app no usa contraseñas: no tienes que hacer nada. Ignora este correo."
 
 ### Atribución
 En la hoja de zonas, como enlace a openstreetmap.org/copyright: **Zonas: © colaboradores de OpenStreetMap**

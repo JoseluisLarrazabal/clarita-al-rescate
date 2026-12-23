@@ -2,6 +2,9 @@
 import type { Problem } from "./account";
 import type { LocateProblem } from "./location";
 
+/** Dígitos del código por correo (supabase/config.jsonc, otp_length). */
+export const CODE_LENGTH = 8;
+
 export const textos = {
   cercaVacio: "Todavía no hay avisos cerca. Si ves un perrito, sé la primera persona en ayudar.",
   permisoUbicacion: "Usamos tu ubicación para mostrarte los avisos cercanos. Los demás no la ven.",
@@ -57,7 +60,7 @@ export const textos = {
   invitaEntrar:
     "Con una cuenta podrás publicar a tu perrito perdido y compartir tu WhatsApp solo con quien aceptes. Te mandamos un código al correo, sin contraseña.",
   entrarConCorreo: "Entrar con mi correo",
-  entrarIntro: "Te mandamos un código de 6 números a tu correo. No necesitas contraseña.",
+  entrarIntro: `Te mandamos un código de ${CODE_LENGTH} números a tu correo. No necesitas contraseña.`,
   enviarCodigo: "Enviarme el código",
   codigoEnviado: (correo: string) => `Escribe el código que mandamos a ${correo}. Si no llega, revisa el correo no deseado.`,
   entrar: "Entrar",
@@ -65,12 +68,20 @@ export const textos = {
   esperaReenvio: (segundos: number) => `Puedes pedir otro en ${segundos}\u00a0s.`,
   yaPuedesReenviar: "Ya puedes pedir otro código.",
   cambiarCorreo: "Cambiar correo",
-  codigoIncompleto: "Escribe los 6 números del código.",
+  codigoIncompleto: `Escribe los ${CODE_LENGTH} números del código.`,
   entraste: "Listo, entraste a tu cuenta.",
-  correoRegistrado: "Ese correo ya está registrado",
+  correoRegistrado: "Ese correo ya se usó antes",
+  // No se afirma que haya una cuenta: también pasa si alguien solo pidió un código.
   correoRegistradoDetalle:
-    "Si entras a esa cuenta, los avisos que publicaste sin cuenta en este teléfono no pasan a ella y ya no podrás cambiarlos ni borrarlos. Para conservarlos, usa otro correo.",
-  entrarAEsaCuenta: "Entrar a esa cuenta",
+    "Puede que ya tengas una cuenta o que alguien haya pedido un código con él. Si sigues con este correo, los avisos que publicaste sin cuenta en este teléfono no pasan con él y ya no podrás cambiarlos ni borrarlos. Para conservarlos, usa otro correo.",
+  entrarAEsaCuenta: "Seguir con este correo",
+  sesionCerrada: "Tu sesión se cerró. Entra de nuevo para enviar tu aviso.",
+  sesionCerradaSinAviso: "Tu sesión se cerró. Entra de nuevo para ver tu cuenta.",
+  entrarDeNuevo: "Entrar de nuevo",
+  seguirSinCuenta: "Seguir sin cuenta",
+  seguirSinCuentaTitulo: "¿Seguir sin cuenta?",
+  seguirSinCuentaDetalle:
+    "Este teléfono deja de recordar tu cuenta. Si tienes un aviso sin enviar, se publica sin ella y no quedará en tus avisos.",
   pendienteBloquea: "Primero envía o descarta tu aviso sin enviar. Después puedes cambiar de cuenta o cerrar sesión.",
   identidadCambio: "Pasó algo en este teléfono desde que pediste el código. Pide uno nuevo.",
   quienVeWhatsapp: "Solo lo verá la persona que aceptes.",
@@ -91,9 +102,11 @@ export const textos = {
 
 export const problemaCuenta: Record<Problem, string> = {
   codigo: "El código no es correcto o ya venció. Revísalo o pide otro.",
+  rechazado: "No pudimos confirmar ese código. Pide otro con «Reenviar código».",
   intentos: "Hiciste muchos intentos. Espera unos minutos y vuelve a probar.",
   correos: "Ya salió un correo hace poco o se llegó al límite. Espera unos minutos.",
   correo: "Revisa el correo: falta algo o está mal escrito.",
+  disco: "No pudimos revisar si tienes un aviso sin enviar. Cierra la app, ábrela y vuelve a intentar.",
   sinRed: "No hay señal. Vuelve a intentar cuando tengas señal.",
   falla: "No pudimos completar. Vuelve a intentar en un momento.",
 };

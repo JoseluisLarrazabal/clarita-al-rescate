@@ -44,6 +44,7 @@ console.warn = (first, ...rest) => first?.__isAuthError || warn(first, ...rest);
 
 export const SESSION_KEY = "sb-fake-auth-token";
 export const RECORD_KEY = "clarita.pendiente";
+export const MARK_KEY = "clarita.cuenta";
 
 export const world = {};
 
@@ -67,6 +68,9 @@ export function reset() {
     gates: new Map(),
     replies: new Map(),
     failRead: false,
+    failMark: false,
+    /** La siguiente lectura de la sesión guardada espera a esta promesa. */
+    holdSession: null,
     failWrite: false,
     failRender: false,
     picked: null,
@@ -105,7 +109,7 @@ export const snapshot = () => ({
   users: world.users,
 });
 
-export const CODE = "123456";
+export const CODE = "12345678";
 const emailOf = (user) => [...world.emails].find(([, id]) => id === user)?.[0];
 /** Con forma de JWT: la app lee de ahí el claim is_anonymous. */
 export const session = (user, expiresIn = 3600, anonymous = !emailOf(user)) => ({
@@ -219,6 +223,7 @@ export const AppState = {
   },
 };
 export const onlineManager = {
+  isOnline: () => world.online,
   subscribe: (listener) => world.onOnline.push(listener),
   setEventListener() {},
 };
@@ -247,6 +252,12 @@ const written = () => world.onWrite?.();
 export default {
   getItem: async (key) => {
     if (world.failRead && key === RECORD_KEY) throw new Error("lectura");
+    if (world.failMark && key === MARK_KEY) throw new Error("lectura");
+    if (world.holdSession && key === SESSION_KEY) {
+      const held = world.holdSession;
+      world.holdSession = null;
+      await held;
+    }
     return world.storage.get(key) ?? null;
   },
   setItem: async (key, value) => {

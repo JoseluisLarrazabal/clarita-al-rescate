@@ -62,17 +62,22 @@ Pantallas `app/entrar.tsx` y `app/perfil.tsx`, cuenta en "Mis avisos"; lógica e
 - **Confirmación de correo activa** (`enable_confirmations = true`). Sin ella, `updateUser({ email })` daba cuenta permanente sin verificar y se podía tomar el correo de otra persona. Sin cambios de SQL.
 - **Dos caminos:** sin sesión, `signInWithOtp` (entra o crea). Con sesión anónima, `updateUser` sobre el mismo usuario: el `id` y sus avisos se conservan. `verifyOtp` usa `email` o `email_change` según el camino.
 - **Cuenta = token con `is_anonymous = false`**, que es lo que mira `private.is_account()`. No se confía en `user.email` ni en `user.is_anonymous`; un token viejo se renueva.
-- **Correo ya registrado** (`email_exists`): se avisa antes y se entra con `signInWithOtp`. Los avisos anónimos no se migran.
+- **Correo ya usado** (`email_exists`): se avisa antes, sin afirmar que haya cuenta, y se entra con `signInWithOtp`. Los avisos anónimos no se migran.
+- **Código de 8 dígitos** (decisión del chairman en la revisión de `feat/cuenta`): probar códigos solo lo frena un límite por IP.
 - **Con un aviso en cola** no se entra a otra cuenta ni se sale; vincular al mismo usuario sí. El cambio de identidad corre dentro del candado de la cola (`withQueueIdle`): no hay envío a medias mientras cambia.
-- **Código pendiente:** correo, camino y hora en AsyncStorage (`clarita.entrar`), 1 h. Sobrevive a salir a la app de correo y a que Android cierre la app. El correo no va en logs ni en rutas.
-- **Cerrar sesión:** `signOut({ scope: "local" })` y se borra el perfil de la caché. No se ofrece a una sesión anónima.
+- **Código pendiente:** correo, camino y hora en AsyncStorage (`clarita.entrar`), 1 h. Sobrevive a salir a la app de correo y a que Android cierre la app; al abrir se borra el vencido. Se muestra sin esperar a la red. "Cambiar correo" no lo borra hasta que salga otro. El correo no va en logs ni en rutas.
+- **Cerrar sesión:** `signOut({ scope: "local" })` y se borra el perfil de la caché. No se ofrece a una sesión anónima. Sin red y con el token vencido sale al primer intento (no se revoca en el servidor).
+- **Sesión de cuenta que se cierra sola:** una marca sin datos (`clarita.cuenta`) impide crear una anónima en su lugar. El aviso espera en la cola; se puede entrar de nuevo, **Seguir sin cuenta** (quita la marca) o descartarlo. La marca se quita solo si la persona lo pide. Sin poder leerla no se crea la anónima.
+- **Alta anónima tardía:** cambiar de identidad espera (hasta 30 s) el `ensureSession` que el envío dejó de esperar; si no termina, pide volver a intentar.
+- **Perfil:** se guarda solo lo que la persona cambió.
 - **WhatsApp:** 8 dígitos con 6 o 7 se guardan con `+591`; otro país con `+`; vacío borra. La base solo exige E.164.
 - **Exigir cuenta** (filas 5 y 6): `useRequireAccount()` devuelve una función que responde `true` o abre `/entrar`; al entrar se vuelve con `router.back()`.
 
 ### Límites y riesgos conocidos
 - **Borrar la cuenta desde la app no existe** y Google Play lo exige (con una vía web además) para apps que crean cuentas. Falta función en la base (borrar usuario, avisos, fotos y perfil) y pantalla. Bloquea la publicación, no la beta interna.
-- `email_exists` sale también con una cuenta **sin confirmar**. Quien pidió un código sin sesión, no lo usó, publicó anónimo y luego usa el mismo correo tiene que elegir entre entrar (pierde el control de esos avisos) u otro correo.
-- `updateUser` y `signInWithOtp` permiten saber si un correo está registrado (comportamiento de Auth). Probar códigos solo lo frenan los límites de Auth: CAPTCHA pendiente (M3).
+- `email_exists` sale también con un correo **sin confirmar**: basta con que alguien haya pedido un código. Lo puede causar la propia persona (pide código sin sesión, publica anónimo, vuelve) o un tercero que pida un código con un correo ajeno; el dueño tiene que elegir entre seguir con ese correo (pierde el control de sus avisos anónimos) o usar otro.
+- `updateUser` y `signInWithOtp` permiten saber si un correo está registrado (comportamiento de Auth). Probar códigos solo lo frena el límite por IP de `/verify`: el CAPTCHA no cubre esa ruta.
+- Aviso que ya se había intentado publicar con una cuenta que luego se cerró sola: no se puede saber si quedó publicado. Al descartarlo puede seguir publicado; con **Seguir sin cuenta** o entrando con otro correo puede quedar duplicado (la clave única es `author_id` + `client_ref`).
 - Perfil sin aviso al salir con cambios sin guardar.
 
 ## Necesita al CTO
