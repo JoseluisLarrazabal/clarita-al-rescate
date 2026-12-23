@@ -1,4 +1,4 @@
-# Plan — Pipeline de fotos y coincidencias (CLA-63 a CLA-66 · M2-06 a M2-09)
+# Plan — Pipeline de fotos y coincidencias (CLA-46 a CLA-49 · M2-06 a M2-09)
 
 Decidido por el agente el 2026-12-23 bajo el objetivo del CTO de avanzar sin pausa; sin aprobación explícita de este plan. Base: [`architecture.md`](architecture.md), [`plan-storage-v1.md`](plan-storage-v1.md), [`plan-esquema-v1.md`](plan-esquema-v1.md) (reglas para M2 y M3), [ADR-0003](adr/0003-vision-embeddings.md).
 
