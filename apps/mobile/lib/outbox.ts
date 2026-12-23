@@ -17,7 +17,7 @@ import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
 import { discardTemp } from "./photo";
-import { ensureSession, sessionSettled, supabase, withTimeout } from "./supabase";
+import { ensureSession, renewOrDrop, sessionSettled, supabase, withTimeout } from "./supabase";
 
 const KEY = "clarita.pendiente";
 const UPLOAD_MS = 60_000;
@@ -144,14 +144,11 @@ async function deliver() {
 
 // Qué rehacer antes del segundo intento; los demás errores esperan al próximo envío.
 async function recover(step: Step) {
-  const { auth } = supabase!;
-  if (step === "newSession") await withTimeout(() => auth.signOut({ scope: "local" }));
-  else if (step === "refresh") {
-    const { error } = await withTimeout(() => auth.refreshSession());
-    if (error && nextStep(error) !== "newSession") throw error;
-    if (error) await withTimeout(() => auth.signOut({ scope: "local" }));
-  } else if (step !== "reupload") return false;
-  if (step !== "refresh") await update({ path: null, uploaded: false });
+  // "newSession" también renueva primero: bad_jwt no dice que la sesión haya muerto. Si nace otra
+  // identidad, deliver pone la ruta nueva.
+  if (step === "refresh" || step === "newSession") await withTimeout(renewOrDrop);
+  else if (step === "reupload") await update({ path: null, uploaded: false });
+  else return false;
   return true;
 }
 
@@ -231,11 +228,12 @@ export async function withQueueIdle<T>(work: (pending: boolean | null) => Promis
   while (running) await running.catch(() => {});
   const job = (async () => {
     // Un alta anónima que el envío dejó de esperar pisaría la cuenta nueva: si no termina, no se sigue.
-    await withTimeout(sessionSettled, SETTLE_MS);
+    await withTimeout(sessionSettled, SETTLE_MS).catch(() => {
+      // No es falta de señal: el "timeout" de `work` sí lo es y tiene que llegar tal cual.
+      throw new Error("la cola sigue ocupada");
+    });
     return work(read ? state.item !== null : null);
-  })().catch((error) => {
-    throw error?.message === "timeout" ? new Error("la cola sigue ocupada") : error;
-  });
+  })();
   running = job;
   try {
     return await job;

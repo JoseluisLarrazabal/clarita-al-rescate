@@ -113,6 +113,18 @@ export async function signOutLocal() {
   }
 }
 
+/**
+ * Auth rechazó el token. bad_jwt puede ser solo el token (reloj, firma) con la sesión viva: se renueva, y
+ * solo si la renovación la da por muerta se suelta. true: renovada. Un fallo pasajero se lanza.
+ */
+export async function renewOrDrop() {
+  const { error } = await supabase!.auth.refreshSession();
+  if (!error) return true;
+  if (!isDeadSession(error)) throw error;
+  await supabase!.auth.signOut({ scope: "local" });
+  return false;
+}
+
 // En React Native auth-js no sabe si la app está visible y renovaría el token también en segundo plano.
 if (supabase) {
   AppState.addEventListener("change", (state) => {

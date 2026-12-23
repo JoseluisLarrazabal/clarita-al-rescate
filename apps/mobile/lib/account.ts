@@ -8,7 +8,15 @@ import { z } from "zod";
 
 import { send, withQueueIdle } from "./outbox";
 import { queryClient, useOnline } from "./query";
-import { hadAccount, isAccountToken, signOutLocal, supabase, unmarkAccount, withTimeout } from "./supabase";
+import {
+  hadAccount,
+  isAccountToken,
+  renewOrDrop,
+  signOutLocal,
+  supabase,
+  unmarkAccount,
+  withTimeout,
+} from "./supabase";
 
 // --- Quién es ---
 
@@ -127,7 +135,14 @@ void pendingRequest();
 export async function requestCode(to: string): Promise<CodeRequest | "exists" | "done"> {
   const session = await currentSession();
   if (session && !isAccountToken(session.access_token)) {
-    const { data, error } = await supabase!.auth.updateUser({ email: to });
+    const update = () => supabase!.auth.updateUser({ email: to });
+    let result = await update();
+    if (isDeadSession(result.error)) {
+      // Muerta de verdad (el usuario anónimo ya no existe): no hay nada que conservar.
+      if (!(await renewOrDrop())) return signInCode(to);
+      result = await update();
+    }
+    const { data, error } = result;
     if (!error && data.user.email === to) {
       // Se perdió la respuesta al verificar: basta renovar.
       if (!(await renewedAsAccount())) throw new Error("la sesión sigue anónima");
@@ -135,9 +150,7 @@ export async function requestCode(to: string): Promise<CodeRequest | "exists" | 
     }
     if (!error) return remember({ email: to, kind: "link", from: session.user.id });
     if (error.code === "email_exists") return "exists";
-    if (nextStep(error) !== "newSession") throw error;
-    // El usuario anónimo ya no existe: no hay nada que conservar.
-    await supabase!.auth.signOut({ scope: "local" });
+    throw error;
   }
   return signInCode(to);
 }
@@ -261,12 +274,18 @@ export const useProfile = (userId: string) =>
 
 /**
  * Solo lo que la persona cambió: reescribir lo demás devolvería un número ya borrado desde otro teléfono.
+ * `tried`: lo que ya se intentó guardar; pudo quedar guardado aunque fallara, así que vuelve a ir.
  * null: el número está mal escrito.
  */
-export function profileChanges(before: Profile, name: string, whatsapp: string): Partial<Profile> | null {
+export function profileChanges(
+  before: Profile,
+  name: string,
+  whatsapp: string,
+  tried: Partial<Profile> = {},
+): Partial<Profile> | null {
   const changes: Partial<Profile> = {};
-  if (name !== (before.display_name ?? "")) changes.display_name = name.trim() || null;
-  if (whatsapp !== whatsappInput(before.whatsapp)) {
+  if ("display_name" in tried || name !== (before.display_name ?? "")) changes.display_name = name.trim() || null;
+  if ("whatsapp" in tried || whatsapp !== whatsappInput(before.whatsapp)) {
     const number = parseWhatsapp(whatsapp);
     if (number === null) return null;
     changes.whatsapp = number || null;

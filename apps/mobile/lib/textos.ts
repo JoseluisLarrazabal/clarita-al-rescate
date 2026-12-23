@@ -78,6 +78,7 @@ export const textos = {
   sesionCerrada: "Tu sesión se cerró. Entra de nuevo para enviar tu aviso.",
   sesionCerradaSinAviso: "Tu sesión se cerró. Entra de nuevo para ver tu cuenta.",
   entrarDeNuevo: "Entrar de nuevo",
+  avisoConLaCuenta: "Tu aviso sin enviar se publicará con la cuenta con la que entres.",
   seguirSinCuenta: "Seguir sin cuenta",
   seguirSinCuentaTitulo: "¿Seguir sin cuenta?",
   seguirSinCuentaDetalle:

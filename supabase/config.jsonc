@@ -299,10 +299,11 @@
           "subject": "Tu código de Clarita al Rescate",
           "content_path": "./supabase/templates/codigo.html"
         },
-        // La app no usa contraseñas: sin enlace ni código, para que no sirva de nada.
+        // La app no usa contraseñas, pero /recover reemplaza el código de entrada: el correo tiene que
+        // traer el nuevo (sirve con verifyOtp de tipo "email").
         "recovery": {
-          "subject": "Clarita al Rescate no usa contraseñas",
-          "content_path": "./supabase/templates/contrasena.html"
+          "subject": "Tu código de Clarita al Rescate",
+          "content_path": "./supabase/templates/codigo.html"
         }
       },
 

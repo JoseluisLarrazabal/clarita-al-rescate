@@ -129,6 +129,8 @@ test("respuesta perdida y se vuelve a pedir el código: queda con cuenta", async
 test("usuario anónimo borrado en el servidor: no queda trabado, pide el código de entrada", async () => {
   const { app, id } = await anonymous();
   world.replies.set("updateUser", () => new Response('{"error_code":"user_not_found"}', { status: 403 }));
+  // Borrado el usuario, sus refresh tokens se van con él.
+  world.replies.set("refresh", () => new Response('{"error_code":"refresh_token_not_found"}', { status: 400 }));
   const request = await app.requestCode(TO);
   assert.strictEqual(request.kind, "signin");
   assert.strictEqual(await app.verifyCode(request, CODE), "ok");
@@ -493,4 +495,70 @@ test("cerrar sesión sin red y con el token vencido sale al primer intento", asy
   assert.strictEqual(calls("refresh"), 1);
   assert.strictEqual(storedSession(), null);
   assert.strictEqual(world.storage.get(MARK_KEY), undefined);
+});
+
+// --- bad_jwt: el token no gusta, la sesión puede seguir viva ---
+
+const rejectOnce = (route, status) => {
+  let rejected = false;
+  world.replies.set(route, (serve) => {
+    if (rejected) return serve();
+    rejected = true;
+    return new Response('{"error_code":"bad_jwt","code":"bad_jwt"}', { status });
+  });
+};
+
+test("bad_jwt al sumar el correo: renueva y reintenta sobre la misma sesión", async () => {
+  const { app, id } = await anonymous();
+  rejectOnce("updateUser", 403);
+  const request = await app.requestCode(TO);
+  assert.strictEqual(request.kind, "link");
+  assert.strictEqual(stored().id, id);
+  assert.strictEqual(calls("updateUser"), 2);
+  assert.strictEqual(calls("logout"), 0);
+});
+
+test("bad_jwt y la renovación falla de forma pasajera: no se suelta la sesión", async () => {
+  const { app, id } = await anonymous();
+  rejectOnce("updateUser", 403);
+  world.replies.set("refresh", () => {
+    world.clock += 60_000;
+    return answer({}, 500)();
+  });
+  await assert.rejects(app.requestCode(TO));
+  assert.strictEqual(stored().id, id);
+  assert.strictEqual(calls("otp"), 0);
+});
+
+// --- Sin señal mientras se cambia de identidad ---
+
+test("sin respuesta al verificar dice que no hay señal, no que la cola está ocupada", async () => {
+  const app = await open();
+  const request = await app.requestCode(TO);
+  const held = gate("verify");
+  mock.timers.enable({ apis: ["setTimeout"] });
+  let failure;
+  const verifying = app.verifyCode(request, CODE).catch((error) => (failure = error));
+  await held.arrived;
+  await tick(15_000);
+  await verifying;
+  mock.timers.reset();
+  assert.strictEqual(app.problemOf(failure), "sinRed");
+});
+
+test("tras un guardado sin respuesta, lo intentado vuelve a ir y lo demás no", async () => {
+  const { app, id } = await withAccount();
+  const shown = { display_name: "Ana", whatsapp: "+59171234567" };
+  world.profiles.set(id, { ...shown });
+  world.replies.set("profile", (serve) => {
+    serve();
+    throw new TypeError("Network request failed");
+  });
+  const tried = app.profileChanges(shown, "Ana Q", "71234567");
+  await assert.rejects(app.saveProfile(id, tried));
+  world.replies.clear();
+  // Se arrepiente del nombre; mientras tanto el número se borró desde otro teléfono.
+  world.profiles.set(id, { display_name: "Ana Q", whatsapp: null });
+  await app.saveProfile(id, app.profileChanges(shown, "Ana", "71234567", tried));
+  assert.deepStrictEqual(world.profiles.get(id), { display_name: "Ana", whatsapp: null });
 });

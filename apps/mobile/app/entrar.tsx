@@ -63,6 +63,7 @@ function Steps({ request, onRequest }: { request: CodeRequest | null; onRequest:
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const { item } = useOutbox();
+  const closed = useAccount().status === "closed";
 
   const [address, setAddress] = useState(request?.email ?? "");
   const [code, setCode] = useState("");
@@ -188,6 +189,9 @@ function Steps({ request, onRequest }: { request: CodeRequest | null; onRequest:
         contentContainerClassName="gap-4 px-screen pb-4"
         contentContainerStyle={{ paddingTop: space[2] }}
       >
+        {closed && item && !item.discarding ? (
+          <Text className="font-text-semibold text-body text-ink">{textos.avisoConLaCuenta}</Text>
+        ) : null}
         {coding ? (
           <>
             <Text className="font-text text-body text-ink">{textos.codigoEnviado(request.email)}</Text>

@@ -67,9 +67,11 @@ Pantallas `app/entrar.tsx` y `app/perfil.tsx`, cuenta en "Mis avisos"; lógica e
 - **Con un aviso en cola** no se entra a otra cuenta ni se sale; vincular al mismo usuario sí. El cambio de identidad corre dentro del candado de la cola (`withQueueIdle`): no hay envío a medias mientras cambia.
 - **Código pendiente:** correo, camino y hora en AsyncStorage (`clarita.entrar`), 1 h. Sobrevive a salir a la app de correo y a que Android cierre la app; al abrir se borra el vencido. Se muestra sin esperar a la red. "Cambiar correo" no lo borra hasta que salga otro. El correo no va en logs ni en rutas.
 - **Cerrar sesión:** `signOut({ scope: "local" })` y se borra el perfil de la caché. No se ofrece a una sesión anónima. Sin red y con el token vencido sale al primer intento (no se revoca en el servidor).
-- **Sesión de cuenta que se cierra sola:** una marca sin datos (`clarita.cuenta`) impide crear una anónima en su lugar. El aviso espera en la cola; se puede entrar de nuevo, **Seguir sin cuenta** (quita la marca) o descartarlo. La marca se quita solo si la persona lo pide. Sin poder leerla no se crea la anónima.
+- **Sesión de cuenta que se cierra sola:** una marca sin datos (`clarita.cuenta`) impide crear una anónima en su lugar. El aviso espera en la cola; se puede entrar de nuevo ("Entrar" avisa que saldrá con la cuenta que se use), **Seguir sin cuenta** (quita la marca) o descartarlo. La marca se quita solo si la persona lo pide. Sin poder leerla no se crea la anónima.
 - **Alta anónima tardía:** cambiar de identidad espera (hasta 30 s) el `ensureSession` que el envío dejó de esperar; si no termina, pide volver a intentar.
-- **Perfil:** se guarda solo lo que la persona cambió.
+- **Perfil:** se guarda solo lo que la persona cambió; lo que se intentó y falló vuelve a ir (pudo guardarse).
+- **`bad_jwt`:** antes de soltar una sesión se renueva (`renewOrDrop`); solo se suelta si la renovación la da por muerta.
+- **`/recover`** comparte el código con la entrada: su plantilla es la del código.
 - **WhatsApp:** 8 dígitos con 6 o 7 se guardan con `+591`; otro país con `+`; vacío borra. La base solo exige E.164.
 - **Exigir cuenta** (filas 5 y 6): `useRequireAccount()` devuelve una función que responde `true` o abre `/entrar`; al entrar se vuelve con `router.back()`.
 

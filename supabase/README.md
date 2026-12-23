@@ -78,14 +78,14 @@ Errores (`error.code`; el mensaje no es para mostrar):
 | `42501` | sin sesión, o tabla o columna no permitida | crear la sesión (anónima) antes de subir y publicar |
 
 ## Cuenta por código de correo
-En local: `enable_confirmations = true`, las tres plantillas del código en `config.jsonc` apuntan a `templates/codigo.html` (8 dígitos, sin enlace), la de contraseña a `templates/contrasena.html` (sin código ni enlace: la app no usa contraseñas) y los correos se ven en http://127.0.0.1:55324. **La confirmación tiene que quedar activa:** sin ella `updateUser({ email })` vuelve permanente una sesión anónima con un correo que nadie verificó. Cambiar `config.jsonc` o una plantilla pide `db:stop` y `db:start`.
+En local: `enable_confirmations = true`, las cuatro plantillas de `config.jsonc` apuntan a `templates/codigo.html` (8 dígitos, sin enlace) y los correos se ven en http://127.0.0.1:55324. **La confirmación tiene que quedar activa:** sin ella `updateUser({ email })` vuelve permanente una sesión anónima con un correo que nadie verificó. Cambiar `config.jsonc` o una plantilla pide `db:stop` y `db:start`.
 
 **En la nube se pone a mano en el panel** (Authentication). Pendiente: nada de esto está aplicado.
 
 | Dónde | Qué poner |
 |---|---|
 | Sign In / Providers, Email | Email activado · **Confirm email: activado** · Email OTP Length: **8** (la app solo acepta 8) · Email OTP Expiration: **3600** · Secure email change: activado |
-| Emails, plantillas de autenticación | **Confirm sign up**, **Magic link or OTP** y **Change email address**: asunto `Tu código de Clarita al Rescate`, cuerpo de `templates/codigo.html`. **Reset password**: asunto `Clarita al Rescate no usa contraseñas`, cuerpo de `templates/contrasena.html` (así nadie recibe un enlace para ponerle contraseña a una cuenta) |
+| Emails, plantillas de autenticación | **Confirm sign up**, **Magic link or OTP**, **Change email address** y **Reset password**: asunto `Tu código de Clarita al Rescate`, cuerpo de `templates/codigo.html`. La app no usa contraseñas, pero cualquiera puede llamar a `/recover` y eso reemplaza el código de entrada: el correo tiene que traer el nuevo, que entra igual |
 | Emails, avisos de seguridad | Activar **Password changed** (asunto `Cambió la contraseña de tu cuenta`, cuerpo: "Alguien puso o cambió una contraseña en tu cuenta de Clarita al Rescate. La app no usa contraseñas: si no fuiste tú, avísanos.") y **Email address changed** (asunto `Cambió el correo de tu cuenta`, cuerpo: "El correo de tu cuenta de Clarita al Rescate cambió de {{ .OldEmail }} a {{ .Email }}. Si no fuiste tú, avísanos."). Sin enlaces. Falta definir a qué dirección escribe la gente |
 | URL Configuration | **Site URL:** no dejar `http://localhost:3000`; poner el dominio público cuando exista (pendiente del CTO). Sin Redirect URLs: ningún correo lleva enlace |
 | Emails, SMTP | **Pendiente del CTO.** El correo integrado solo envía a las direcciones del equipo del proyecto y muy pocos por hora: sin SMTP propio nadie más puede entrar. Desactivar el seguimiento de enlaces del proveedor. Si el panel no deja editar las plantillas sin SMTP, configurar primero el SMTP |

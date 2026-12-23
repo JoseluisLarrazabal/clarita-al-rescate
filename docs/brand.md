@@ -140,6 +140,7 @@ Solo se envía con la app abierta: ningún texto promete envío en segundo plano
 | El correo ya se usó (detalle) | Puede que ya tengas una cuenta o que alguien haya pedido un código con él. Si sigues con este correo, los avisos que publicaste sin cuenta en este teléfono no pasan con él y ya no podrás cambiarlos ni borrarlos. Para conservarlos, usa otro correo. | |
 | La sesión de la cuenta se cerró, con aviso en cola | Tu sesión se cerró. Entra de nuevo para enviar tu aviso. | Entrar de nuevo · Seguir sin cuenta · Descartar |
 | La sesión de la cuenta se cerró, en Mis avisos | Tu sesión se cerró. Entra de nuevo para ver tu cuenta. | Entrar de nuevo · Seguir sin cuenta |
+| Entrar con la sesión cerrada y un aviso en cola | Tu aviso sin enviar se publicará con la cuenta con la que entres. | |
 | Seguir sin cuenta | ¿Seguir sin cuenta? Este teléfono deja de recordar tu cuenta. Si tienes un aviso sin enviar, se publica sin ella y no quedará en tus avisos. | Seguir aquí · Seguir sin cuenta |
 | Cambiar de cuenta o salir con un aviso en cola | Primero envía o descarta tu aviso sin enviar. Después puedes cambiar de cuenta o cerrar sesión. | |
 | La identidad cambió mientras esperaba el código | Pasó algo en este teléfono desde que pediste el código. Pide uno nuevo. | |
@@ -167,7 +168,7 @@ Errores al entrar o guardar:
 
 Correo del código (`supabase/templates/codigo.html`): asunto **Tu código de Clarita al Rescate**; cuerpo: el código, "Escríbelo en la app. Vence en una hora." y "Si no lo pediste, ignora este correo." Sin enlaces.
 
-Correo de contraseña (`contrasena.html`): asunto **Clarita al Rescate no usa contraseñas**; cuerpo: "Alguien pidió cambiar una contraseña con este correo en Clarita al Rescate." y "La app no usa contraseñas: no tienes que hacer nada. Ignora este correo."
+El correo de "Reset password" es el mismo del código: pedirlo reemplaza el código de entrada y el nuevo tiene que llegar.
 
 ### Atribución
 En la hoja de zonas, como enlace a openstreetmap.org/copyright: **Zonas: © colaboradores de OpenStreetMap**

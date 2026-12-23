@@ -63,12 +63,13 @@ function Form({ userId, initial }: { userId: string; initial: Profile }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
+  const tried = useRef<Partial<Profile>>({});
   const numberField = useRef<ComponentRef<typeof TextInput>>(null);
   useAnnounce(problem);
 
   async function save() {
     if (busy.current) return;
-    const changes = profileChanges(before, name, whatsapp);
+    const changes = profileChanges(before, name, whatsapp, tried.current);
     if (changes === null) {
       setBadNumber(true);
       return numberField.current?.focus();
@@ -76,6 +77,7 @@ function Form({ userId, initial }: { userId: string; initial: Profile }) {
     busy.current = true;
     setSaving(true);
     setProblem(null);
+    tried.current = changes;
     try {
       await saveProfile(userId, changes);
       AccessibilityInfo.announceForAccessibility(textos.perfilGuardado);
