@@ -258,8 +258,9 @@
       // If enabled, a user will be required to confirm any email change on both the old, and new email
       // addresses. If disabled, only the new email is required to confirm.
       "double_confirm_changes": true,
-      // If enabled, users need to confirm their email address before signing in.
-      "enable_confirmations": false,
+      // Con false, updateUser({ email }) vuelve permanente una sesión anónima SIN comprobar el correo:
+      // cualquiera se quedaría con el de otra persona.
+      "enable_confirmations": true,
       // If enabled, users will need to reauthenticate or have logged in recently to change their password.
       "secure_password_change": false,
       // If enabled, users will need to provide their current password to change their password, unless
@@ -267,8 +268,8 @@
       // "require_current_password": true,
       // Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
       "max_frequency": "1s",
-      // Number of characters used in the email OTP.
-      "otp_length": 6,
+      // 8 y no 6: probar códigos solo lo frena un límite por IP (el CAPTCHA no cubre /verify).
+      "otp_length": 8,
       // Number of seconds before the email OTP expires (defaults to 1 hour).
       "otp_expiry": 3600,
 
@@ -283,13 +284,28 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // Los tres correos que dispara entrar a la cuenta; solo el código, sin enlace (abriría el
+      // navegador). En la nube se pegan a mano en el panel (supabase/README.md).
+      "template": {
+        "confirmation": {
+          "subject": "Tu código de Clarita al Rescate",
+          "content_path": "./supabase/templates/codigo.html"
+        },
+        "magic_link": {
+          "subject": "Tu código de Clarita al Rescate",
+          "content_path": "./supabase/templates/codigo.html"
+        },
+        "email_change": {
+          "subject": "Tu código de Clarita al Rescate",
+          "content_path": "./supabase/templates/codigo.html"
+        },
+        // La app no usa contraseñas, pero /recover reemplaza el código de entrada: el correo tiene que
+        // traer el nuevo (sirve con verifyOtp de tipo "email").
+        "recovery": {
+          "subject": "Tu código de Clarita al Rescate",
+          "content_path": "./supabase/templates/codigo.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {

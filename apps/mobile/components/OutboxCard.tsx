@@ -1,8 +1,10 @@
 import { color, elevation } from "@clarita/shared/tokens";
+import { useRouter } from "expo-router";
 import { CircleCheck, CloudUpload, TriangleAlert } from "lucide-react-native";
 import { useState } from "react";
 import { Text, View } from "react-native";
 
+import { continueWithoutAccount, useAccount } from "../lib/account";
 import { discard, dismissNotice, send, useOutbox } from "../lib/outbox";
 import { useOnline } from "../lib/query";
 import { textos } from "../lib/textos";
@@ -17,10 +19,31 @@ const notices = {
   lost: textos.perdido,
 };
 
+export function GuestSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  return (
+    <ConfirmSheet
+      visible={visible}
+      title={textos.seguirSinCuentaTitulo}
+      message={textos.seguirSinCuentaDetalle}
+      confirmLabel={textos.seguirSinCuenta}
+      onCancel={onClose}
+      onConfirm={() => {
+        onClose();
+        void continueWithoutAccount().catch(() => {});
+      }}
+    />
+  );
+}
+
 /** El aviso sin enviar, o lo que le pasó al último. Sin nada que contar, no pinta nada. */
 export function OutboxCard({ onFix, closable = true }: { onFix: () => void; closable?: boolean }) {
   const { item, sending, notice } = useOutbox();
   const online = useOnline();
+  const router = useRouter();
+  const account = useAccount();
+  const [leaving, setLeaving] = useState(false);
+  // La sesión de la cuenta se cerró: el aviso espera a que entre de nuevo.
+  const closed = !!item && !item.discarding && !sending && account.status === "closed";
   // El client_ref que se quiere descartar: el envío puede terminar con la hoja abierta.
   const [asking, setAsking] = useState<string | null>(null);
   // Se recuerda para que el texto de la hoja no cambie si el registro desaparece mientras tanto.
@@ -36,15 +59,17 @@ export function OutboxCard({ onFix, closable = true }: { onFix: () => void; clos
           : textos.borradoSinSenal
       : sending
         ? textos.enviando
-        : item.problem === "fix"
-          ? textos.enColaCorregir
-          : item.problem === "quota"
-            ? textos.enColaCupo
-            : item.problem === "later"
-              ? online
-                ? textos.enColaFalla
-                : textos.enColaSinSenal
-              : textos.sinEnviar;
+        : closed
+          ? textos.sesionCerrada
+          : item.problem === "fix"
+            ? textos.enColaCorregir
+            : item.problem === "quota"
+              ? textos.enColaCupo
+              : item.problem === "later"
+                ? online
+                  ? textos.enColaFalla
+                  : textos.enColaSinSenal
+                : textos.sinEnviar;
   useAnnounce(message);
   if (!message) return null;
 
@@ -68,7 +93,12 @@ export function OutboxCard({ onFix, closable = true }: { onFix: () => void; clos
         <Button variant="secondary" label={textos.reintentar} onPress={() => void send()} />
       ) : (
         <View className="gap-2">
-          {item.problem === "fix" ? (
+          {closed ? (
+            <>
+              <Button variant="secondary" label={textos.entrarDeNuevo} onPress={() => router.navigate("/entrar")} />
+              <Button variant="secondary" label={textos.seguirSinCuenta} onPress={() => setLeaving(true)} />
+            </>
+          ) : item.problem === "fix" ? (
             <Button variant="secondary" label="Corregir" onPress={onFix} />
           ) : (
             <Button variant="secondary" label="Enviar ahora" onPress={() => void send(true)} />
@@ -83,6 +113,7 @@ export function OutboxCard({ onFix, closable = true }: { onFix: () => void; clos
           />
         </View>
       )}
+      <GuestSheet visible={leaving} onClose={() => setLeaving(false)} />
       <ConfirmSheet
         visible={asking !== null}
         title={textos.descartarTitulo}

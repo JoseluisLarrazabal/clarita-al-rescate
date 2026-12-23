@@ -6,11 +6,12 @@ import { z } from "zod";
 
 /** `status` 0 = no hubo respuesta (sin red o tiempo agotado). */
 export class RequestError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
+  // Sin "parameter property": `node --test` solo quita tipos.
+  readonly status: number;
+
+  constructor(message: string, status: number) {
     super(message);
+    this.status = status;
   }
 }
 

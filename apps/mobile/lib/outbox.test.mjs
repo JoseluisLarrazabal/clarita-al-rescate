@@ -276,3 +276,18 @@ test("descartar con un token que la base rechaza: lo renueva y borra", async () 
   assert.strictEqual(world.reports.length, 0);
   assertNothingLeft();
 });
+
+test("bad_jwt al publicar: renueva y publica con la misma identidad", async () => {
+  const app = await open();
+  const id = await app.ensureSession();
+  let rejected = false;
+  world.replies.set("publish", (serve) => {
+    if (rejected) return serve();
+    rejected = true;
+    return new Response('{"code":"bad_jwt","message":"invalid JWT"}', { status: 401 });
+  });
+  await publish(app);
+  assert.strictEqual(world.reports.length, 1);
+  assert.strictEqual(world.reports[0].author, id);
+  assertNothingLeft();
+});

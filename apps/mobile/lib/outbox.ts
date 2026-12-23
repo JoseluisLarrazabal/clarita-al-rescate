@@ -17,11 +17,12 @@ import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
 import { discardTemp } from "./photo";
-import { ensureSession, supabase } from "./supabase";
+import { ensureSession, renewOrDrop, sessionSettled, supabase, withTimeout } from "./supabase";
 
 const KEY = "clarita.pendiente";
-const CALL_MS = 15_000;
 const UPLOAD_MS = 60_000;
+// Cambiar de identidad espera lo que tarde una renovación con sus reintentos.
+const SETTLE_MS = 30_000;
 
 type State = {
   ready: boolean;
@@ -108,26 +109,6 @@ function loaded() {
     .finally(() => set({ ready: true })));
 }
 
-// El tope cubre hasta tener la respuesta entera. Lo que siga en vuelo no hace daño: la ruta y el
-// client_ref son los mismos en el reintento.
-async function withTimeout<T>(run: (signal: AbortSignal) => PromiseLike<T>, ms = CALL_MS): Promise<T> {
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      run(controller.signal),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          controller.abort();
-          reject(new Error("timeout"));
-        }, ms);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 async function deliver() {
   const client = supabase!;
   const userId = await withTimeout(ensureSession);
@@ -163,14 +144,11 @@ async function deliver() {
 
 // Qué rehacer antes del segundo intento; los demás errores esperan al próximo envío.
 async function recover(step: Step) {
-  const { auth } = supabase!;
-  if (step === "newSession") await withTimeout(() => auth.signOut({ scope: "local" }));
-  else if (step === "refresh") {
-    const { error } = await withTimeout(() => auth.refreshSession());
-    if (error && nextStep(error) !== "newSession") throw error;
-    if (error) await withTimeout(() => auth.signOut({ scope: "local" }));
-  } else if (step !== "reupload") return false;
-  if (step !== "refresh") await update({ path: null, uploaded: false });
+  // "newSession" también renueva primero: bad_jwt no dice que la sesión haya muerto. Si nace otra
+  // identidad, deliver pone la ruta nueva.
+  if (step === "refresh" || step === "newSession") await withTimeout(renewOrDrop);
+  else if (step === "reupload") await update({ path: null, uploaded: false });
+  else return false;
   return true;
 }
 
@@ -239,6 +217,30 @@ function exclusive(work: () => Promise<void>) {
   });
   running = job;
   return job;
+}
+
+/**
+ * Para cambiar de identidad: espera a que la cola quede quieta y no deja enviar mientras dura `work`,
+ * que recibe si hay un aviso sin enviar (null: no se pudo leer el disco).
+ */
+export async function withQueueIdle<T>(work: (pending: boolean | null) => Promise<T>): Promise<T> {
+  const read = await loaded();
+  while (running) await running.catch(() => {});
+  const job = (async () => {
+    // Un alta anónima que el envío dejó de esperar pisaría la cuenta nueva: si no termina, no se sigue.
+    await withTimeout(sessionSettled, SETTLE_MS).catch(() => {
+      // No es falta de señal: el "timeout" de `work` sí lo es y tiene que llegar tal cual.
+      throw new Error("la cola sigue ocupada");
+    });
+    return work(read ? state.item !== null : null);
+  })();
+  running = job;
+  try {
+    return await job;
+  } finally {
+    running = null;
+    void send();
+  }
 }
 
 /** `manual` también reintenta lo que espera corrección. */
