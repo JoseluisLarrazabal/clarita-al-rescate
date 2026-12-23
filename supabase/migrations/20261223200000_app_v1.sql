@@ -183,12 +183,16 @@ language sql immutable set search_path = '' as $$
 -- report_matches revela si un par existe y, con la hora exacta, perdidos falsos y búsqueda binaria la
 -- deducían. (2) Sin "uno por autor", que delataba qué avisos son de la misma persona: se guardan hasta 50
 -- pares y se muestran 10, así tras un "No es" aparece el siguiente.
+-- (3) Al procesar un avistamiento, hasta 5 perdidos por autor: sin tope, una cuenta con 50 perdidos falsos
+-- dejaba fuera al dueño real. No delata autoría: cada dueño solo ve las coincidencias de sus avisos.
 -- date_bin en línea y no private.bin15: no se puede inlinear y por fila costaba más del doble.
 create or replace function private.match_reports(rid uuid)
 returns table (lost_report_id uuid, other_report_id uuid, score real)
 language sql stable security definer set search_path = '' as $$
-  select c.lost_id, c.other_id, c.points from (
+  select t.lost_id, t.other_id, t.points from (
+  select c.*, row_number() over (partition by c.lost_author order by c.points desc, c.lost_id) as nth from (
     select case when me.kind = 'lost' then me.id else r.id end as lost_id,
+      case when me.kind <> 'lost' then r.author_id end as lost_author,
       case when me.kind = 'lost' then r.id else me.id end as other_id,
       (0.7 * max(1 - (mp.embedding operator(extensions.<=>) op.embedding))
         + 0.2 * exp(-extensions.st_distance(me.public_location, r.public_location) / 2000)
@@ -211,8 +215,9 @@ language sql stable security definer set search_path = '' as $$
       -- El avistamiento no es anterior a la pérdida por más de 1 día (la fecha del dueño puede fallar).
       and case when me.kind = 'lost' then date_bin('15 minutes', r.seen_at, timestamptz '2000-01-01Z') - date_bin('15 minutes', me.seen_at, timestamptz '2000-01-01Z')
         else date_bin('15 minutes', me.seen_at, timestamptz '2000-01-01Z') - date_bin('15 minutes', r.seen_at, timestamptz '2000-01-01Z') end >= interval '-1 day'
-    group by me.id, r.id) c
-  order by c.points desc, c.lost_id, c.other_id
+    group by me.id, r.id) c) t
+  where t.lost_author is null or t.nth <= 5
+  order by t.points desc, t.lost_id, t.other_id
   limit 50 $$;
 
 -- Redefine la de pipeline_v1: el score sube también en un par ya decidido (solo se escribe el score); si

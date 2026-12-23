@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(85);
+select plan(86);
 
 delete from reports;
 delete from flags;
@@ -366,6 +366,17 @@ select results_eq($$select count(*)::int, bool_or(other_report_id = pg_temp.r(30
   $$values (50, false)$$, 'un aviso guarda sus 50 mejores pares');
 select is((select other_report_id from private.match_reports(pg_temp.r(1)) limit 1), pg_temp.r(350), 'primero el de mejor score');
 select ok(not exists (select 1 from private.match_reports(pg_temp.r(1)) where other_report_id = pg_temp.r(300)), 'el peor queda fuera');
+
+-- Tope de 5 perdidos por autor al procesar un avistamiento: muchos perdidos falsos no tapan al real.
+delete from reports;
+select pg_temp.public(400 + n, 'lost', 1, 0, (select lost from d)) from generate_series(1, 8) n;
+select pg_temp.done(400 + n, 400 + n) from generate_series(1, 8) n;
+select pg_temp.public(420, 'lost', 2, 0, (select lost from d) - interval '10 days');
+select pg_temp.done(420, 420);
+select pg_temp.public(421, 'sighted', 53, 0, (select lost from d));
+select pg_temp.done(421, 421);
+select results_eq($$select count(*)::int, bool_or(lost_report_id = pg_temp.r(420)) from matches$$,
+  $$values (6, true)$$, 'entran 5 del mismo autor y el del otro dueño, con peor score');
 
 -- storage_cleanup ---------------------------------------------------------------------------------
 delete from reports;

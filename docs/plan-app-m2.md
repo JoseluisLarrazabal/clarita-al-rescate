@@ -29,7 +29,7 @@ Hecha (`20261223200000_app_v1.sql`). Llamadas, ejemplos y códigos de error: [`.
 - **Mis avisos sin función propia:** con las políticas de hoy el autor lee sus avisos, atributos, fotos y solicitudes; faltaba solo el permiso de lectura de `bbox`. `storage_path`, `embedding` y `score` siguen sin lectura. Las coincidencias, con `report_matches` por cada perdido activo.
 
 ### Riesgos aceptados (revisar en M3, con CAPTCHA y moderación)
-- **Llenar la lista.** Avistamientos falsos pueden ocupar los 10 lugares que ve un dueño (ya se podía con varias sesiones anónimas; tras cada "No es" entra el siguiente). Al revés, perdidos falsos pueden ocupar los 50 pares de un avistamiento y dejar fuera al dueño real, sin que este lo note: exige cuenta, y con el tope de 10 por hora una sola los publica en unas 5 horas (antes hacían falta 10 cuentas). Salida sin delatar autoría, si aparece: tope por autor de perdidos solo al procesar un avistamiento.
+- **Llenar la lista.** Avistamientos falsos pueden ocupar los 10 lugares que ve un dueño (ya se podía con varias sesiones anónimas; tras cada "No es" entra el siguiente). Al revés no: al procesar un avistamiento entran hasta 5 perdidos por autor, así que tapar al dueño real pide 10 cuentas. Quien tenga más de 5 perdidos activos cerca puede quedarse sin alguna coincidencia por esa vía.
 - **Cambio de foto.** Un autor hostil puede cambiar las fotos de su aviso después de la coincidencia: el dueño ve la foto nueva con la similitud de la anterior (el score no baja).
 
 ## Decisiones de la app
