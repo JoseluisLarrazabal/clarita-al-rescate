@@ -42,17 +42,21 @@ create table public.reports (
   -- Centro de la celda fija que contiene `location`: 0,003° (~330 m, error máx. ~235 m) o, para
   -- `community`, 0,009° (~1 km, error máx. ~690 m): un perro de barrio está siempre en el mismo sitio
   -- y 30 min de retraso no lo protegen. Determinista a propósito: un desvío aleatorio se promedia con
-  -- varios avisos y revela el punto. 0,009 = 3 x 0,003 con el mismo origen: la celda fina cae entera
-  -- dentro de la gruesa, así que publicar el mismo perro con dos kinds no permite intersectar celdas.
+  -- varios avisos y revela el punto. La celda gruesa se deriva de la fina, floor(floor(x / 0,003) / 3):
+  -- la fina cae entera dentro de la gruesa aun sobre un borde, así que publicar el mismo perro con dos
+  -- kinds no permite intersectar celdas. Siempre floor de punto flotante (la división entera trunca
+  -- hacia cero y rompe el anidado en coordenadas negativas).
   -- Inline (sin función auxiliar): una columna generada exige EXECUTE al rol que inserta y la
   -- función no puede quedar abierta a anon/authenticated.
   public_location extensions.geography(Point, 4326) generated always as (
     extensions.st_setsrid(
       extensions.st_makepoint(
-        (floor(extensions.st_x(location::extensions.geometry) / (case when kind = 'community' then 0.009 else 0.003 end)) + 0.5)
-          * (case when kind = 'community' then 0.009 else 0.003 end),
-        (floor(extensions.st_y(location::extensions.geometry) / (case when kind = 'community' then 0.009 else 0.003 end)) + 0.5)
-          * (case when kind = 'community' then 0.009 else 0.003 end)
+        case when kind = 'community'
+          then (floor(floor(extensions.st_x(location::extensions.geometry) / 0.003) / 3) + 0.5) * 0.009
+          else (floor(extensions.st_x(location::extensions.geometry) / 0.003) + 0.5) * 0.003 end,
+        case when kind = 'community'
+          then (floor(floor(extensions.st_y(location::extensions.geometry) / 0.003) / 3) + 0.5) * 0.009
+          else (floor(extensions.st_y(location::extensions.geometry) / 0.003) + 0.5) * 0.003 end
       ), 4326
     )::extensions.geography
   ) stored,

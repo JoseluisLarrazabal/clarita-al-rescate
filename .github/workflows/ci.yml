@@ -31,6 +31,26 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run typecheck lint test build
 
+  db:
+    name: db
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # version comes from package.json "packageManager"
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Solo Postgres (sin el resto del stack): alcanza para el esquema auth del seed.
+      - run: pnpm exec supabase db start
+      - run: pnpm exec supabase db reset
+      - run: pnpm exec supabase test db
+
   python:
     name: python
     runs-on: ubuntu-latest

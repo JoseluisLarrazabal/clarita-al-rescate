@@ -29,7 +29,7 @@ export type Database = {
                   }
                   ComputedFields: never
                   Insert: {
-                    "answer"?: string | null,"created_at"?: string,"decided_at"?: string | null,"id"?: string,"message": string,"report_id": string,"requester_id": string,"status"?: Database["public"]['Enums']["contact_request_status"]
+                    "answer"?: string | null,"created_at"?: string,"decided_at"?: string | null,"id"?: string,"message": string,"report_id": string,"requester_id"?: string,"status"?: Database["public"]['Enums']["contact_request_status"]
                   }
                   Update: {
                     "answer"?: string | null,"created_at"?: string,"decided_at"?: string | null,"id"?: string,"message"?: string,"report_id"?: string,"requester_id"?: string,"status"?: Database["public"]['Enums']["contact_request_status"]
@@ -181,7 +181,7 @@ isOneToOne: false
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id": string,"created_at"?: string,"description"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["report_kind"],"location": unknown,"name"?: string | null,"public_after"?: string,"public_location"?: never,"seen_at": string,"status"?: Database["public"]['Enums']["report_status"],"verification_question"?: string | null
+                    "author_id"?: string,"created_at"?: string,"description"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["report_kind"],"location": unknown,"name"?: string | null,"public_after"?: string,"public_location"?: never,"seen_at": string,"status"?: Database["public"]['Enums']["report_status"],"verification_question"?: string | null
                   }
                   Update: {
                     "author_id"?: string,"created_at"?: string,"description"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["report_kind"],"location"?: unknown,"name"?: string | null,"public_after"?: string,"public_location"?: never,"seen_at"?: string,"status"?: Database["public"]['Enums']["report_status"],"verification_question"?: string | null
@@ -235,7 +235,22 @@ isOneToOne: true
             [_ in never]: never
           }
           Functions: {
-            [_ in never]: never
+            "contact_whatsapp":
+{ Args: { "request_id": string }; Returns: string
+                           },
+"get_report":
+{ Args: { "id": string }; Returns: {
+              "breed_guess": string,"colors": (Database["public"]['Enums']["dog_color"])[],"description": string,"has_collar": boolean,"id": string,"kind": Database["public"]['Enums']["report_kind"],"lat": number,"lng": number,"name": string,"published_at": string,"seen_at": string,"sex": Database["public"]['Enums']["dog_sex"],"size": Database["public"]['Enums']["dog_size"],"verification_question": string
+            }[]
+                           },
+"respond_contact_request":
+{ Args: { "accept": boolean,"request_id": string }; Returns: boolean
+                           },
+"search_reports":
+{ Args: { "center_lat": number,"center_lng": number,"kinds"?: (Database["public"]['Enums']["report_kind"])[],"max"?: number,"radius_m": number,"skip"?: number }; Returns: {
+              "breed_guess": string,"colors": (Database["public"]['Enums']["dog_color"])[],"description": string,"distance_m": number,"has_collar": boolean,"id": string,"kind": Database["public"]['Enums']["report_kind"],"lat": number,"lng": number,"name": string,"published_at": string,"seen_at": string,"sex": Database["public"]['Enums']["dog_sex"],"size": Database["public"]['Enums']["dog_size"],"verification_question": string
+            }[]
+                           }
           }
           Enums: {
             "contact_request_status": "pending"|"accepted"|"declined","device_platform": "ios"|"android","dog_color": "black"|"white"|"brown"|"tan"|"gray"|"cream"|"reddish"|"brindle","dog_sex": "male"|"female"|"unknown","dog_size": "small"|"medium"|"large","flag_target": "report"|"contact_request","match_status": "suggested"|"confirmed"|"rejected","process_status": "pending"|"done"|"failed"|"rejected","report_kind": "lost"|"sighted"|"sheltered"|"community","report_status": "active"|"reunited"|"closed"

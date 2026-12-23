@@ -69,11 +69,22 @@ Mandan sobre lo de arriba si chocan.
 12. CI: probar primero en local si `supabase db start` deja el esquema `auth` completo para el seed; si no, `supabase start -x` con todo excluido salvo base y auth.
 13. Inventario: tablas, funciones y vistas de `public` para `anon` y `authenticated`; `reports` fuera de la publicación `supabase_realtime`. La salida pública suma la foto en CLA-23.
 
+## Cambios tras la revisión del código (2026-12-23)
+`/code-review high` y un subagente Opus, con los fallos reproducidos en la base local. Mandan sobre lo anterior.
+1. **Tope de 10 avisos por hora con contador propio** (`private.report_quota`). Contar filas de `reports` se saltaba borrando avisos y con peticiones en paralelo. Medido por HTTP: 40 simultáneas, 10 aceptadas.
+2. **`report_attributes.colors`: máximo 8 y sin nulos.** Un arreglo de 5 millones hacía que una búsqueda pública devolviera 50 MB. `kinds` de `search_reports`: máximo 4.
+3. **Cerrar el aviso corta `contact_whatsapp`** (antes solo lo cortaba ocultarlo): quien ya no participa recibía hasta un número nuevo del autor. Decisión del agente, más restrictiva que lo aprobado; el CTO puede revertirla quitando `r.status = 'active'`.
+4. **Quien pidió contacto puede denunciar el aviso aunque esté cerrado u oculto.** Antes, el estafador cerraba el aviso y nadie podía denunciarlo. La copia de la denuncia suma `verification_question` y `breed_guess`, que también son texto público.
+5. `respond_contact_request` con `accept` nulo no decide nada (antes rechazaba sin vuelta atrás).
+6. Pregunta de verificación o respuesta en blanco no valen; `seen_at` desde 2020; coordenadas NaN rechazadas.
+
+Quedan para M3, anotados en el backlog: borrado de avisos con solicitudes (borra la prueba de la víctima), aviso oculto que su autor aún edita o borra, y tope de `contact_requests` y `flags`.
+
 ## Corrección de la cuadrícula (comentario de Codex en CLA-22)
 `public_location` calcula la celda gruesa desde la fina: `floor(floor(x / 0.003) / 3)`. Así un punto en un borde nunca cae en celdas que no encajan. Se edita la migración de CLA-21 en su lugar: no está aplicada en ninguna base con datos (la nube solo tiene la de extensiones). Test: puntos sobre bordes de las dos cuadrículas.
 
 ## Configuración
-- `supabase/config.jsonc`: `enable_anonymous_sign_ins: true` (ADR-0002: avistar sin cuenta). En la nube se activa al aplicar, con CAPTCHA pendiente para M3.
+- `supabase/config.jsonc`: `enable_anonymous_sign_ins: true`, solo local (ADR-0002: avistar sin cuenta). En la nube sigue apagado hasta tener CAPTCHA (M3). No usar `supabase config push`.
 
 ## CI
 Job nuevo `db` en `ci.yml`: Supabase CLI del lockfile, `supabase db start` (solo Postgres, sin el resto del stack, si alcanza para el seed), `supabase db reset`, `supabase test db`. Si el seed necesita el stack completo, se levanta con `-x` para excluir lo que sobra. Se agrega `db` como check requerido en `main` después del primer verde.
