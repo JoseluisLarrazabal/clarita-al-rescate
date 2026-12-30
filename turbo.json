@@ -4,6 +4,6 @@
     "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
     "typecheck": { "dependsOn": ["^typecheck"] },
     "lint": {},
-    "test": {}
+    "test": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/DESIGN.md", "$TURBO_ROOT$/packages/shared/src/**"] }
   }
 }
