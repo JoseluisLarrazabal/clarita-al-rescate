@@ -22,8 +22,12 @@ En "Lo cuida": un archivo es una prueba que falla si se rompe; **revisión** es 
 | P4 | Ninguna foto sale con EXIF ni GPS: se quita en el teléfono y otra vez en el servidor | `lib/photo.ts`, servicio de visión | `photo.test.mjs`, `test_embed.py` |
 | P5 | La foto original es privada y se borra después de procesarla; la pública tiene nombre al azar | `process-photo`, buckets | `handler.test.ts`, `storage_v1.test.sql` |
 | P6 | El aviso anti-estafa se ve al pedir, responder y aceptar un contacto | pantallas de contacto | por construir |
-| P7 | Una denuncia sobrevive aunque el denunciado borre su cuenta o su aviso | trigger de `flags` | `schema_v1.test.sql` |
+| P7 | Una denuncia sobrevive 90 días aunque el denunciado borre su cuenta o su aviso | trigger de `flags`, `private.purge_expired` | `schema_v1.test.sql`, `trust_v1.test.sql` |
 | P8 | Nada que identifique a una persona, un perro, un lugar o un aviso sale a analítica ni a registros de errores. Lista en [`metricas.md`](metricas.md) | — | por construir |
+| P9 | Con 3 denuncias de cuentas distintas un aviso se oculta. Oculto, su autor lo lee pero no lo edita, borra, cambia fotos ni responde | trigger de `flags`, políticas RLS, `respond_contact_request` | `trust_v1.test.sql`, `concurrency.sh` |
+| P10 | Borrar un aviso con solicitudes o denuncias no destruye la prueba: sale de la vista de todos y la fila queda 90 días | trigger de `reports` | `trust_v1.test.sql`, `concurrency.sh` |
+| P11 | Borrar la cuenta borra todo lo de la persona; quedan solo las copias dentro de denuncias | `delete_account` y cascadas | `trust_v1.test.sql` |
+| P12 | Moderar es solo del dueño de la base: la app no ve la cola ni restaura, retira o suspende | esquema `private` | `trust_v1.test.sql` |
 
 ## Comportamiento del producto
 | # | Invariante | Dónde se cumple | Lo cuida |
@@ -38,6 +42,7 @@ En "Lo cuida": un archivo es una prueba que falla si se rompe; **revisión** es 
 | C8 | Los cinco estados son Perdido, Avistado, En refugio, Comunitario y Reunido, siempre con color, icono y palabra | `tokens.ts`, `StatusBadge` | `design.test.js`; el uso, revisión |
 | C9 | Todo color, radio, espacio y tamaño de texto sale de los tokens, y los tokens son los de [`DESIGN.md`](DESIGN.md) | `tokens.ts`, tema de NativeWind | `design.test.js`, `tokens.test.ts`, `tailwind.test.js` |
 | C10 | La dirección pública de un aviso es `/a/{id}` y no cambia: ya circula en WhatsApp | ruta `a/[id]` | revisión |
+| C11 | Por cuenta y hora: 10 avisos, 5 solicitudes de contacto, 10 denuncias. Borrar no devuelve cupo | `private.quota` | `rls_v1.test.sql`, `trust_v1.test.sql`, `concurrency.sh` |
 
 ## Operación
 | # | Invariante | Dónde se cumple | Lo cuida |

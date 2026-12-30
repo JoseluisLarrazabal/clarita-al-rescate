@@ -35,10 +35,10 @@ create function pg_temp.admin() returns void language sql as $$
 create function pg_temp.publish(ref int, kind report_kind, paths text[]) returns uuid language sql as $$
   select public.publish_report(pg_temp.ref(ref), kind, -17.3938, -66.1570, now() - interval '1 hour', paths) $$;
 create function pg_temp.quota(n int) returns int language sql as $$
-  select coalesce((select cardinality(recent) from private.report_quota where user_id = pg_temp.u(n)), 0) $$;
+  select coalesce((select cardinality(recent) from private.quota where user_id = pg_temp.u(n) and action = 'reports'), 0) $$;
 create function pg_temp.set_quota(n int, slots int) returns void language sql as $$
-  insert into private.report_quota values (pg_temp.u(n), array_fill(now(), array[slots]))
-  on conflict (user_id) do update set recent = excluded.recent $$;
+  insert into private.quota (user_id, action, recent) values (pg_temp.u(n), 'reports', array_fill(now(), array[slots]))
+  on conflict (user_id, action) do update set recent = excluded.recent $$;
 
 insert into auth.users (id, instance_id, aud, role, email, is_anonymous)
 select pg_temp.u(n), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
@@ -204,7 +204,7 @@ select lives_ok($$update reports set status = 'active' where id = pg_temp.r(2)$$
 
 -- Coincidencias --------------------------------------------------------------------------------------
 delete from reports;
-delete from private.report_quota;
+delete from private.quota;
 create function pg_temp.report(n int, author int, kind report_kind) returns void language sql as $$
   insert into reports (id, author_id, kind, location, seen_at)
   values (pg_temp.r(n), pg_temp.u(author), kind, st_makepoint(-66.1570, -17.3938)::geography, now() - interval '3 hours');
@@ -358,7 +358,7 @@ select results_eq($$select published_at from report_matches(pg_temp.r(1))$$,
 -- Flujo real: publicar y procesar. El mismo voluntario ve a Toby dos veces antes de que se publique el perdido.
 select pg_temp.admin();
 delete from reports;
-delete from private.report_quota;
+delete from private.quota;
 select pg_temp.as(5, true);
 select pg_temp.publish(201, 'sighted', pg_temp.paths(5, 1, 1));
 select pg_temp.publish(202, 'sighted', pg_temp.paths(5, 2, 2));

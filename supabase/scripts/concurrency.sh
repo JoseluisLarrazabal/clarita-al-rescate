@@ -4,7 +4,10 @@
 #  2. dos reclamos a la vez no toman la misma foto ni se esperan;
 #  3. reabrir un aviso mientras se completa otro no pierde la coincidencia ni traba la base;
 #  4. borrar avisos mientras se completa una foto no da error ni deadlock;
-#  5. publicar dos veces a la vez con el mismo client_ref da un solo aviso y gasta un solo cupo.
+#  5. publicar dos veces a la vez con el mismo client_ref da un solo aviso y gasta un solo cupo;
+#  6. los topes de solicitudes y denuncias no se pasan con peticiones en paralelo;
+#  7. dos denuncias simultáneas (la 2.ª y la 3.ª) ocultan el aviso;
+#  8. el autor no borra ni se lleva la prueba de un aviso mientras entra la denuncia o la solicitud.
 # Deja una fila en storage.objects (borrarla exige saltar la protección de Storage); db:reset la quita.
 # Deja la base como la encontró. Uso: bash supabase/scripts/concurrency.sh
 set -euo pipefail
@@ -12,6 +15,8 @@ export PGPASSWORD=postgres
 sql() { psql -h 127.0.0.1 -p 55322 -U postgres -d postgres -X -qAt -v ON_ERROR_STOP=1 "$@"; }
 
 u1=b9000000-0000-4000-8000-000000000001 u2=b9000000-0000-4000-8000-000000000002
+u3=b9000000-0000-4000-8000-000000000003 u4=b9000000-0000-4000-8000-000000000004
+lost2=c9000000-0000-4000-8000-000000000003
 lost=c9000000-0000-4000-8000-000000000001 seen=c9000000-0000-4000-8000-000000000002
 p1=e9000000-0000-4000-8000-000000000001 p2=e9000000-0000-4000-8000-000000000002
 p3=e9000000-0000-4000-8000-000000000003
@@ -19,7 +24,8 @@ vec="(select ('[1' || repeat(',0', 383) || ']')::extensions.vector)"
 complete() { echo "select public.complete_photo('$1', 'cc-pub-$1', null, $vec, 'm1');"; }
 
 cleanup() {
-  sql -c "delete from auth.users where id in ('$u1', '$u2');
+  sql -c "delete from public.flags where target_id in ('$lost', '$lost2', '$seen');
+    delete from auth.users where id in ('$u1', '$u2', '$u3', '$u4');
     delete from public.storage_deletions where storage_path like 'cc-%';"
 }
 trap cleanup EXIT
@@ -30,7 +36,7 @@ setup() {
   sql <<SQL
 insert into auth.users (id, instance_id, aud, role, email)
 select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', id || '@example.com'
-from unnest(array['$u1', '$u2']::uuid[]) id;
+from unnest(array['$u1', '$u2', '$u3', '$u4']::uuid[]) id;
 insert into public.reports (id, author_id, kind, location, seen_at) values
   ('$lost', '$u1', 'lost', extensions.st_makepoint(-66.157, -17.3938)::extensions.geography, now() - interval '1 day'),
   ('$seen', '$u2', 'sighted', extensions.st_makepoint(-66.157, -17.3938)::extensions.geography, now());
@@ -131,8 +137,8 @@ check 'borrar el aviso de una foto que se está completando espera' "$deleted" n
 setup
 sql -c "insert into storage.objects (bucket_id, name, owner_id) values ('originals', 'cc-original', '$u1') on conflict do nothing;
   delete from public.storage_deletions where storage_path = 'cc-original';
-  insert into private.report_quota values ('$u1', array_fill(now(), array[9]))
-  on conflict (user_id) do update set recent = excluded.recent"
+  insert into private.quota (user_id, action, recent) values ('$u1', 'reports', array_fill(now(), array[9]))
+  on conflict (user_id, action) do update set recent = excluded.recent"
 publish="set local role authenticated;
   set local request.jwt.claims = '{\"sub\": \"$u1\", \"role\": \"authenticated\", \"is_anonymous\": false}';
   select public.publish_report('d9000000-0000-4000-8000-000000000001', 'lost', -17.39, -66.15, now(), '{cc-original}')"
@@ -141,6 +147,53 @@ check 'mismo client_ref a la vez: sin error' "$failed" 0
 check 'mismo client_ref a la vez: un aviso, una foto y un cupo' "$(sql -c "select
   (select count(*) from public.reports where client_ref = 'd9000000-0000-4000-8000-000000000001'),
   (select count(*) from public.report_photos where storage_path = 'cc-original'),
-  (select cardinality(recent) from private.report_quota where user_id = '$u1')")" '1|1|10'
+  (select cardinality(recent) from private.quota where user_id = '$u1' and action = 'reports')")" '1|1|10'
 check 'mismo client_ref a la vez: el segundo devuelve el id del primero' "$second" \
   "$(sql -c "select id from public.reports where client_ref = 'd9000000-0000-4000-8000-000000000001'")"
+
+# Topes, ocultar solo y borrado con pruebas (trust_v1) ------------------------------------------------
+# Sentencias que corren con la cuenta $1.
+as() { echo "set local role authenticated; set local request.jwt.claims = '{\"sub\": \"$1\", \"role\": \"authenticated\", \"is_anonymous\": false}';"; }
+flag() { echo "insert into public.flags (target_type, target_id, reason) values ('report', '$1', 'cc');"; }
+ask() { echo "insert into public.contact_requests (report_id, message) values ('$1', 'cc');"; }
+# Segundo perdido de u1, público.
+second_lost() {
+  sql -c "insert into public.reports (id, author_id, kind, location, seen_at)
+      values ('$lost2', '$u1', 'lost', extensions.st_makepoint(-66.157, -17.3938)::extensions.geography, now());
+    alter table public.reports disable trigger reports_before_write;
+    update public.reports set public_after = now() - interval '1 hour' where id = '$lost2';
+    alter table public.reports enable trigger reports_before_write"
+}
+used() { sql -c "insert into private.quota (user_id, action, recent) values ('$u2', '$1', array_fill(now(), array[$2]))"; }
+
+setup
+second_lost
+used contact_requests 4
+race "$(as $u2) $(ask $lost)" "begin; $(as $u2) $(ask $lost2) commit;"
+check 'tope de solicitudes en paralelo: pasa una sola' \
+  "$failed $(sql -c "select count(*) from public.contact_requests where requester_id = '$u2'")" '1 1'
+
+setup
+second_lost
+used flags 9
+race "$(as $u2) $(flag $lost)" "begin; $(as $u2) $(flag $lost2) commit;"
+check 'tope de denuncias en paralelo: pasa una sola' \
+  "$failed $(sql -c "select count(*) from public.flags where reporter_id = '$u2'")" '1 1'
+
+hidden() { sql -c "select hidden_at is not null, deleted_at is not null from public.reports where id = '$1'"; }
+
+setup
+sql -c "begin; $(as $u1) $(flag $seen) commit;"
+race "$(as $u3) $(flag $seen)" "begin; $(as $u4) $(flag $seen) commit;"
+check 'la 2.ª y la 3.ª denuncia a la vez: el aviso se oculta' "$failed $(hidden $seen)" '0 t|f'
+
+# La 3.ª denuncia oculta mientras el autor borra: el borrado espera y ya no alcanza al aviso.
+setup
+sql -c "begin; $(as $u1) $(flag $seen) commit;" -c "begin; $(as $u3) $(flag $seen) commit;"
+race "$(as $u4) $(flag $seen)" "begin; $(as $u2) delete from public.reports where id = '$seen'; commit;"
+check 'borrar mientras entra la 3.ª denuncia: el aviso queda, oculto y sin borrar' "$failed $(hidden $seen)" '0 t|f'
+
+setup
+second_lost
+race "$(as $u2) $(ask $lost2)" "begin; $(as $u1) delete from public.reports where id = '$lost2'; commit;"
+check 'borrar mientras entra una solicitud: queda como prueba' "$failed $(hidden $lost2)" '0 f|t'
