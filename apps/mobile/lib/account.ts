@@ -218,8 +218,9 @@ export async function verifyCode(request: CodeRequest, token: string): Promise<"
       return "changed" as const;
     }
     // Sumar el correo no cambia el id; sin sesión no hay identidad que perder. Un perdido en cola no salió
-    // con la anónima: justo está esperando la cuenta.
-    if (pending !== false && !needsAccount && request.kind === "signin" && session) {
+    // con la anónima: justo está esperando la cuenta. Con una cuenta sí: saldría con otro autor.
+    const waiting = needsAccount && !isAccountToken(session?.access_token);
+    if (pending !== false && !waiting && request.kind === "signin" && session) {
       if (pending === null) throw UNREADABLE;
       return "pending" as const;
     }
