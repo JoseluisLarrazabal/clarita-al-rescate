@@ -39,6 +39,7 @@ export const textos = {
   salirSinPublicarDetalle: "Se pierde lo que cargaste.",
   salirSinCambios: "¿Salir sin guardar los cambios?",
   salirSinCambiosDetalle: "Tu aviso queda como estaba.",
+  salirTrasFallarDetalle: "Puede que una parte ya se haya guardado. Revisa tu aviso.",
   descartarTitulo: "¿Descartar este aviso?",
   descartarDetalle: "Se borra de tu teléfono y no se publica.",
   descartarIntentadoDetalle: "Se borra de tu teléfono. Si ya se había publicado, intentamos borrarlo también.",

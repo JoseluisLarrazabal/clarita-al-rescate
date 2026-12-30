@@ -1,17 +1,21 @@
 // Avisos propios: tablas por RLS con el cliente con sesión, nunca con `reader`.
 import {
+  editChanges,
   myReport,
+  nextStep,
   parseRows,
   sortMine,
-  type editChanges,
   type MyReport,
+  type ReportEdit,
   type ReportStatus,
 } from "@clarita/shared";
 import { useQuery } from "@tanstack/react-query";
 
+import type { Account } from "./account";
 import { dropPending } from "./outbox";
 import { queryClient, refreshReports, RequestError } from "./query";
-import { supabase, withTimeout } from "./supabase";
+import { renewOrDrop, supabase, withTimeout } from "./supabase";
+import { textos } from "./textos";
 
 // Las columnas van una por una: `*` sobre report_photos da 42501. El lugar exacto no se pide.
 const COLUMNS = `id, kind, status, name, description, verification_question, seen_at, public_after, hidden_at, client_ref,
@@ -21,9 +25,15 @@ const COLUMNS = `id, kind, status, name, description, verification_question, see
 type Response = { data: unknown; error: { message: string; code: string } | null; status: number };
 
 async function run(request: (signal: AbortSignal) => PromiseLike<Response>): Promise<unknown> {
-  const { data, error, status } = await withTimeout(request);
-  if (error) throw Object.assign(new RequestError(error.message, status), { code: error.code });
-  return data;
+  for (let tries = 1; ; tries++) {
+    const { data, error, status } = await withTimeout(request);
+    if (!error) return data;
+    const failure = Object.assign(new RequestError(error.message, status), { code: error.code });
+    // Un token viejo se arregla renovándolo una vez. Si la sesión murió, se suelta y no se crea otra.
+    if (tries > 1 || nextStep({ code: error.code, status }) !== "refresh" || !(await withTimeout(renewOrDrop))) {
+      throw failure;
+    }
+  }
 }
 
 /** Una escritura que no tocó ninguna fila (oculto, o borrado desde otro teléfono) no puede pasar por hecha. */
@@ -55,12 +65,23 @@ export const useMyReports = (userId: string | undefined) =>
 
 export const refetchStaleMine = () => void queryClient.refetchQueries({ queryKey: ["mine"], stale: true });
 
+/** Lo que la base confirmó se ve ya, sin esperar a la relectura (que sin red queda en pausa). */
+const patch = (id: string, change: (report: MyReport) => Partial<MyReport>) =>
+  queryClient.setQueriesData<MyReport[]>(
+    { queryKey: ["mine"] },
+    (list) => list && sortMine(list.map((report) => (report.id === id ? { ...report, ...change(report) } : report))),
+  );
+
+// Los valores por defecto de la tabla.
+const NO_ATTRIBUTES = { size: null, sex: "unknown" as const, colors: [], has_collar: null, breed_guess: null };
+
 export async function saveEdit(report: MyReport, { report: columns, attributes }: ReturnType<typeof editChanges>) {
   try {
     if (columns) {
       await write((signal) =>
         supabase!.from("reports").update(columns).eq("id", report.id).select("id").abortSignal(signal),
       );
+      patch(report.id, () => columns);
     }
     if (!attributes) return;
     // Sin fila de atributos (no se publicó por la app) se crea; upsert pediría permiso sobre report_id.
@@ -78,9 +99,12 @@ export async function saveEdit(report: MyReport, { report: columns, attributes }
         supabase!.from("report_attributes").insert({ report_id: report.id, ...attributes }).abortSignal(signal),
       );
     }
+    patch(report.id, (current) => ({
+      report_attributes: { ...NO_ATTRIBUTES, ...current.report_attributes, ...attributes },
+    }));
   } finally {
-    // También al fallar: lo que se ve tiene que ser lo que quedó.
-    await refreshReports();
+    // También al fallar: lo que se ve tiene que ser lo que quedó. Sin esperar.
+    void refreshReports();
   }
 }
 
@@ -88,9 +112,44 @@ export async function saveEdit(report: MyReport, { report: columns, attributes }
 export async function setStatus(id: string, status: ReportStatus) {
   try {
     await write((signal) => supabase!.from("reports").update({ status }).eq("id", id).select("id").abortSignal(signal));
+    patch(id, () => ({ status }));
   } finally {
-    await refreshReports();
+    void refreshReports();
   }
+}
+
+/** La hoja de salida de "Editar". `failed`: un guardado falló y puede haber quedado la mitad. */
+export function editExit(before: ReportEdit, values: ReportEdit, failed: boolean) {
+  const { report, attributes } = editChanges(before, values);
+  return {
+    dirty: failed || !!(report || attributes),
+    message: failed ? textos.salirTrasFallarDetalle : textos.salirSinCambiosDetalle,
+  };
+}
+
+export type Seen = { userId: string; report: MyReport; updatedAt: number };
+
+/**
+ * El aviso que queda a la vista: el recién leído o, si la cuenta dejó de estar disponible, el último que
+ * se vio (para no perder lo escrito). Nunca el de otra persona ni tras cerrar sesión a propósito.
+ */
+export function lastSeen(
+  seen: Seen | null,
+  account: Account,
+  reports: MyReport[] | undefined,
+  id: string,
+  updatedAt: number,
+): Seen | null {
+  // Sin sesión y sin que se haya cerrado sola: salió a propósito.
+  if (account.status === "guest" && !account.id) return null;
+  const userId = "id" in account ? account.id : undefined;
+  if (!userId) return seen;
+  const kept = seen?.userId === userId ? seen : null;
+  // Todavía sin leer (p. ej. al volver a entrar).
+  if (!reports) return kept;
+  const report = reports.find((candidate) => candidate.id === id);
+  if (!report) return null;
+  return kept?.report === report && kept.updatedAt === updatedAt ? kept : { userId, report, updatedAt };
 }
 
 export async function deleteReport(userId: string, report: MyReport) {

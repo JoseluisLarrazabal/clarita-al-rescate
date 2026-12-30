@@ -23,7 +23,7 @@ import { Input } from "../../../components/Input";
 import { OwnReport } from "../../../components/OwnReport";
 import { Section, SexChips, TraitChips, useLeaveGuard } from "../../../components/ReportForm";
 import { useAnnounce } from "../../../components/useAnnounce";
-import { saveEdit } from "../../../lib/mine";
+import { editExit, saveEdit } from "../../../lib/mine";
 import { fraseAviso, problemaAviso, textos } from "../../../lib/textos";
 
 export default function EditarAviso() {
@@ -55,15 +55,15 @@ function Form({ report }: { report: MyReport }) {
   const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const busy = useRef(false);
-  const failed = useRef(false);
+  const [failed, setFailed] = useState(false);
   useAnnounce(problem);
 
   const set = (patch: Partial<ReportEdit>) => setValues((current) => ({ ...current, ...patch }));
-  const pending = editChanges(before, values);
+  const exit = editExit(before, values, failed);
   const confirm = useLeaveGuard({
-    dirty: !saved && !!(pending.report || pending.attributes),
+    dirty: !saved && exit.dirty,
     title: textos.salirSinCambios,
-    message: textos.salirSinCambiosDetalle,
+    message: exit.message,
     onLeave: () => {},
   });
 
@@ -79,11 +79,11 @@ function Form({ report }: { report: MyReport }) {
     setSaving(true);
     setProblem(null);
     try {
-      await saveEdit(report, editChanges(failed.current ? null : before, values));
+      await saveEdit(report, editChanges(failed ? null : before, values));
       AccessibilityInfo.announceForAccessibility(textos.cambiosGuardados);
       return setSaved(true);
     } catch (error) {
-      failed.current = true;
+      setFailed(true);
       setProblem(problemaAviso[mineProblem(error)]);
     }
     busy.current = false;
