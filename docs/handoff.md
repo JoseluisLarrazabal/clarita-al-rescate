@@ -15,9 +15,12 @@
 ## Fuentes de verdad
 | Doc | Qué |
 |---|---|
-| [`prd.md`](prd.md) | Problema, usuarios, alcance, métricas |
+| [`PRODUCT.md`](PRODUCT.md) | Problema, usuarios, alcance, lo que no es, vocabulario y cómo se cambia (reemplaza a `prd.md`) |
+| [`PRINCIPLES.md`](PRINCIPLES.md) | Cómo decidir cuando no hay respuesta escrita, en orden |
+| [`INVARIANTS.md`](INVARIANTS.md) | Lo que ningún cambio puede romper y qué prueba lo cuida |
+| [`../CLAUDE.md`](../CLAUDE.md) | Reglas del repo para agentes: qué leer antes de tocar qué |
 | [`architecture.md`](architecture.md) | Sistema, datos, flujos, seguridad |
-| [`adr/`](adr/) | Decisiones 0001–0007 |
+| [`adr/`](adr/) | Decisiones 0001–0008 |
 | [`council-2026-12-09-arquitectura.md`](council-2026-12-09-arquitectura.md) | Council y cambios al plan |
 | [`mvp-prioritization.md`](mvp-prioritization.md) | Riesgo primero, RICE, MoSCoW, Kano |
 | [`ux-flows.md`](ux-flows.md) | Flujos F1–F6, estados y vacíos |
@@ -33,6 +36,7 @@
 - GitHub: repo público `clarita-al-rescate`.
 
 ## Decisiones
+- CTO 2026-12-30: pidió documentos que fijen el producto para que no cambie. Quedan `PRODUCT.md`, `PRINCIPLES.md`, `INVARIANTS.md` y `DESIGN.md`; cambiar alcance, principio, invariante o dirección visual pide su aprobación y un ADR. El contenido junta decisiones previas; el orden de los principios lo propuso el agente y **falta que el CTO lo confirme**.
 - CTO 2026-12-10: solo free tiers (ADR-0007) · sin keepalive (vigila la pausa él mismo) · Google Play pagado, Apple al final · cycles semanales activos · **autoriza mergear todo PR que pase los gates de revisión**, aunque no haya CI con checks requeridos (excepción a la regla 4 para este proyecto).
 - CTO: Expo iOS+Android + web pública · repo público · piloto Cochabamba · Linear workspace propio.
 - Council: web pública vía Edge Function (Next.js a post-MVP) · benchmark DINOv2/MegaDescriptor/CLIP con eval realista · `model_version` · privacidad y anti-abuso en MVP.
