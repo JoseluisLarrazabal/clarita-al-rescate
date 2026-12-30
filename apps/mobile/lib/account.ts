@@ -159,6 +159,8 @@ export async function requestCode(to: string): Promise<CodeRequest | "exists" | 
     if (!error && data.user.email === to) {
       // Se perdió la respuesta al verificar: basta renovar.
       if (!(await renewedAsAccount())) throw new Error("la sesión sigue anónima");
+      // Un perdido puede estar esperando justo esta cuenta.
+      void send();
       return "done";
     }
     if (!error) return remember({ email: to, kind: "link", from: session.user.id });

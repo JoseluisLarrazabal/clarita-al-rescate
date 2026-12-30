@@ -76,6 +76,7 @@ export function reset() {
     failWrite: false,
     failRender: false,
     picked: null,
+    failPicker: false,
     onWrite: null,
     clock: 0,
     ids: 0,
@@ -325,6 +326,7 @@ export class Directory {
 // --- expo-image-picker, expo-image-manipulator ---
 export const launchCameraAsync = async (options) => {
   world.options = options;
+  if (world.failPicker) throw new Error("copia fallida");
   return { assets: world.picked ? [world.picked].flat().map((uri) => ({ uri })) : null };
 };
 export const launchImageLibraryAsync = launchCameraAsync;

@@ -235,6 +235,18 @@ test("seguir sin cuenta con un perdido en cola: sigue guardado, y al entrar se p
   assertNothingLeft();
 });
 
+test("respuesta perdida al vincular: al volver a pedir el código, el perdido en cola sale", async () => {
+  const app = await open();
+  const id = await app.ensureSession();
+  await publish(app);
+  assert.strictEqual(record().problem, "account");
+  world.emails.set(TO, id);
+  assert.strictEqual(await app.requestCode(TO), "done");
+  await settle(app);
+  assert.strictEqual(world.reports.length, 1);
+  assertNothingLeft();
+});
+
 test("un perdido en cola no impide pasar de una sesión anónima a una cuenta que ya existe", async () => {
   const { app } = await closedWithLost();
   await app.continueWithoutAccount();

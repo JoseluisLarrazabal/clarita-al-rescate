@@ -6,10 +6,14 @@ const MAX_SIDE = 1600;
 
 // Si Android mata la app mientras procesa, quedan originales con GPS en la caché del selector. Al arrancar
 // no hay selección en curso, y es síncrono: no puede pisar una que empiece después.
-try {
-  new Directory(Paths.cache, "ImagePicker").delete();
-} catch {
-  // No existe todavía.
+clearPicker();
+
+function clearPicker() {
+  try {
+    new Directory(Paths.cache, "ImagePicker").delete();
+  } catch {
+    // No existe todavía.
+  }
 }
 
 /**
@@ -25,10 +29,13 @@ export async function pickPhotos(from: "camera" | "library", max = 1): Promise<{
       ? { allowsMultipleSelection: true, selectionLimit: max, orderedSelection: true }
       : {}),
   };
-  const result =
-    from === "camera"
-      ? await ImagePicker.launchCameraAsync(options)
-      : await ImagePicker.launchImageLibraryAsync(options);
+  const result = await (
+    from === "camera" ? ImagePicker.launchCameraAsync(options) : ImagePicker.launchImageLibraryAsync(options)
+  ).catch((error: unknown) => {
+    // Si no puede copiar una (p. ej. está solo en la nube), el selector falla entero y deja las que ya copió.
+    clearPicker();
+    throw error;
+  });
 
   const uris: string[] = [];
   let failure: unknown;

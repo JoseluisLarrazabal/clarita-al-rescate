@@ -138,6 +138,7 @@ Exige cuenta. No promete notificaciones, alertas, coincidencias, póster ni enla
 | Fotos | De 1 a 5. La primera es la portada. Para tomar una, te pedimos la cámara. | Elegir de la galería · Tomar foto · Poner primera · Quitar |
 | Foto para el lector de pantalla | Foto {n} de {total}, portada / La foto {n} es ahora la portada. / Foto quitada. Quedan {n}. | |
 | Preparando, "Publicar" desactivado | Preparando las fotos… (en "Vi un perrito": Preparando la foto…) | |
+| El selector no pudo entregar las fotos | No pudimos usar esas fotos. Puede que alguna no esté en el teléfono: prueba con otras. | |
 | Una foto de varias falló | No pudimos usar alguna de las fotos. Vuelve a elegirla. | |
 | Formulario | Nombre de tu perrito (opcional) · ¿Dónde se perdió? · ¿Cuándo lo viste por última vez? (Hoy · Ayer · Hace 3 días · Hace 1 semana · Otra fecha) · Cómo es (opcional) · Señas (opcional) · Pregunta para verificar (opcional) | Publicar aviso |
 | Ubicación, antes del permiso | Usamos tu ubicación para marcar dónde se perdió. Los demás solo ven una zona aproximada. | Mi ubicación · Elegir zona |

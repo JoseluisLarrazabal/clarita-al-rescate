@@ -138,11 +138,16 @@ export function PlaceField({ place, onChoose, location, explanation }: PlaceProp
       if (found) setSheet(false);
     });
 
-  // Al volver de los ajustes con el permiso ya dado, la pantalla no puede seguir diciendo que falta.
+  // Al volver de los ajustes con el permiso ya dado, la pantalla no puede seguir diciendo que falta. También se
+  // vuelve de la cámara o la galería: ahí no se pisa un lugar elegido ni se repite sola una búsqueda que falló.
   const recheck = useEffectEvent(() => {
-    if (!location.problem) return;
+    if (!location.problem || location.problem === "failed") return;
     Location.getForegroundPermissionsAsync().then(
-      (permission) => permission.granted && void location.run(),
+      (permission) => {
+        if (!permission.granted) return;
+        if (place) location.reset();
+        else void location.run();
+      },
       () => {},
     );
   });
@@ -238,7 +243,7 @@ export function TraitChips({ size, onSize, colors, onColors, hasCollar, onCollar
 /** Cámara o galería, con sus permisos. `onPicked` recibe las fotos ya sin EXIF. */
 export function usePhotoSource(onPicked: (uris: string[]) => void) {
   const [preparing, setPreparing] = useState(false);
-  const [problem, setProblem] = useState<"denied" | "blocked" | "failed" | "some" | null>(null);
+  const [problem, setProblem] = useState<"denied" | "blocked" | "failed" | "several" | "some" | null>(null);
   // Un solo candado para elegir, tomar y publicar: un doble toque llega antes de que el botón se
   // desactive, y no se publica con una foto a medio preparar ni se cambia mientras se guarda.
   const busy = useRef(false);
@@ -263,7 +268,7 @@ export function usePhotoSource(onPicked: (uris: string[]) => void) {
       if (uris.length) onPicked(uris);
       if (failed) setProblem("some");
     } catch {
-      setProblem("failed");
+      setProblem(max > 1 ? "several" : "failed");
     } finally {
       unlock();
       setPreparing(false);
@@ -287,11 +292,13 @@ export function usePhotoSource(onPicked: (uris: string[]) => void) {
   const message =
     problem === "failed"
       ? textos.fallaFoto
-      : problem === "some"
-        ? textos.algunasFotosFallaron
-        : problem
-          ? textos.camaraNegada
-          : textos.permisoCamara;
+      : problem === "several"
+        ? textos.fallaronLasFotos
+        : problem === "some"
+          ? textos.algunasFotosFallaron
+          : problem
+            ? textos.camaraNegada
+            : textos.permisoCamara;
   useAnnounce(problem ? message : null);
 
   return { preparing, problem, message, shoot, lock, unlock };

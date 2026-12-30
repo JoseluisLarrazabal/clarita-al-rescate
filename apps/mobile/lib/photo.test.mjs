@@ -58,6 +58,13 @@ test("cerrar la galería no devuelve nada", async () => {
   assert.deepStrictEqual(await pickPhotos("library", 5), { uris: [], failed: false });
 });
 
+test("si el selector falla entero, las copias que ya hizo no quedan", async () => {
+  world.files.set("file:///cache/ImagePicker/copiada.jpg", "jpeg con exif y gps");
+  world.failPicker = true;
+  await assert.rejects(pickPhotos("library", 5));
+  assert.deepStrictEqual([...world.files.keys()], []);
+});
+
 test("al arrancar borra los originales que quedaron en la caché del selector, y nada más", async () => {
   world.files.set("file:///cache/ImagePicker/olvidada.jpg", "jpeg con exif y gps");
   world.files.set("file:///cache/otra.jpg", "otra");

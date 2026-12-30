@@ -66,6 +66,7 @@ export const textos = {
   fotoPortada: (numero: number) => `La foto ${numero} es ahora la portada.`,
   fotoQuitada: (quedan: number) => `Foto quitada. ${quedan === 1 ? "Queda 1" : `Quedan ${quedan}`}.`,
   faltaFoto: "Agrega al menos una foto.",
+  fallaronLasFotos: "No pudimos usar esas fotos. Puede que alguna no esté en el teléfono: prueba con otras.",
   algunasFotosFallaron: "No pudimos usar alguna de las fotos. Vuelve a elegirla.",
   permisoUbicacionPerdido:
     "Usamos tu ubicación para marcar dónde se perdió. Los demás solo ven una zona aproximada.",
