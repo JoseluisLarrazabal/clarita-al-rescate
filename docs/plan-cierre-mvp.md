@@ -20,12 +20,12 @@ La base (2, 4, 7) y la app (3, 5) avanzan en paralelo, cada una en su worktree. 
 
 ## Decisiones de `trust_v1`
 - **Topes por cuenta:** 5 solicitudes de contacto por hora y 10 denuncias por hora, con el mismo mecanismo que el tope de avisos. Códigos propios para que la app los distinga. Por IP y dispositivo no: Postgres no los ve con garantías; las sesiones anónimas en masa las frena el CAPTCHA (**CTO**, en la nube).
-- **Ocultar solo:** al llegar a 3 denuncias de cuentas distintas sobre un aviso, se oculta. Quien modera lo restaura, y un aviso restaurado no se vuelve a ocultar con las mismas denuncias: hacen falta 3 nuevas.
+- **Ocultar solo:** al llegar a 3 denuncias de cuentas distintas y sin suspender sobre un aviso, se oculta. Quien modera lo restaura, y un aviso restaurado ya no se vuelve a ocultar solo: las denuncias nuevas lo suben en la cola.
 - **Aviso oculto:** su autor lo ve marcado, pero no lo edita, ni cambia fotos, ni lo borra, ni responde solicitudes.
 - **Foto de un aviso oculto:** la derivada queda hasta que alguien modere (se necesita para decidir y para restaurar). Si se confirma el retiro, se borra. Cambia lo escrito en `plan-storage-v1.md`.
-- **Borrar un aviso con solicitudes o denuncias** lo quita de la vista de todos, también de su autor, pero la fila queda 90 días como prueba para la otra persona. Sin ellas, se borra de verdad.
-- **Borrar la cuenta** borra usuario, perfil, avisos, fotos, solicitudes, zona y dispositivos. Quedan solo las copias dentro de denuncias, 90 días. Vale también para una sesión anónima.
-- **Moderar** se hace desde el editor SQL con funciones del esquema `private`; sin pantalla en el MVP.
+- **Borrar un aviso con solicitudes o denuncias** lo quita de la vista de todos, también de su autor, pero la fila queda 90 días como prueba para la otra persona, con el texto que vio al pedir contacto. Sus fotos se borran ya, salvo las citadas en una denuncia. Sin ellas, se borra de verdad.
+- **Borrar la cuenta** borra usuario, perfil, avisos, fotos, solicitudes, zona y dispositivos. Quedan solo las copias dentro de denuncias, 90 días. Vale también para una sesión anónima, y aunque haya denuncias o solicitudes: el derecho de borrado pesa más que la prueba.
+- **Moderar** se hace desde el editor SQL con funciones del esquema `private`; sin pantalla en el MVP. Suspender no tiene fecha; al levantar vuelve solo lo que ocultó la suspensión, nunca lo retirado.
 
 ## Decisiones de `alerts_v1`
 - **Una tabla `notifications`** es a la vez la bandeja de la app y la cola de envío. Guarda tipo, aviso y cantidad; nunca el mensaje de una solicitud ni un WhatsApp.

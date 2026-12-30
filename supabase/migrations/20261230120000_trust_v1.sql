@@ -53,9 +53,29 @@ create trigger contact_requests_quota before insert on public.contact_requests
 create trigger flags_a_quota before insert on public.flags
   for each row execute function private.quota_before_insert('flags', '10', 'KR007');
 
+-- Por qué está oculto, y si moderación ya lo restauró ---------------------------------------------
+-- hidden_reason: `flags` (3 denuncias), `moderation`, `suspension` (se deshace al levantarla) o
+-- `removed` (retiro confirmado). restored_at va en el aviso y no en las denuncias: se purgan a los 90 días.
+alter table public.reports
+  add column hidden_reason text,
+  add column restored_at timestamptz;
+
+-- Ocultar a mano en el editor SQL queda como `moderation`; dejar de estar oculto borra el motivo.
+create function private.reports_hidden_reason() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.hidden_reason := case when new.hidden_at is not null then coalesce(new.hidden_reason, 'moderation') end;
+  return new;
+end $$;
+create trigger reports_hidden_reason before insert or update on public.reports
+  for each row execute function private.reports_hidden_reason();
+
+update public.reports set hidden_reason = 'moderation' where hidden_at is not null;
+alter table public.reports add constraint reports_hidden_reason_check check (
+  (hidden_at is null) = (hidden_reason is null) and hidden_reason in ('flags', 'moderation', 'suspension', 'removed'));
+
 -- Ocultar solo ------------------------------------------------------------------------------------
--- reviewed_at: la pone quien modera. Una denuncia revisada ya no cuenta, así que un aviso restaurado
--- necesita 3 nuevas, sin comparar relojes.
+-- reviewed_at: la pone quien modera. Una denuncia revisada ya no cuenta.
 alter table public.flags add column reviewed_at timestamptz;
 
 create function private.flags_after_insert() returns trigger
@@ -64,16 +84,72 @@ begin
   -- Candado y DESPUÉS contar (sentencia aparte, foto nueva): sin él, dos denuncias simultáneas no se
   -- ven y el aviso no se oculta nunca. El mismo candado ordena la denuncia con el borrado del aviso.
   perform 1 from public.reports where id = new.target_id for no key update;
-  update public.reports r set hidden_at = now()
-  where r.id = new.target_id and r.hidden_at is null
-    -- Una por cuenta (unique). Las de cuentas borradas no cuentan: si no, una sola persona denuncia,
-    -- borra su cuenta, vuelve a entrar con el mismo correo y repite.
+  -- Restaurado por moderación: no se vuelve a ocultar solo. Oculto por suspensión: pasa a `flags`,
+  -- para que levantarla no lo muestre.
+  update public.reports r set hidden_at = coalesce(r.hidden_at, now()), hidden_reason = 'flags'
+  where r.id = new.target_id and r.restored_at is null
+    and (r.hidden_at is null or r.hidden_reason = 'suspension')
+    -- Una por cuenta (unique). Las de cuentas borradas no cuentan (si no, una sola persona denuncia,
+    -- borra su cuenta, vuelve a entrar con el mismo correo y repite), ni las de cuentas suspendidas.
     and (select count(*) from public.flags f where f.target_type = 'report' and f.target_id = r.id
-      and f.reporter_id is not null and f.reviewed_at is null) >= 3;
+      and f.reporter_id is not null and f.reviewed_at is null
+      and not exists (select 1 from auth.users u where u.id = f.reporter_id and u.banned_until > now())) >= 3;
   return null;
 end $$;
 create trigger flags_after_insert after insert on public.flags
   for each row when (new.target_type = 'report') execute function private.flags_after_insert();
+
+-- Copia del texto al pedir contacto -----------------------------------------------------------------
+-- El autor puede editar el aviso antes de borrarlo. Solo texto (≤ 1,3 KB): nunca ubicación, WhatsApp
+-- ni fotos. La escribe la base y nadie la lee desde la app: solo pasa a la copia de una denuncia.
+alter table public.contact_requests add column report_snapshot jsonb;
+
+create function private.contact_requests_snapshot() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  new.report_snapshot := (select jsonb_build_object('name', r.name, 'description', r.description,
+      'verification_question', r.verification_question, 'kind', r.kind)
+    from public.reports r where r.id = new.report_id);
+  return new;
+end $$;
+create trigger contact_requests_snapshot before insert on public.contact_requests
+  for each row execute function private.contact_requests_snapshot();
+
+-- El grant de rls_v1 era de toda la tabla: ahora por columna, sin report_snapshot.
+revoke select on public.contact_requests from authenticated;
+grant select (id, created_at, report_id, requester_id, message, answer, status, decided_at)
+  on public.contact_requests to authenticated;
+
+-- La de storage_v1, más `original`: el texto que vio quien denuncia cuando pidió contacto.
+create or replace function public.flags_before_insert() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.target_type = 'report' then
+    select r.author_id, jsonb_build_object('name', r.name, 'description', r.description, 'kind', r.kind,
+        'verification_question', r.verification_question,
+        'breed_guess', (select a.breed_guess from public.report_attributes a where a.report_id = r.id),
+        'photos', array(select p.public_path from public.report_photos p
+          where p.report_id = r.id and p.process_status = 'done' order by p.position))
+        || coalesce((select jsonb_build_object('original', c.report_snapshot) from public.contact_requests c
+          where c.report_id = r.id and c.requester_id = new.reporter_id), '{}')
+      into new.target_author_id, new.target_snapshot
+    from public.reports r
+    where r.id = new.target_id
+      and r.author_id is distinct from new.reporter_id
+      and (private.is_public(r.status, r.hidden_at, r.public_after) or exists (
+        select 1 from public.contact_requests c where c.report_id = r.id and c.requester_id = new.reporter_id));
+  else
+    -- Solo participa quien es autor del aviso al que se pidió contacto.
+    select c.requester_id, jsonb_build_object('message', c.message, 'answer', c.answer, 'report_id', c.report_id)
+      into new.target_author_id, new.target_snapshot
+    from public.contact_requests c join public.reports r on r.id = c.report_id
+    where c.id = new.target_id and r.author_id is not distinct from new.reporter_id;
+  end if;
+  if new.target_author_id is null then
+    raise exception 'flag not allowed';
+  end if;
+  return new;
+end $$;
 
 -- Aviso oculto y aviso borrado con pruebas ---------------------------------------------------------
 -- deleted_at: el autor lo borró pero hay solicitudes o denuncias. Sale de la vista de todos (también
@@ -94,6 +170,9 @@ begin
       union all select 1 from public.flags where target_type = 'report' and target_id = old.id) then
     return old;
   end if;
+  -- Las fotos se van ya (a la cola de Storage): no quedan 90 días en una URL pública. Las citadas en una
+  -- denuncia las conserva storage_cleanup.
+  delete from public.report_photos where report_id = old.id;
   -- Sin client_ref: publicar otra vez con el mismo crea un aviso nuevo, como tras un borrado normal.
   update public.reports set deleted_at = now(), client_ref = null,
     status = case when status = 'active' then 'closed'::public.report_status else status end
@@ -144,9 +223,19 @@ language sql security definer set search_path = '' as $$
     returning 1)
   select exists (select 1 from u) $$;
 
+-- La de rls_v1, más la suspensión de quien llama: su token sigue vigente hasta 1 h.
+create or replace function public.contact_whatsapp(request_id uuid) returns text
+language sql stable security definer set search_path = '' as $$
+  select p.whatsapp
+  from public.contact_requests c
+  join public.reports r on r.id = c.report_id
+  join public.profiles p on p.id = r.author_id
+  where c.id = request_id and c.requester_id = (select auth.uid()) and c.status = 'accepted'
+    and r.status = 'active' and r.hidden_at is null and private.is_account() and not private.is_suspended() $$;
+
 -- Borrar la cuenta ---------------------------------------------------------------------------------
 -- Todo cae en cascada desde auth.users (los archivos, por la cola storage_deletions); quedan las copias
--- dentro de denuncias. Suspendida no: borrar y volver a entrar con el mismo correo saltaría la suspensión.
+-- dentro de denuncias. Con solicitudes o denuncias también (derecho de borrado). Suspendida no: borrar y volver a entrar con el mismo correo saltaría la suspensión.
 create function public.delete_account() returns void
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -160,46 +249,93 @@ end $$;
 -- Las derivadas citadas solo por denuncias purgadas quedan huérfanas y las borra storage_cleanup.
 create function private.purge_expired() returns void
 language sql set search_path = '' as $$
-  delete from public.flags where created_at < now() - interval '90 days';
+  -- Sin revisar y sobre un aviso que sigue oculto: se quedan hasta que alguien modere.
+  delete from public.flags f where f.created_at < now() - interval '90 days'
+    and not (f.reviewed_at is null and f.target_type = 'report'
+      and exists (select 1 from public.reports r where r.id = f.target_id and r.hidden_at is not null));
   delete from public.reports where deleted_at < now() - interval '90 days' $$;
 
 select cron.schedule('retention', '41 7 * * *', 'select private.purge_expired()');
 
 -- Moderación: solo el dueño de la base, desde el editor SQL. -----------------------------------------
--- Lo denunciado y sin revisar; primero lo que ya está oculto.
+-- Lo denunciado sin revisar y lo oculto (menos lo retirado); primero lo oculto.
 create view private.moderation_queue as
-  select f.target_type, f.target_id, f.target_author_id as author_id, r.hidden_at, r.deleted_at,
-    count(*)::integer as flags, array_agg(f.reason order by f.created_at) as reasons, max(f.created_at) as last_flag_at
-  from public.flags f left join public.reports r on f.target_type = 'report' and r.id = f.target_id
-  where f.reviewed_at is null
-  group by f.target_type, f.target_id, f.target_author_id, r.hidden_at, r.deleted_at
-  order by r.hidden_at is null, count(*) desc, max(f.created_at);
+  with open as (
+    select target_type, target_id, target_author_id, count(*)::integer as flags,
+      array_agg(reason order by created_at, id) as reasons,
+      array_agg(reporter_id order by created_at, id) as reporters, max(created_at) as last_flag_at
+    from public.flags where reviewed_at is null
+    group by target_type, target_id, target_author_id),
+  targets as (
+    select target_type, target_id, target_author_id as author_id from open
+    union
+    select 'report'::public.flag_target, id, author_id from public.reports
+    where hidden_at is not null and hidden_reason <> 'removed')
+  select t.target_type, t.target_id, t.author_id, r.hidden_at, r.hidden_reason, r.restored_at, r.deleted_at,
+    coalesce(o.flags, 0) as flags, o.reasons, o.reporters, o.last_flag_at
+  from targets t
+  left join open o on o.target_type = t.target_type and o.target_id = t.target_id
+  left join public.reports r on t.target_type = 'report' and r.id = t.target_id
+  order by r.hidden_at is null, o.flags desc nulls last, o.last_flag_at;
 
+-- Vuelve a mostrar el aviso y ya no se oculta solo. Sobre uno visible solo descarta sus denuncias.
 create function private.restore_report(rid uuid) returns void
-language sql set search_path = '' as $$
-  update public.reports set hidden_at = null where id = rid;
+language plpgsql set search_path = '' as $$
+begin
+  update public.reports
+  set restored_at = case when hidden_at is not null then now() else restored_at end, hidden_at = null
+  where id = rid;
+  if not found then
+    raise exception 'report not found' using errcode = 'P0002';
+  end if;
   update public.flags set reviewed_at = now()
-  where target_type = 'report' and target_id = rid and reviewed_at is null $$;
+  where target_type = 'report' and target_id = rid and reviewed_at is null;
+end $$;
 
 -- El aviso queda oculto y sin fotos. storage_cleanup nunca borra una foto citada en una denuncia, así
 -- que se quita la cita (el texto denunciado se conserva); borrar las filas encola los archivos.
 create function private.confirm_removal(rid uuid) returns void
-language sql set search_path = '' as $$
-  update public.reports set hidden_at = coalesce(hidden_at, now()) where id = rid;
+language plpgsql set search_path = '' as $$
+begin
+  update public.reports set hidden_at = coalesce(hidden_at, now()), hidden_reason = 'removed' where id = rid;
+  if not found then
+    raise exception 'report not found' using errcode = 'P0002';
+  end if;
   update public.flags set reviewed_at = coalesce(reviewed_at, now()), target_snapshot = target_snapshot - 'photos'
   where target_type = 'report' and target_id = rid;
-  delete from public.report_photos where report_id = rid $$;
+  delete from public.report_photos where report_id = rid;
+end $$;
 
--- Suspende (null levanta la suspensión) y oculta sus avisos: con eso no responde solicitudes ni se
--- entrega su WhatsApp. Al levantarla, los avisos se restauran uno por uno.
-create function private.suspend_user(uid uuid, banned_to timestamptz default now() + interval '100 years') returns void
-language sql set search_path = '' as $$
-  update auth.users set banned_until = banned_to where id = uid;
-  update public.reports set hidden_at = now() where author_id = uid and hidden_at is null and banned_to > now() $$;
+-- Suspensión sin fecha (100 años: GoTrue no lee `infinity`). Rechaza lo que la persona pidió y sigue
+-- pendiente, y oculta sus avisos: con eso no responde solicitudes ni se entrega su WhatsApp.
+create function private.suspend_user(uid uuid) returns void
+language plpgsql set search_path = '' as $$
+begin
+  update auth.users set banned_until = now() + interval '100 years' where id = uid;
+  if not found then
+    raise exception 'user not found' using errcode = 'P0002';
+  end if;
+  update public.contact_requests set status = 'declined', decided_at = now()
+  where requester_id = uid and status = 'pending';
+  update public.reports set hidden_at = now(), hidden_reason = 'suspension'
+  where author_id = uid and hidden_at is null;
+end $$;
+
+-- Solo vuelve lo que ocultó la suspensión: ni lo retirado, ni lo oculto por denuncias o moderación.
+create function private.unsuspend_user(uid uuid) returns void
+language plpgsql set search_path = '' as $$
+begin
+  update auth.users set banned_until = null where id = uid;
+  if not found then
+    raise exception 'user not found' using errcode = 'P0002';
+  end if;
+  update public.reports set hidden_at = null where author_id = uid and hidden_reason = 'suspension';
+end $$;
 
 revoke all on function private.is_suspended(), private.take_slot(text, integer, text), private.quota_before_insert(),
   private.flags_after_insert(), private.reports_before_delete(), private.can_edit_report(uuid), private.purge_expired(),
-  private.restore_report(uuid), private.confirm_removal(uuid), private.suspend_user(uuid, timestamptz),
+  private.restore_report(uuid), private.confirm_removal(uuid), private.suspend_user(uuid),
+  private.unsuspend_user(uuid), private.reports_hidden_reason(), private.contact_requests_snapshot(),
   public.delete_account() from public, anon, authenticated;
 revoke all on private.moderation_queue from public, anon, authenticated;
 grant execute on function private.can_edit_report(uuid), public.delete_account() to authenticated;

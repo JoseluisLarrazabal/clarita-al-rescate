@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "contact_requests": {
                   Row: {
-                    "answer": string | null,"created_at": string,"decided_at": string | null,"id": string,"message": string,"report_id": string,"requester_id": string,"status": Database["public"]['Enums']["contact_request_status"]
+                    "answer": string | null,"created_at": string,"decided_at": string | null,"id": string,"message": string,"report_id": string,"report_snapshot": Json | null,"requester_id": string,"status": Database["public"]['Enums']["contact_request_status"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "answer"?: string | null,"created_at"?: string,"decided_at"?: string | null,"id"?: string,"message": string,"report_id": string,"requester_id"?: string,"status"?: Database["public"]['Enums']["contact_request_status"]
+                    "answer"?: string | null,"created_at"?: string,"decided_at"?: string | null,"id"?: string,"message": string,"report_id": string,"report_snapshot"?: Json | null,"requester_id"?: string,"status"?: Database["public"]['Enums']["contact_request_status"]
                   }
                   Update: {
-                    "answer"?: string | null,"created_at"?: string,"decided_at"?: string | null,"id"?: string,"message"?: string,"report_id"?: string,"requester_id"?: string,"status"?: Database["public"]['Enums']["contact_request_status"]
+                    "answer"?: string | null,"created_at"?: string,"decided_at"?: string | null,"id"?: string,"message"?: string,"report_id"?: string,"report_snapshot"?: Json | null,"requester_id"?: string,"status"?: Database["public"]['Enums']["contact_request_status"]
                   }
                   Relationships: [
                     {
@@ -177,14 +177,14 @@ isOneToOne: false
                   ]
                 },"reports": {
                   Row: {
-                    "author_id": string,"client_ref": string | null,"closed_at": string | null,"created_at": string,"deleted_at": string | null,"description": string | null,"hidden_at": string | null,"id": string,"kind": Database["public"]['Enums']["report_kind"],"location": unknown,"name": string | null,"public_after": string,"public_location": unknown,"seen_at": string,"status": Database["public"]['Enums']["report_status"],"verification_question": string | null
+                    "author_id": string,"client_ref": string | null,"closed_at": string | null,"created_at": string,"deleted_at": string | null,"description": string | null,"hidden_at": string | null,"hidden_reason": string | null,"id": string,"kind": Database["public"]['Enums']["report_kind"],"location": unknown,"name": string | null,"public_after": string,"public_location": unknown,"restored_at": string | null,"seen_at": string,"status": Database["public"]['Enums']["report_status"],"verification_question": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string,"client_ref"?: string | null,"closed_at"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"description"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["report_kind"],"location": unknown,"name"?: string | null,"public_after"?: string,"public_location"?: never,"seen_at": string,"status"?: Database["public"]['Enums']["report_status"],"verification_question"?: string | null
+                    "author_id"?: string,"client_ref"?: string | null,"closed_at"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"description"?: string | null,"hidden_at"?: string | null,"hidden_reason"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["report_kind"],"location": unknown,"name"?: string | null,"public_after"?: string,"public_location"?: never,"restored_at"?: string | null,"seen_at": string,"status"?: Database["public"]['Enums']["report_status"],"verification_question"?: string | null
                   }
                   Update: {
-                    "author_id"?: string,"client_ref"?: string | null,"closed_at"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"description"?: string | null,"hidden_at"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["report_kind"],"location"?: unknown,"name"?: string | null,"public_after"?: string,"public_location"?: never,"seen_at"?: string,"status"?: Database["public"]['Enums']["report_status"],"verification_question"?: string | null
+                    "author_id"?: string,"client_ref"?: string | null,"closed_at"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"description"?: string | null,"hidden_at"?: string | null,"hidden_reason"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["report_kind"],"location"?: unknown,"name"?: string | null,"public_after"?: string,"public_location"?: never,"restored_at"?: string | null,"seen_at"?: string,"status"?: Database["public"]['Enums']["report_status"],"verification_question"?: string | null
                   }
                   Relationships: [
                     {

@@ -68,7 +68,7 @@ select is((select count(*)::int from (values ('reports', 'id'), ('reports', 'aut
     ('flags', 'id'), ('flags', 'reporter_id'), ('flags', 'target_author_id'), ('flags', 'target_snapshot'), ('flags', 'created_at'),
     ('report_attributes', 'colors') ) v (t, c)
   where t <> 'report_attributes' and has_column_privilege('authenticated', 'public.' || t, c, 'insert')), 0, 'INSERT: sin grant en id, status, autoría, fechas ni snapshot');
-select is((select count(*)::int from (values ('location'), ('kind'), ('seen_at'), ('public_after'), ('created_at'), ('hidden_at'), ('deleted_at'), ('author_id'), ('id'), ('public_location'), ('closed_at'), ('client_ref')) v (c)
+select is((select count(*)::int from (values ('location'), ('kind'), ('seen_at'), ('public_after'), ('created_at'), ('hidden_at'), ('deleted_at'), ('hidden_reason'), ('restored_at'), ('author_id'), ('id'), ('public_location'), ('closed_at'), ('client_ref')) v (c)
   where has_column_privilege('authenticated', 'public.reports', c, 'update')), 0, 'UPDATE de reports: sin grant en location, kind, seen_at, fechas, hidden_at ni author_id');
 select ok(has_column_privilege('authenticated', 'public.reports', 'name', 'insert') and not has_table_privilege('authenticated', 'public.reports', 'insert'), 'INSERT de reports solo por lista de columnas');
 select is((select count(*)::int from (values ('matches'), ('zone_subscriptions'), ('devices'), ('storage_deletions')) v (t)
