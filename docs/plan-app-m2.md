@@ -96,6 +96,24 @@ Pantalla `app/perdi.tsx`; lo que comparte con `vi.tsx`, en `components/ReportFor
   - "Quitar" no pide confirmar: una foto de la cámara que se quita no está en la galería.
   - `orderedSelection` es solo de iOS: en Android la selección múltiple llegó en orden inverso al tocado; la portada se elige con "Poner primera".
 
+## Mis avisos y reunido (fila 5, segunda mitad; M2-16 y M2-17)
+Pantallas: la lista en la pestaña "Mis avisos", `app/mio/[id]/index.tsx` y `editar.tsx`; datos en `lib/mine.ts`; la frase de cada aviso, el orden y los cambios a escribir, en `packages/shared/src/mine.ts` (con tests). Sin cambios de SQL.
+- **Lectura:** tablas propias con el cliente con sesión (RLS) y filtro por autor. También con sesión anónima: lo publicado sin cuenta en este teléfono. Sin sesión no se pide nada: mirar no crea ninguna. El detalle sale de la misma lista, sin otra consulta.
+- **Una frase por aviso,** en este orden: oculto, reunido, cerrado, todavía no se ve, foto en proceso, foto rechazada, sin perro, publicado. "Todavía no se ve" usa la regla de la base (tanda de 15 min de `public_after`) contra la hora de la última lectura.
+- **Foto sin procesar:** el marcador de perro de siempre; la original no se lee desde la app.
+- **Editar:** nombre, descripción, pregunta (perdido y en refugio) y señas; nunca lugar, fecha, tipo ni fotos. Solo se escribe lo que cambió; tras un intento fallido va todo.
+- **Confirmar:** solo lo que no se deshace (reunido y borrar). Cerrar y reabrir van directo; reabrir gasta cupo de la hora.
+- **Una escritura que afecta 0 filas es un error.** Borrar no cuenta filas: vuelve a leer.
+- **Borrar con un envío en cola** del mismo `client_ref`: primero se marca para descartar (así no se vuelve a publicar) y después se borra. Sin señal avisa que falló, y la cola lo termina de borrar al volver.
+- **Oculto por moderación:** solo lectura, sin editar, cerrar, reunir ni borrar.
+- **Caché:** publicar, editar, cerrar y borrar refrescan Mis avisos y Cerca. Al cerrar sesión o cambiar de usuario se quita lo de "profile" y "mine".
+- **Fuera:** la historia de reencuentro (F6, opcional). La pregunta de ADR-0008 (si el aviso que ayudó salió de la app) **no se hace: no hay dónde guardar la respuesta**; pide una migración.
+- **Límites conocidos:**
+  - Con el reloj del teléfono mal puesto, "Todavía no se ve" puede acabar antes o después de tiempo.
+  - La frase cambia al volver a la pestaña o a la app, o al deslizar para actualizar; no sola.
+  - Hasta 100 avisos, sin paginar.
+  - Cerca ya cargada sin señal puede seguir mostrando un aviso borrado hasta que vuelva.
+
 ## Necesita al CTO
 1. Cuenta de Supabase y proyecto activo, para probar contra la nube.
 2. ~~Identificador de la app~~: `app.claritaalrescate` en Android e iOS, aprobado por el CTO el 2026-12-23. No se puede cambiar después de publicar.

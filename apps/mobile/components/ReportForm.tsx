@@ -3,6 +3,7 @@ import {
   colorNames,
   dogColor,
   dogSize,
+  sexNames,
   sizeNames,
   ZONES,
   type DogColor,
@@ -237,6 +238,24 @@ export function TraitChips({ size, onSize, colors, onColors, hasCollar, onCollar
         ))}
       </View>
     </>
+  );
+}
+
+type Sex = "male" | "female";
+
+export function SexChips({ sex, onSex }: { sex: Sex | "unknown" | null; onSex: (sex: Sex | null) => void }) {
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel="Sexo" className="flex-row flex-wrap gap-2">
+      {(["male", "female"] as const).map((option) => (
+        <Chip
+          key={option}
+          role="radio"
+          label={sexNames[option]}
+          selected={sex === option}
+          onPress={() => onSex(sex === option ? null : option)}
+        />
+      ))}
+    </View>
   );
 }
 

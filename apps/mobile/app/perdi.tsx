@@ -7,7 +7,6 @@ import {
   parseDay,
   PHOTOS_MAX,
   QUESTION_MAX,
-  sexNames,
   type DogColor,
   type LostDraft,
   type Pending,
@@ -31,6 +30,7 @@ import {
   PlaceField,
   ReportFlow,
   Section,
+  SexChips,
   TraitChips,
   useLeaveGuard,
   usePhotoSource,
@@ -317,17 +317,7 @@ function Form({ correcting, onPublished }: { correcting: Lost | null; onPublishe
             hasCollar={hasCollar}
             onCollar={setHasCollar}
           />
-          <View accessibilityRole="radiogroup" accessibilityLabel="Sexo" className="flex-row flex-wrap gap-2">
-            {(["male", "female"] as const).map((option) => (
-              <Chip
-                key={option}
-                role="radio"
-                label={sexNames[option]}
-                selected={sex === option}
-                onPress={() => setSex(sex === option ? null : option)}
-              />
-            ))}
-          </View>
+          <SexChips sex={sex} onSex={setSex} />
         </Section>
 
         <Input

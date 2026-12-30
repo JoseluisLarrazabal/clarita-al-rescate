@@ -1,4 +1,6 @@
 // Textos de la app. Fuente: docs/brand.md, sección "Microcopy es-BO".
+import type { MineProblem, MyReport, Situation } from "@clarita/shared";
+
 import type { Problem } from "./account";
 import type { LocateProblem } from "./location";
 
@@ -127,6 +129,27 @@ export const textos = {
   cerrarSesionTitulo: "¿Cerrar sesión?",
   cerrarSesionDetalle:
     "Este teléfono deja de mostrar tu cuenta. Tus avisos no se borran. Para volver a entrar te mandamos un código al correo.",
+  // --- Mis avisos ---
+  tusAvisos: "Tus avisos",
+  tuAviso: "Tu aviso",
+  editarAviso: "Editar aviso",
+  volverMisAvisos: "Volver a Mis avisos",
+  fotoNoLista: (nombre: string) => `${nombre}, la foto todavía no está lista`,
+  volvioACasa: (nombre: string) => `¡${nombre} volvió a casa!`,
+  marcarReunido: "Marcar como reunido",
+  reunidoTitulo: "¿Marcar como reunido?",
+  reunidoDetalle: "Reunido es final: el aviso deja de verse y no se puede reabrir.",
+  reunidoConfirmar: "Sí, ya está en casa",
+  cerrarAviso: "Cerrar aviso",
+  cerraste: "Cerraste el aviso.",
+  reabrirAviso: "Reabrir aviso",
+  reabriste: "Reabriste el aviso.",
+  borrarAviso: "Borrar aviso",
+  borrarTitulo: "¿Borrar este aviso?",
+  borrarDetalle: "Se borra con sus fotos y no se puede recuperar.",
+  borrar: "Borrar",
+  borraste: "Borraste el aviso.",
+  cambiosGuardados: "Guardamos los cambios.",
   sinConfigurar: "Falta configurar EXPO_PUBLIC_SUPABASE_URL y EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY en apps/mobile/.env.",
 };
 
@@ -147,4 +170,31 @@ export const problemaUbicacion: Record<LocateProblem, string> = {
   blocked: "El permiso de ubicación está desactivado. Actívalo en los ajustes o elige tu zona de la lista.",
   off: "La ubicación del teléfono está apagada. Enciéndela o elige tu zona de la lista.",
   failed: "No pudimos encontrar tu ubicación. Vuelve a intentar o elige tu zona de la lista.",
+};
+
+const situaciones: Record<Exclude<Situation, "reunited">, string> = {
+  hidden: "Oculto por moderación: nadie más lo ve. No se puede editar, cerrar ni borrar.",
+  closed: "Lo cerraste. Nadie más lo ve.",
+  waiting: "Todavía no se ve. Se verá en menos de 15 minutos.",
+  waitingDelayed: "Todavía no se ve. Se verá en menos de 45 minutos: esperamos un rato para cuidar al perrito.",
+  processing: "Publicado. La foto todavía se está procesando.",
+  rejected: "Publicado. Hay una foto que no pudimos usar.",
+  noDog: "Publicado. No vemos un perro en la foto.",
+  published: "Publicado. Ya lo pueden ver.",
+};
+
+/** La frase de su situación; con el reencuentro, la única con exclamación de la app. */
+export function fraseAviso({ kind, name }: Pick<MyReport, "kind" | "name">, situacion: Situation) {
+  if (situacion !== "reunited") return situaciones[situacion];
+  return textos.volvioACasa(name?.trim() || (kind === "lost" ? "Tu perrito" : "El perrito"));
+}
+
+export const problemaAviso: Record<MineProblem, string> = {
+  quota: "Publicaste o reabriste 10 avisos en la última hora. Espera un poco y vuelve a intentar.",
+  invalid: "Hay un dato que no se puede guardar. Revísalo y vuelve a intentar.",
+  reunited: "Este aviso ya está como reunido: no se puede cambiar su estado.",
+  denied: "No pudimos hacerlo. Puede que el aviso esté oculto o que tu sesión haya cambiado. Vuelve a intentar.",
+  unchanged: "No pudimos hacerlo. Puede que el aviso ya no esté o que esté oculto. Revisa cómo quedó.",
+  offline: problemaCuenta.sinRed,
+  failed: problemaCuenta.falla,
 };

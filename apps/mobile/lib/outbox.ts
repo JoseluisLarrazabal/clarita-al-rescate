@@ -18,6 +18,7 @@ import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
 import { discardTemp } from "./photo";
+import { refreshReports } from "./query";
 import { ensureSession, isAccountToken, renewOrDrop, sessionSettled, supabase, withTimeout } from "./supabase";
 
 const KEY = "clarita.pendiente";
@@ -87,6 +88,7 @@ async function forget(notice: State["notice"]) {
   await AsyncStorage.removeItem(KEY);
   set({ item: null, notice });
   remove(folder());
+  void refreshReports();
 }
 
 async function load() {
@@ -344,6 +346,15 @@ export async function discard(clientRef: string) {
   });
   await running?.catch(() => {});
   await send();
+}
+
+/**
+ * Antes de borrar un aviso ya publicado: su envío pendiente (la respuesta se perdió) lo volvería a
+ * publicar. Lanza si no se puede saber si lo hay.
+ */
+export async function dropPending(clientRef: string) {
+  if (!(await loaded())) throw new Error("no se pudo leer la cola");
+  if (state.item?.clientRef === clientRef) await discard(clientRef);
 }
 
 export const dismissNotice = () => set({ notice: null });

@@ -199,6 +199,40 @@ Correo del código (`supabase/templates/codigo.html`): asunto **Tu código de Cl
 
 El correo de "Reset password" es el mismo del código: pedirlo reemplaza el código de entrada y el nuevo tiene que llegar.
 
+### Mis avisos y reunido
+Cada aviso propio muestra foto, nombre, estado, "Visto hace X" y una sola frase de su situación. Activos primero. Vacíos, carga, error y falta de señal usan los textos de Cerca; el vacío, el de la tabla de Vacíos.
+
+| Caso | Texto | Acciones |
+|---|---|---|
+| Lista, subtítulo | Tus avisos | Perdí a mi perrito |
+| Perdido o en refugio recién publicado | Todavía no se ve. Se verá en menos de 15 minutos. | |
+| Avistamiento o comunitario recién publicado | Todavía no se ve. Se verá en menos de 45 minutos: esperamos un rato para cuidar al perrito. | |
+| Publicado | Publicado. Ya lo pueden ver. | |
+| Foto en proceso | Publicado. La foto todavía se está procesando. | |
+| Sin perro en ninguna foto | Publicado. No vemos un perro en la foto. | |
+| Una foto rechazada | Publicado. Hay una foto que no pudimos usar. | |
+| Cerrado | Lo cerraste. Nadie más lo ve. | Reabrir aviso |
+| Reunido | (Reencuentro) Sin nombre: "¡Tu perrito volvió a casa!" (perdido) o "¡El perrito volvió a casa!" | |
+| Oculto | Oculto por moderación: nadie más lo ve. No se puede editar, cerrar ni borrar. | |
+| Foto sin procesar, lector de pantalla | {nombre}, la foto todavía no está lista | |
+| Detalle propio | Tu aviso | Marcar como reunido · Editar aviso · Cerrar aviso · Reabrir aviso · Borrar aviso |
+| Edición | Editar aviso (campos y ayudas como al publicar) · Guardamos los cambios. | Guardar |
+| Marcar como reunido | ¿Marcar como reunido? Reunido es final: el aviso deja de verse y no se puede reabrir. | Seguir aquí · Sí, ya está en casa |
+| Borrar | ¿Borrar este aviso? Se borra con sus fotos y no se puede recuperar. | Seguir aquí · Borrar |
+| Hecho, lector de pantalla | Cerraste el aviso. / Reabriste el aviso. / Borraste el aviso. | |
+| No está en la lista | Este aviso ya no está disponible. | Volver a Mis avisos |
+
+Errores al cambiar un aviso:
+
+| Caso | Texto |
+|---|---|
+| Tope de la hora al reabrir | Publicaste o reabriste 10 avisos en la última hora. Espera un poco y vuelve a intentar. |
+| Dato inválido | Hay un dato que no se puede guardar. Revísalo y vuelve a intentar. |
+| Ya estaba reunido | Este aviso ya está como reunido: no se puede cambiar su estado. |
+| Sin permiso | No pudimos hacerlo. Puede que el aviso esté oculto o que tu sesión haya cambiado. Vuelve a intentar. |
+| No cambió nada | No pudimos hacerlo. Puede que el aviso ya no esté o que esté oculto. Revisa cómo quedó. |
+| Sin señal y otras fallas | (los de Cuenta) |
+
 ### Atribución
 En la hoja de zonas, como enlace a openstreetmap.org/copyright: **Zonas: © colaboradores de OpenStreetMap**
 
