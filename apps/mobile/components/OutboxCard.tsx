@@ -72,18 +72,20 @@ export function OutboxCard({ onFix, closable = true }: { onFix?: () => void; clo
           ? textos.sesionCerrada
           : item.problem === "fix"
             ? textos.enColaCorregir
-            : item.problem === "quota"
-              ? textos.enColaCupo
-              : item.problem === "later"
-                ? online
-                  ? textos.enColaFalla
-                  : textos.enColaSinSenal
-                : textos.sinEnviar;
+            : item.problem === "suspended"
+              ? textos.enColaSuspendida
+              : item.problem === "quota"
+                ? textos.enColaCupo
+                : item.problem === "later"
+                  ? online
+                    ? textos.enColaFalla
+                    : textos.enColaSinSenal
+                  : textos.sinEnviar;
   useAnnounce(message);
   if (!message) return null;
 
   const Icon = item
-    ? item.problem === "fix" && !item.discarding
+    ? (item.problem === "fix" || item.problem === "suspended") && !item.discarding
       ? TriangleAlert
       : CloudUpload
     : notice === "lost" || notice === "unconfirmed"

@@ -20,7 +20,7 @@ const COLUMNS = `id, kind, status, name, description, verification_question, see
 
 type Response = { data: unknown; error: { message: string; code: string } | null; status: number };
 
-async function run(request: (signal: AbortSignal) => PromiseLike<Response>): Promise<unknown> {
+export async function run(request: (signal: AbortSignal) => PromiseLike<Response>): Promise<unknown> {
   const { data, error, status } = await withTimeout(request);
   if (error) throw Object.assign(new RequestError(error.message, status), { code: error.code });
   return data;

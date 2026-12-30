@@ -128,6 +128,7 @@ it.each([
   [{ code: "23514" }, "invalid"],
   [{ code: "KR004" }, "invalid"],
   [{ code: "KR005" }, "reunited"],
+  [{ code: "KR008" }, "suspended"],
   [{ code: "42501", status: 403 }, "denied"],
   [{ code: "sin_cambios" }, "unchanged"],
   [{ code: "", status: 0 }, "offline"],

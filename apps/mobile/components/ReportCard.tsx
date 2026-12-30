@@ -20,13 +20,15 @@ type Props = {
   reunited?: boolean;
   /** En un aviso propio, la frase de su situación. */
   note?: string;
+  /** Algo que espera respuesta: se nota más que la frase. */
+  alert?: string;
   onPress: () => void;
 };
 
 const card = "flex-row gap-3 rounded-card bg-surface p-3";
 const photoStyle = { width: size.photo, height: size.photo, borderRadius: radius.photo };
 
-export function ReportCard({ report, photoUrl, zone, reunited, note, onPress }: Props) {
+export function ReportCard({ report, photoUrl, zone, reunited, note, alert, onPress }: Props) {
   const name = report.name?.trim() || "Sin nombre";
   const badge = reunited ? "reunited" : statusForKind[report.kind];
   const distance = report.distance_m === undefined ? null : formatDistance(report.distance_m);
@@ -36,7 +38,7 @@ export function ReportCard({ report, photoUrl, zone, reunited, note, onPress }: 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[name, status[badge].label, distance, distance === null ? when : seen, zone, note]
+      accessibilityLabel={[name, status[badge].label, distance, distance === null ? when : seen, zone, alert, note]
         .filter(Boolean)
         .join(", ")}
       onPress={onPress}
@@ -55,6 +57,7 @@ export function ReportCard({ report, photoUrl, zone, reunited, note, onPress }: 
         </View>
         <Text className="font-text-semibold text-body text-ink-2">{when}</Text>
         {zone ? <Text className="font-text text-meta text-ink-2">{zone.charAt(0).toUpperCase() + zone.slice(1)}</Text> : null}
+        {alert ? <Text className="font-text-bold text-body text-primary">{alert}</Text> : null}
         {note ? <Text className="font-text text-meta text-ink">{note}</Text> : null}
       </View>
     </Pressable>

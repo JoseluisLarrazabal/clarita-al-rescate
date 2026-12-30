@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Text } from "react-native";
 
 import { Button } from "./Button";
@@ -11,12 +12,15 @@ type Props = {
   confirmLabel: string;
   onConfirm: () => void;
   onCancel: () => void;
+  /** Lo que hay que leer antes de confirmar. */
+  children?: ReactNode;
 };
 
-export function ConfirmSheet({ visible, title, message, confirmLabel, onConfirm, onCancel }: Props) {
+export function ConfirmSheet({ visible, title, message, confirmLabel, onConfirm, onCancel, children }: Props) {
   return (
     <Sheet visible={visible} onClose={onCancel} title={title}>
       <Text className="font-text text-body text-ink">{message}</Text>
+      {children}
       <Button label="Seguir aquí" onPress={onCancel} />
       <Button variant="secondary" label={confirmLabel} onPress={onConfirm} />
     </Sheet>

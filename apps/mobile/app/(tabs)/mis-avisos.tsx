@@ -1,4 +1,4 @@
-import { publicPaths, situation, viewState, type MyReport } from "@clarita/shared";
+import { hasMatches, publicPaths, situation, viewState, type MyReport } from "@clarita/shared";
 import { color, elevation, space } from "@clarita/shared/tokens";
 import { useFocusEffect, useRouter } from "expo-router";
 import { ClipboardList, CloudOff, TriangleAlert, WifiOff } from "lucide-react-native";
@@ -12,8 +12,10 @@ import { EmptyState, StateMessage } from "../../components/EmptyState";
 import { Notice } from "../../components/Notice";
 import { GuestSheet, OutboxCard } from "../../components/OutboxCard";
 import { ReportCard, ReportCardSkeleton } from "../../components/ReportCard";
+import { SentRequests } from "../../components/SentRequests";
 import { useAnnounce } from "../../components/useAnnounce";
 import { problemOf, signOut, useAccount, useProfile } from "../../lib/account";
+import { refetchStaleContacts, useContacts, useMatches } from "../../lib/contact";
 import { refetchStaleMine, useMyReports } from "../../lib/mine";
 import { useOutbox } from "../../lib/outbox";
 import { useOnline } from "../../lib/query";
@@ -62,6 +64,7 @@ function SinCuenta({ userId, invite, onEnter, empty }: SinCuentaProps) {
   return (
     <Lista
       query={query}
+      userId={userId}
       lost={invite}
       header={
         <>
@@ -80,23 +83,32 @@ function SinCuenta({ userId, invite, onEnter, empty }: SinCuentaProps) {
 
 type ListaProps = {
   query: ReturnType<typeof useMyReports>;
+  userId: string;
+  /** Con cuenta puede haber solicitudes de contacto. */
+  account?: boolean;
   header: ReactNode;
   footer?: ReactNode;
   /** El botón "Perdí a mi perrito", fijo bajo la lista. */
   lost: boolean;
 };
 
-function Lista({ query, header, footer, lost }: ListaProps) {
+function Lista({ query, userId, account, header, footer, lost }: ListaProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const online = useOnline();
   const [pulled, setPulled] = useState(false);
+  const contacts = useContacts(account ? userId : undefined);
   const reports = query.data ?? [];
   const banner =
     query.data === undefined ? null : !online ? textos.sinSenalConDatos : query.isError ? textos.sinActualizar : null;
   useAnnounce(banner);
   // Al volver a la pestaña: un aviso que esperaba ya puede verse.
-  useFocusEffect(useCallback(() => refetchStaleMine(), []));
+  useFocusEffect(
+    useCallback(() => {
+      refetchStaleMine();
+      refetchStaleContacts();
+    }, []),
+  );
 
   const state = viewState({
     hasData: query.data !== undefined,
@@ -112,20 +124,18 @@ function Lista({ query, header, footer, lost }: ListaProps) {
       <FlatList
         data={reports}
         // Al refrescar cambian las frases y se vuelven a pedir las fotos que fallaron.
-        extraData={query.dataUpdatedAt}
+        extraData={`${query.dataUpdatedAt} ${contacts.dataUpdatedAt}`}
         keyExtractor={(report: MyReport) => report.id}
-        renderItem={({ item }) => {
-          const cover = publicPaths(item)[0];
-          return (
-            <ReportCard
-              report={item}
-              photoUrl={cover ? photoUrl(cover) : null}
-              reunited={item.status === "reunited"}
-              note={fraseAviso(item, situation(item, query.dataUpdatedAt))}
-              onPress={() => router.navigate({ pathname: "/mio/[id]", params: { id: item.id } })}
-            />
-          );
-        }}
+        renderItem={({ item }) => (
+          <OwnCard
+            report={item}
+            userId={userId}
+            now={query.dataUpdatedAt}
+            pending={
+              contacts.data?.received.filter((r) => r.report_id === item.id && r.status === "pending").length ?? 0
+            }
+          />
+        )}
         contentContainerClassName="grow gap-3 px-screen pb-6"
         contentContainerStyle={{ paddingTop: space[4] }}
         refreshControl={
@@ -133,6 +143,7 @@ function Lista({ query, header, footer, lost }: ListaProps) {
             refreshing={pulled && query.isFetching}
             onRefresh={() => {
               setPulled(true);
+              refetchStaleContacts();
               void query.refetch().finally(() => setPulled(false));
             }}
             colors={[color.primary]}
@@ -176,6 +187,30 @@ function Lista({ query, header, footer, lost }: ListaProps) {
         </View>
       ) : null}
     </View>
+  );
+}
+
+type OwnCardProps = { report: MyReport; userId: string; now: number; pending: number };
+
+// Los parecidos piden una llamada por perdido activo: casi siempre es uno, y sin notificaciones esta
+// lista es donde la persona se entera.
+function OwnCard({ report, userId, now, pending }: OwnCardProps) {
+  const router = useRouter();
+  const state = situation(report, now);
+  const matches = useMatches(userId, report.id, hasMatches(report.kind, state)).data?.length;
+  const cover = publicPaths(report)[0];
+  return (
+    <ReportCard
+      report={report}
+      photoUrl={cover ? photoUrl(cover) : null}
+      reunited={report.status === "reunited"}
+      alert={
+        // Con el aviso cerrado u oculto no hay nada que responder.
+        pending && report.status === "active" && !report.hidden_at ? textos.sinResponder(pending) : undefined
+      }
+      note={[fraseAviso(report, state), matches ? textos.cuantosParecidos(matches) : null].filter(Boolean).join(" ")}
+      onPress={() => router.navigate({ pathname: "/mio/[id]", params: { id: report.id } })}
+    />
   );
 }
 
@@ -227,6 +262,8 @@ function Cuenta({ userId, email }: { userId: string; email: string }) {
   return (
     <Lista
       query={query}
+      userId={userId}
+      account
       lost
       header={
         <>
@@ -249,6 +286,7 @@ function Cuenta({ userId, email }: { userId: string; email: string }) {
       }
       footer={
         <>
+          <SentRequests userId={userId} />
           {blocked && item ? (
             <Text className="font-text-semibold text-body text-ink">{textos.pendienteBloquea}</Text>
           ) : null}

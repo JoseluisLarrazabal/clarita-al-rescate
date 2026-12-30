@@ -188,7 +188,12 @@ async function publishPending() {
       if (state.item!.discarding) return;
       const step = nextStep(error);
       if (tries < 2 && (await recover(step).catch(() => false))) continue;
-      const problem = step === "quota" || step === "account" ? step : step === "fix" || step === "reupload" ? "fix" : "later";
+      const problem =
+        step === "quota" || step === "account" || step === "suspended"
+          ? step
+          : step === "fix" || step === "reupload"
+            ? "fix"
+            : "later";
       await update({ problem });
       return;
     }
@@ -267,12 +272,13 @@ export async function withQueueIdle<T>(
   }
 }
 
-/** `manual` también reintenta lo que espera corrección. */
+/** `manual` también reintenta lo que no se reintenta solo. */
 export async function send(manual = false) {
   if (!(await loaded())) return;
   if (running) return void (await running.catch(() => {}));
   const item = state.item;
-  if (!item || (!item.discarding && (!supabase || (item.problem === "fix" && !manual)))) return;
+  const held = item?.problem === "fix" || item?.problem === "suspended";
+  if (!item || (!item.discarding && (!supabase || (held && !manual)))) return;
   // Si ni siquiera se puede escribir en disco, queda como estaba y se reintenta después.
   await exclusive(attempt).catch(() => {});
 }

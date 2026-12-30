@@ -10,12 +10,13 @@ import {
 } from "@clarita/shared";
 import { color, elevation, space, statusForKind } from "@clarita/shared/tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ArrowLeft, Clock, FileClock, MapPin, ShieldAlert, TriangleAlert, WifiOff } from "lucide-react-native";
+import { ArrowLeft, Clock, FileClock, MapPin, TriangleAlert, WifiOff } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { z } from "zod";
 
+import { AntiScam } from "../../components/AntiScam";
 import { EmptyState } from "../../components/EmptyState";
 import { Gallery } from "../../components/Gallery";
 import { IconButton } from "../../components/IconButton";
@@ -23,7 +24,9 @@ import { Notice } from "../../components/Notice";
 import { ReportNotFound } from "../../components/ReportNotFound";
 import { StatusBadge } from "../../components/StatusBadge";
 import { useAnnounce } from "../../components/useAnnounce";
+import { useContact } from "../../components/useContact";
 import { useCenter } from "../../lib/center";
+import { refetchStaleContacts } from "../../lib/contact";
 import { useOnline } from "../../lib/query";
 import { useReport } from "../../lib/reports";
 import { photoUrl, supabase } from "../../lib/supabase";
@@ -50,6 +53,7 @@ function Report({ id }: { id: string }) {
   const query = useReport(id);
   const [pulled, setPulled] = useState(false);
   const report = query.data;
+  const contact = useContact(report);
 
   const banner = !report ? null : !online ? textos.sinSenalAvisoConDatos : query.isError ? textos.sinActualizar : null;
   useAnnounce(banner);
@@ -91,12 +95,13 @@ function Report({ id }: { id: string }) {
   return (
     <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + space[6] }}
+        contentContainerStyle={{ paddingBottom: contact.action ? space[4] : insets.bottom + space[6] }}
         refreshControl={
           <RefreshControl
             refreshing={pulled && query.isFetching}
             onRefresh={() => {
               setPulled(true);
+              refetchStaleContacts();
               void query.refetch().finally(() => setPulled(false));
             }}
             colors={[color.primary]}
@@ -123,7 +128,13 @@ function Report({ id }: { id: string }) {
           </View>
         ) : null}
         <Body report={report} />
+        {contact.note ? <View className="px-screen pt-4">{contact.note}</View> : null}
       </ScrollView>
+      {contact.action ? (
+        <View className="gap-2 px-screen pt-2" style={{ paddingBottom: insets.bottom + space[3] }}>
+          {contact.action}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -184,12 +195,7 @@ function Body({ report }: { report: ReportDetail }) {
         </View>
       ) : null}
 
-      {report.kind === "community" ? null : (
-        <View className="flex-row items-start gap-3 rounded-photo border-2 border-status-sighted-ring bg-surface p-4">
-          <ShieldAlert color={color.ink} size={24} strokeWidth={2} />
-          <Text className="flex-1 font-text-semibold text-body text-ink">{textos.antiEstafa}</Text>
-        </View>
-      )}
+      {report.kind === "community" ? null : <AntiScam />}
     </View>
   );
 }

@@ -29,7 +29,11 @@ const fields = {
 };
 
 export const reportSummary = z.object({ ...fields, photo_path: z.string().nullable(), distance_m: z.number() });
-export const reportDetail = z.object({ ...fields, photo_paths: z.array(z.string()) });
+export const reportDetail = z.object({
+  ...fields,
+  photo_paths: z.array(z.string()),
+  verification_question: z.string().nullable(),
+});
 export type ReportSummary = z.infer<typeof reportSummary>;
 export type ReportDetail = z.infer<typeof reportDetail>;
 

@@ -97,6 +97,7 @@ export default function RootLayout() {
             <Stack.Screen name="perdi" options={{ title: textos.perdi, headerTitle: cappedTitle }} />
             <Stack.Screen name="mio/[id]/index" options={{ title: textos.tuAviso, headerTitle: cappedTitle }} />
             <Stack.Screen name="mio/[id]/editar" options={{ title: textos.editarAviso, headerTitle: cappedTitle }} />
+            <Stack.Screen name="mio/[id]/parecidos" options={{ title: textos.parecidos, headerTitle: cappedTitle }} />
             <Stack.Screen name="entrar" options={{ title: textos.entrar }} />
             <Stack.Screen name="perfil" options={{ title: "Tu perfil" }} />
             <Stack.Screen name="+not-found" options={{ title: "" }} />

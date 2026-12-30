@@ -39,6 +39,8 @@ let lastUser: string | undefined;
 function forgetUser() {
   queryClient.removeQueries({ queryKey: ["profile"] });
   queryClient.removeQueries({ queryKey: ["mine"] });
+  queryClient.removeQueries({ queryKey: ["contacts"] });
+  queryClient.removeQueries({ queryKey: ["matches"] });
 }
 
 function set(next: Account) {

@@ -2,6 +2,7 @@ import {
   canReunite,
   dogTraits,
   formatTimeAgo,
+  hasMatches,
   mineProblem,
   publicPaths,
   situation,
@@ -20,8 +21,10 @@ import { ConfirmSheet } from "../../../components/ConfirmSheet";
 import { Gallery } from "../../../components/Gallery";
 import { Notice } from "../../../components/Notice";
 import { OwnReport } from "../../../components/OwnReport";
+import { Requests } from "../../../components/Requests";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { useAnnounce } from "../../../components/useAnnounce";
+import { refetchStaleContacts, useMatches } from "../../../lib/contact";
 import { deleteReport, setStatus, type useMyReports } from "../../../lib/mine";
 import { useOnline } from "../../../lib/query";
 import { photoUrl } from "../../../lib/supabase";
@@ -65,6 +68,8 @@ function Detail({ report, userId, query }: Props) {
   const Icon = icons[state] ?? Info;
   const hidden = state === "hidden";
   const reunite = canReunite(report);
+  const comparable = hasMatches(report.kind, state);
+  const matches = useMatches(userId, report.id, comparable).data?.length;
   const name = report.name?.trim() || "Sin nombre";
   const urls = publicPaths(report)
     .map(photoUrl)
@@ -106,6 +111,7 @@ function Detail({ report, userId, query }: Props) {
             refreshing={pulled && query.isFetching}
             onRefresh={() => {
               setPulled(true);
+              refetchStaleContacts();
               void query.refetch().finally(() => setPulled(false));
             }}
             colors={[color.primary]}
@@ -141,6 +147,16 @@ function Detail({ report, userId, query }: Props) {
           </View>
 
           <Text className="font-text-bold text-body text-ink">Visto {formatTimeAgo(report.seen_at)}</Text>
+
+          {comparable ? (
+            <Button
+              variant="secondary"
+              label={matches ? `${textos.parecidos} (${matches})` : textos.parecidos}
+              onPress={() => router.navigate({ pathname: "/mio/[id]/parecidos", params: { id: report.id } })}
+            />
+          ) : null}
+          {/* Solo a un perdido o a un refugio se le puede pedir contacto. */}
+          {report.kind === "lost" || report.kind === "sheltered" ? <Requests report={report} userId={userId} /> : null}
 
           {traits.length || description || report.verification_question ? (
             <View className="gap-3 rounded-card bg-surface p-4" style={{ boxShadow: elevation.card }}>

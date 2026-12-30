@@ -1,5 +1,5 @@
 // Textos de la app. Fuente: docs/brand.md, sección "Microcopy es-BO".
-import type { MineProblem, MyReport, Situation } from "@clarita/shared";
+import type { ContactRequest, MineProblem, MyReport, RequestProblem, Situation } from "@clarita/shared";
 
 import type { Problem } from "./account";
 import type { LocateProblem } from "./location";
@@ -16,6 +16,8 @@ export const textos = {
   yaNoEsta: "Este aviso ya no está disponible.",
   zonaAproximada: "Es una zona aproximada, nunca el punto exacto.",
   antiEstafa: "Nunca pagues por adelantado para recuperar a tu perrito.",
+  antiEstafaFoto: "Pide una foto o un video de ahora antes de encontrarte.",
+  antiEstafaLugar: "Encuéntrense en un lugar público y ve con alguien.",
   sinSenal: "No hay señal. Los avisos se cargarán cuando vuelva.",
   sinSenalAviso: "No hay señal. El aviso se cargará cuando vuelva.",
   sinSenalConDatos: "No hay señal. Puede que falten avisos nuevos.",
@@ -55,6 +57,7 @@ export const textos = {
   enColaCupo:
     "Publicaste 10 avisos en la última hora. Tu aviso quedó guardado: se enviará cuando abras la app más tarde.",
   enColaCorregir: "No pudimos publicar tu aviso. Revisa los datos y vuelve a publicarlo, o descártalo.",
+  enColaSuspendida: "Tu cuenta está suspendida. Tu aviso quedó guardado, pero no se puede publicar.",
   unoALaVez: "Primero envía o descarta este aviso: se guarda uno a la vez.",
   borradoPublicado: "Ese aviso ya se había publicado. Lo borramos.",
   perdido: "No pudimos recuperar el aviso que quedó sin enviar. Créalo de nuevo.",
@@ -150,6 +153,78 @@ export const textos = {
   borrar: "Borrar",
   borraste: "Borraste el aviso.",
   cambiosGuardados: "Guardamos los cambios.",
+  // --- ¿Es él? ---
+  parecidos: "Perritos parecidos",
+  appSugiere: "La app sugiere, tú decides.",
+  sinParecidos: "Nada parecido por ahora.",
+  parecidosNoActivo: "Los perritos parecidos se ven cuando tu aviso está publicado y activo.",
+  fallaParecidos: "No pudimos cargar los perritos parecidos. Revisa tu conexión y vuelve a intentar.",
+  parecidosSinSenal: "No hay señal. Los perritos parecidos se cargarán cuando vuelva.",
+  cuantosParecidos: (n: number) => (n === 1 ? "1 perrito parecido." : `${n} perritos parecidos.`),
+  comparar: "¿Es él?",
+  tuPerrito: "Tu perrito",
+  elDelAviso: "El del aviso",
+  fotoDe: (quien: string) => `Foto: ${quien}`,
+  sinFotoDe: (quien: string) => `${quien}: la foto todavía no está lista`,
+  vistoLejos: (hace: string, distancia: string) => `Visto ${hace}, ${distancia} de donde se perdió.`,
+  zonaDe: (zona: string) => `Zona aproximada: ${zona}`,
+  esEl: "Es él",
+  noEs: "No es",
+  deshacer: "Deshacer",
+  verAviso: "Ver el aviso",
+  dijisteEsEl: "Dijiste que es él.",
+  dijisteNoEs: "Dijiste que no es.",
+  deshecho: "Deshecho.",
+  siguienteParecido: "Dijiste que no es. Ahora ves otro perrito.",
+  candidatoNoEsta: "Ese perrito ya no está disponible. Actualizamos la lista.",
+  soloAvistamiento: "Es un avistamiento: no se le puede pedir contacto.",
+  buscaPorAhi: "Busca por esa zona, pregunta a los vecinos y ve con alguien.",
+  // --- Solicitud de contacto ---
+  pedirContacto: "Pedir contacto",
+  solicitudTitulo: "Solicitud de contacto",
+  contactoSinCuenta: "Para pedir contacto hace falta tu cuenta.",
+  contactoPerdido: "Cuéntale a su familia dónde lo viste o si está contigo.",
+  contactoRefugio: "Cuenta por qué crees que es tu perrito.",
+  tuMensaje: "Tu mensaje",
+  mensajeAyuda: "Lo lee quien publicó el aviso. No pongas tu dirección.",
+  preguntaDelAviso: "Pregunta de quien publicó",
+  tuRespuesta: "Tu respuesta",
+  faltaMensaje: "Escribe tu mensaje.",
+  faltaRespuesta: "Responde la pregunta para enviar.",
+  comoSigue:
+    "Si acepta, podrás escribirle por WhatsApp. La app todavía no avisa: mira la respuesta en este aviso o en Mis avisos.",
+  enviarSolicitud: "Enviar solicitud",
+  solicitudEnviada: "Enviamos tu solicitud.",
+  escribirWhatsapp: "Escribir por WhatsApp",
+  whatsappNoDisponible: "Ya no se puede ver el número. Puede que el aviso esté cerrado o que ya no esté disponible.",
+  fallaWhatsapp: "No pudimos abrir WhatsApp. Vuelve a intentar.",
+  verMiAviso: "Ver mi aviso",
+  fallaSolicitudes: "No pudimos cargar las solicitudes de contacto.",
+  revisandoSolicitudes: "Revisando las solicitudes…",
+  // --- Solicitudes recibidas ---
+  solicitudes: "Solicitudes de contacto",
+  sinSolicitudes: "Nadie te escribió todavía.",
+  solicitudNumero: (n: number, hace: string) => `Solicitud ${n} · ${hace}`,
+  loQueEscribio: "Lo que escribió",
+  suRespuesta: "Su respuesta a tu pregunta",
+  aceptar: "Aceptar",
+  noAceptar: "No aceptar",
+  aceptarSolicitud: (n: number) => `Aceptar la solicitud ${n}`,
+  noAceptarSolicitud: (n: number) => `No aceptar la solicitud ${n}`,
+  aceptarTitulo: "¿Aceptar la solicitud?",
+  aceptarDetalle: "Vas a compartir tu WhatsApp con esta persona. Si cierras el aviso, deja de verlo en la app.",
+  noAceptarTitulo: "¿No aceptar la solicitud?",
+  noAceptarDetalle: "Esta persona no verá tu WhatsApp y no podrá volver a pedirlo en este aviso.",
+  aceptaste: "Aceptaste. Puede ver tu WhatsApp y escribirte.",
+  noAceptaste: "No la aceptaste.",
+  faltaWhatsapp: "Agrega tu WhatsApp para poder aceptar. Solo lo verá la persona que aceptes.",
+  agregarWhatsapp: "Agregar mi WhatsApp",
+  responderInactivo: "Para responder, el aviso tiene que estar activo.",
+  responderOculto: "El aviso está oculto por moderación: no se puede responder.",
+  noRespondida: "No pudimos responder. Puede que la solicitud ya esté respondida o que el aviso esté oculto.",
+  sinResponder: (n: number) =>
+    n === 1 ? "1 solicitud de contacto sin responder." : `${n} solicitudes de contacto sin responder.`,
+  tusSolicitudes: "Tus solicitudes de contacto",
   sinConfigurar: "Falta configurar EXPO_PUBLIC_SUPABASE_URL y EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY en apps/mobile/.env.",
 };
 
@@ -170,6 +245,25 @@ export const problemaUbicacion: Record<LocateProblem, string> = {
   blocked: "El permiso de ubicación está desactivado. Actívalo en los ajustes o elige tu zona de la lista.",
   off: "La ubicación del teléfono está apagada. Enciéndela o elige tu zona de la lista.",
   failed: "No pudimos encontrar tu ubicación. Vuelve a intentar o elige tu zona de la lista.",
+};
+
+export const problemaSolicitud: Record<RequestProblem, string> = {
+  quota: "Enviaste 5 solicitudes de contacto en la última hora. Vuelve a probar más tarde.",
+  suspended: "Tu cuenta está suspendida: no puedes pedir contacto.",
+  exists: "Ya pediste contacto en este aviso.",
+  closed: "No pudimos enviar tu solicitud. Puede que el aviso ya esté cerrado.",
+  offline: problemaCuenta.sinRed,
+  failed: problemaCuenta.falla,
+};
+
+/** Lo que ve quien pidió, en el aviso y en la lista. */
+export const estadoSolicitud: Record<ContactRequest["status"], { corto: string; largo: string }> = {
+  pending: { corto: "Tu solicitud: pendiente.", largo: "Tu solicitud está pendiente. Todavía no la respondieron." },
+  accepted: { corto: "Tu solicitud: aceptada.", largo: "Aceptaron tu solicitud. Ya puedes escribirle por WhatsApp." },
+  declined: {
+    corto: "Tu solicitud: no aceptada.",
+    largo: "No aceptaron tu solicitud. No se puede volver a pedir en este aviso.",
+  },
 };
 
 const situaciones: Record<Exclude<Situation, "reunited">, string> = {
@@ -193,6 +287,7 @@ export const problemaAviso: Record<MineProblem, string> = {
   quota: "Publicaste o reabriste 10 avisos en la última hora. Espera un poco y vuelve a intentar.",
   invalid: "Hay un dato que no se puede guardar. Revísalo y vuelve a intentar.",
   reunited: "Este aviso ya está como reunido: no se puede cambiar su estado.",
+  suspended: "Tu cuenta está suspendida: no puedes hacer cambios.",
   denied: "No pudimos hacerlo. Puede que el aviso esté oculto o que tu sesión haya cambiado. Vuelve a intentar.",
   unchanged: "No pudimos hacerlo. Puede que el aviso ya no esté o que esté oculto. Revisa cómo quedó.",
   offline: problemaCuenta.sinRed,
