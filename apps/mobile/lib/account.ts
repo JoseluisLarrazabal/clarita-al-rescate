@@ -21,11 +21,11 @@ import {
 // --- Quién es ---
 
 export type Account =
-  /**
-   * "offline": hay una sesión guardada que ahora no se puede renovar; `hadAccount` dice si era de cuenta.
-   * "closed": había una cuenta y la sesión se cerró sin que la persona lo pidiera.
-   */
-  | { status: "loading" | "guest" | "closed" }
+  /** "closed": había una cuenta y la sesión se cerró sin que la persona lo pidiera. */
+  | { status: "guest" | "closed" }
+  /** `hadAccount`: el teléfono recuerda una cuenta. En "loading", undefined hasta leer la marca. */
+  | { status: "loading"; hadAccount?: boolean }
+  /** Hay una sesión guardada que ahora no se puede renovar. */
   | { status: "offline"; hadAccount: boolean }
   | { status: "account"; id: string; email: string };
 
@@ -38,6 +38,11 @@ function set(next: Account) {
   listeners.forEach((listener) => listener());
 }
 
+/** Puede escribir un aviso que exige cuenta: la tiene, o el teléfono la recuerda y Auth no puede decirlo aún. */
+export const canWrite = (account: Account) =>
+  account.status === "account" ||
+  ((account.status === "offline" || account.status === "loading") && !!account.hadAccount);
+
 const fromSession = (session: Session): Account =>
   isAccountToken(session.access_token)
     ? { status: "account", id: session.user.id, email: session.user.email ?? "" }
@@ -45,6 +50,11 @@ const fromSession = (session: Session): Account =>
 
 export async function readAccount() {
   if (!supabase) return set({ status: "guest" });
+  // La marca se lee antes: sin señal y con el token vencido, Auth puede tardar 25 s en contestar.
+  if (account.status === "loading") {
+    const marked = await hadAccount().catch(() => false);
+    if (account.status === "loading") set({ status: "loading", hadAccount: marked });
+  }
   const { data, error } = await supabase.auth.getSession();
   if (data.session) return set(fromSession(data.session));
   const had = await hadAccount().catch(() => false);

@@ -6,7 +6,7 @@ import * as Location from "expo-location";
 import { Stack } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { Camera } from "lucide-react-native";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { KeyboardAvoidingView, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -68,8 +68,6 @@ function Form({ correcting, onPublished }: { correcting: Sighting | null; onPubl
   const [saving, setSaving] = useState(false);
   const [saveProblem, setSaveProblem] = useState<string | null>(null);
   const [published, setPublished] = useState(false);
-  // Un doble toque llega antes de que el botón se desactive.
-  const busy = useRef(false);
   useAnnounce(saveProblem);
 
   const location = useLocate(
@@ -118,13 +116,12 @@ function Form({ correcting, onPublished }: { correcting: Sighting | null; onPubl
   }, [photo]);
 
   async function publish() {
-    if (busy.current || !photo || !place) return;
-    busy.current = true;
+    if (!photo || !place || !source.lock()) return;
     setSaving(true);
     setSaveProblem(null);
     const fail = (message: string) => {
       setSaveProblem(message);
-      busy.current = false;
+      source.unlock();
       setSaving(false);
     };
     try {
@@ -171,10 +168,19 @@ function Form({ correcting, onPublished }: { correcting: Sighting | null; onPubl
           />
           <View className="flex-row flex-wrap gap-2">
             <View className="grow">
-              <Button variant="secondary" label="Tomar otra" loading={preparing} onPress={() => void shoot("camera")} />
+              <Button
+                variant="secondary"
+                label="Tomar otra"
+                loading={preparing}
+                disabled={saving}
+                onPress={() => void shoot("camera")} />
             </View>
             <View className="grow">
-              <Button variant="secondary" label="Galería" disabled={preparing} onPress={() => void shoot("library")} />
+              <Button
+                variant="secondary"
+                label="Galería"
+                disabled={preparing || saving}
+                onPress={() => void shoot("library")} />
             </View>
           </View>
           {source.problem ? <Text className="font-text text-body text-ink">{source.message}</Text> : null}
@@ -230,6 +236,7 @@ function Form({ correcting, onPublished }: { correcting: Sighting | null; onPubl
       <View className="gap-2 px-screen pt-2" style={{ paddingBottom: insets.bottom + space[3] }}>
         {saveProblem ? <Text className="font-text-semibold text-body text-ink">{saveProblem}</Text> : null}
         {place ? null : <Text className="text-center font-text text-meta text-ink-2">{textos.faltaLugar}</Text>}
+        {preparing ? <Text className="text-center font-text text-meta text-ink-2">{textos.preparandoFoto}</Text> : null}
         <Button label={textos.publicar} disabled={!place || preparing} loading={saving} onPress={() => void publish()} />
       </View>
 

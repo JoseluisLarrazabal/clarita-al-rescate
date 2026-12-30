@@ -1,17 +1,26 @@
-import { File, Paths } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 
 const MAX_SIDE = 1600;
 
+// Si Android mata la app mientras procesa, quedan originales con GPS en la caché del selector. Al arrancar
+// no hay selección en curso, y es síncrono: no puede pisar una que empiece después.
+try {
+  new Directory(Paths.cache, "ImagePicker").delete();
+} catch {
+  // No existe todavía.
+}
+
 /**
- * Hasta `max` fotos, en el orden elegido; vacío si se cerró la cámara o la galería sin elegir. El permiso
+ * Hasta `max` fotos, en el orden que entrega el selector; vacío si se cerró la cámara o la galería sin elegir. El permiso
  * de cámara se pide antes. Lanza si ninguna se pudo usar; `failed`: algunas sí y otras no.
  */
 export async function pickPhotos(from: "camera" | "library", max = 1): Promise<{ uris: string[]; failed: boolean }> {
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: ["images"],
     quality: 1,
+    // orderedSelection es solo de iOS: en Android el orden puede no ser el tocado; la portada se elige en la lista.
     ...(from === "library" && max > 1
       ? { allowsMultipleSelection: true, selectionLimit: max, orderedSelection: true }
       : {}),

@@ -62,8 +62,8 @@ export const textos = {
     "Para publicar a tu perrito perdido hace falta tu cuenta. Te mandamos un código al correo, sin contraseña.",
   fotos: "Fotos",
   fotosAyuda: "De 1 a 5. La primera es la portada. Para tomar una, te pedimos la cámara.",
-  fotoNumero: (numero: number, total: number) => `Foto ${numero} de ${total}${numero === 1 ? ", principal" : ""}`,
-  fotoPrincipal: (numero: number) => `La foto ${numero} es ahora la principal.`,
+  fotoNumero: (numero: number, total: number) => `Foto ${numero} de ${total}${numero === 1 ? ", portada" : ""}`,
+  fotoPortada: (numero: number) => `La foto ${numero} es ahora la portada.`,
   fotoQuitada: (quedan: number) => `Foto quitada. ${quedan === 1 ? "Queda 1" : `Quedan ${quedan}`}.`,
   faltaFoto: "Agrega al menos una foto.",
   algunasFotosFallaron: "No pudimos usar alguna de las fotos. Vuelve a elegirla.",
@@ -77,8 +77,10 @@ export const textos = {
   preguntaAyuda:
     "Sirve para saber si quien te escribe de verdad lo tiene. Por ejemplo: ¿Qué tiene en la oreja izquierda? Se ve en el aviso: no escribas la respuesta.",
   publicarPerdido: "Publicar aviso",
-  publicadoPerdido:
-    "Listo. Se verá en unos minutos. Si aparecen coincidencias, las verás en Mis avisos.",
+  publicadoPerdido: "Listo. Se verá en unos 15 minutos.",
+  preparandoFoto: "Preparando la foto…",
+  preparandoFotos: "Preparando las fotos…",
+  revisandoCuenta: "Revisando tu cuenta…",
   perdidoSinCuenta: "Tu aviso quedó guardado. Para publicarlo hace falta tu cuenta.",
   seguirSinCuentaPerdidoDetalle:
     "Este teléfono deja de recordar tu cuenta. Tu aviso de perrito perdido no se publica sin ella: queda guardado hasta que entres o lo descartes.",

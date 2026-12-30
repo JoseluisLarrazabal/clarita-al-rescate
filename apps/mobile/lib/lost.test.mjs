@@ -2,7 +2,7 @@
 import assert from "node:assert";
 import { beforeEach, test } from "node:test";
 
-import { CODE, connect, MARK_KEY, reset, SESSION_KEY, world } from "./testing/fakes.mjs";
+import { CODE, connect, gate, MARK_KEY, reset, SESSION_KEY, world } from "./testing/fakes.mjs";
 import { draft, lost, open, photo, record, savedPhotos, settle, storedSession } from "./testing/app.mjs";
 
 beforeEach(() => reset());
@@ -96,13 +96,13 @@ test("corte justo después de guardarse una foto: el reintento no la duplica", a
 });
 
 test("respuesta perdida al publicar: un solo aviso y sin resubir", async () => {
-  const { app } = await withAccount();
+  const { app, id } = await withAccount();
   world.replies.set("publish", (serve) => {
     serve();
     throw new TypeError("Network request failed");
   });
   await publish(app);
-  assert.strictEqual(record().publishTried, true);
+  assert.deepStrictEqual(record().triedBy, [id]);
   world.replies.clear();
   await app.send();
   assert.strictEqual(world.reports.length, 1);
@@ -134,32 +134,69 @@ test("KR003 que no se arregla: queda para corregir, sin bucle", async () => {
   assert.strictEqual(savedPhotos().length, 5);
 });
 
-test("descartar con subidas a medias: borra las subidas y el teléfono queda limpio", async () => {
+test("descartar con subidas a medias y sin señal libera la cola al momento", async () => {
   const { app } = await withAccount();
   cutOn("upload", 4);
   await publish(app);
-  assert.strictEqual(world.objects.size, 3);
+  world.online = false;
+  const before = world.calls.length;
   await app.discard(record().clientRef);
   await settle(app);
-  assert.strictEqual(world.objects.size, 0);
-  assert.strictEqual(world.reports.length, 0);
+  // Las subidas las borra la limpieza de 24 h: no hay nada que esperar.
+  assert.strictEqual(world.calls.length, before);
+  assert.strictEqual(app.useOutbox().notice, null);
   assertNothingLeft();
 });
 
-test("descartar a medias sin señal: queda marcado y borra lo subido al volver", async () => {
-  const { app } = await withAccount();
-  cutOn("upload", 3);
+/** La cuenta A intenta publicar sin respuesta, su sesión se cierra y entra la cuenta B. */
+async function triedThenOtherAccount() {
+  const { app, id } = await withAccount();
+  world.replies.set("publish", (serve) => {
+    serve();
+    throw new TypeError("Network request failed");
+  });
+  await publish(app, photos(1));
+  world.replies.clear();
+  world.storage.delete(SESSION_KEY);
+  const again = await open();
+  await settle(again);
+  return { app: again, id };
+}
+
+async function enterAsOther(app) {
+  assert.strictEqual(await app.verifyCode(await app.requestCode("otra@example.com"), CODE), "ok");
+  await settle(app);
+}
+
+for (const [what, route, reply] of [
+  ["la subida falla", "upload", () => new Response("{}", { status: 500 })],
+  ["la base la rechaza", "publish", () => new Response('{"code":"KR001"}', { status: 400 })],
+]) {
+  test(`descartar con otra cuenta, cuando ${what}, avisa que el aviso puede seguir publicado`, async () => {
+    const { app, id } = await triedThenOtherAccount();
+    world.replies.set(route, reply);
+    await enterAsOther(app);
+    assert.deepStrictEqual(record().triedBy, [id]);
+    await app.discard(record().clientRef);
+    await settle(app);
+    assert.strictEqual(app.useOutbox().notice, "unconfirmed");
+    assertNothingLeft();
+  });
+}
+
+test("identidad nueva con fotos ya subidas por la anterior: se suben de nuevo todas como propias", async () => {
+  const { app, id } = await withAccount();
+  cutOn("upload", 4);
   await publish(app);
   world.replies.clear();
-  world.online = false;
-  await app.discard(record().clientRef);
-  assert.strictEqual(record().discarding, true);
+  world.storage.delete(SESSION_KEY);
   const again = await open();
-  connect();
   await settle(again);
-  assert.strictEqual(world.objects.size, 0);
-  assert.strictEqual(world.reports.length, 0);
-  assert.strictEqual(calls("publish"), 0);
+  await enterAsOther(again);
+  const [report] = world.reports;
+  assert.notStrictEqual(report.author, id);
+  assert.strictEqual(report.paths.every((path) => path.startsWith(`${report.author}/`)), true);
+  assert.strictEqual(world.uploads.length, 3 + 5);
   assertNothingLeft();
 });
 
@@ -292,4 +329,31 @@ test("con la sesión guardada vencida y sin señal se sabe que había cuenta", a
   const app = await open();
   await app.readAccount();
   assert.deepStrictEqual(app.useAccount(), { status: "offline", hadAccount: true });
+});
+
+test("antes de que Auth conteste ya se sabe que el teléfono recuerda una cuenta", async () => {
+  await withAccount();
+  world.storage.set(SESSION_KEY, JSON.stringify({ ...storedSession(), expires_at: 1 }));
+  const refresh = gate("refresh");
+  const app = await open();
+  const reading = app.readAccount();
+  await refresh.arrived;
+  await settle(app);
+  assert.deepStrictEqual(app.useAccount(), { status: "loading", hadAccount: true });
+  assert.strictEqual(app.canWrite(app.useAccount()), true);
+  world.replies.set("refresh", () => {
+    world.clock += 60_000;
+    throw new TypeError("Network request failed");
+  });
+  world.online = false;
+  refresh.release();
+  await reading;
+});
+
+test("sin cuenta no se abre el formulario mientras carga, ni con la sesión cerrada o sin cuenta", async () => {
+  const { canWrite } = await open();
+  for (const account of [{ status: "loading" }, { status: "loading", hadAccount: false }, { status: "guest" }, { status: "closed" }, { status: "offline", hadAccount: false }]) {
+    assert.strictEqual(canWrite(account), false, account.status);
+  }
+  assert.strictEqual(canWrite({ status: "offline", hadAccount: true }), true);
 });

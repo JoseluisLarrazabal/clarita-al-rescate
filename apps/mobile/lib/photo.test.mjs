@@ -57,3 +57,10 @@ test("cerrar la galería no devuelve nada", async () => {
   world.picked = null;
   assert.deepStrictEqual(await pickPhotos("library", 5), { uris: [], failed: false });
 });
+
+test("al arrancar borra los originales que quedaron en la caché del selector, y nada más", async () => {
+  world.files.set("file:///cache/ImagePicker/olvidada.jpg", "jpeg con exif y gps");
+  world.files.set("file:///cache/otra.jpg", "otra");
+  await import("./photo.ts?v=arranque");
+  assert.deepStrictEqual([...world.files.keys()], ["file:///cache/otra.jpg"]);
+});

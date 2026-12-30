@@ -55,8 +55,8 @@ const queued = z.object({
   clientRef: z.uuid(),
   /** En el orden en que se publican: la primera es la portada. */
   photos: z.array(queuedPhoto).min(1).max(PHOTOS_MAX),
-  /** Se llamó a publish_report y no hubo respuesta que diga que no quedó guardado. */
-  publishTried: z.boolean(),
+  /** Usuarios con los que se llamó a publish_report sin respuesta que diga que no quedó guardado. */
+  triedBy: z.array(z.string()),
   /** La persona pidió descartarlo: ya no se publica, solo falta terminar de borrarlo. */
   discarding: z.boolean(),
   /** "fix" no se reintenta solo. "account": un perdido que espera a que la persona entre. */

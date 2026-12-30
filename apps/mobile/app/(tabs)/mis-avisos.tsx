@@ -30,6 +30,8 @@ export default function MisAvisos() {
   if (account.status === "offline") {
     return <EmptyState title={TITLE} icon={CloudOff} message={textos.cuentaSinSenal} announce />;
   }
+  // Con un perdido esperando, la tarjeta ya ofrece "Entrar": no se repite ni se invita a cargar otro.
+  const invite = account.status === "guest" && !(item?.kind === "lost" && !item.discarding);
   return (
     <EmptyState
       title={TITLE}
@@ -37,10 +39,8 @@ export default function MisAvisos() {
       // Tras "Seguir sin cuenta" el perdido en cola sigue esperando: se ve aquí.
       header={item?.kind === "lost" ? <OutboxCard /> : undefined}
       message={textos.invitaEntrar}
-      action={account.status === "guest" ? { label: textos.entrarConCorreo, onPress: requireAccount } : undefined}
-      secondaryAction={
-        account.status === "guest" ? { label: textos.perdi, onPress: () => router.navigate("/perdi") } : undefined
-      }
+      action={invite ? { label: textos.entrarConCorreo, onPress: requireAccount } : undefined}
+      secondaryAction={invite ? { label: textos.perdi, onPress: () => router.navigate("/perdi") } : undefined}
     />
   );
 }

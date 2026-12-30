@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 
-import { useAccount } from "./account";
+import { canWrite, useAccount } from "./account";
 
 /**
  * Para una acción que exige cuenta: `if (!requireAccount()) return;`. Sin cuenta abre "Entrar", que
@@ -11,7 +11,7 @@ export function useRequireAccount() {
   const account = useAccount();
   return () => {
     // Sin señal y con el token vencido la cuenta sigue ahí: se puede escribir y el aviso espera en la cola.
-    if (account.status === "account" || (account.status === "offline" && account.hadAccount)) return true;
+    if (canWrite(account)) return true;
     router.navigate("/entrar");
     return false;
   };

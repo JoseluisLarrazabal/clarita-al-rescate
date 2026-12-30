@@ -129,7 +129,7 @@ export function OutboxCard({ onFix, closable = true }: { onFix?: () => void; clo
             variant="tertiary"
             label="Descartar"
             onPress={() => {
-              setTried(item.publishTried);
+              setTried(item.triedBy.length > 0);
               setAsking(item.clientRef);
             }}
           />

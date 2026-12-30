@@ -17,12 +17,13 @@ import { Stack } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { UserRound } from "lucide-react-native";
 import { useEffect, useEffectEvent, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { AccessibilityInfo, KeyboardAvoidingView, ScrollView, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "../components/Button";
 import { Chip } from "../components/Chip";
 import { EmptyState } from "../components/EmptyState";
+import { focusReader } from "../components/focusReader";
 import { Input } from "../components/Input";
 import { PhotoList } from "../components/PhotoList";
 import {
@@ -36,7 +37,7 @@ import {
   type Place,
 } from "../components/ReportForm";
 import { useAnnounce } from "../components/useAnnounce";
-import { useAccount } from "../lib/account";
+import { canWrite, useAccount } from "../lib/account";
 import { EXACT, useLocate } from "../lib/location";
 import { enqueue, photoFile } from "../lib/outbox";
 import { discardTemp } from "../lib/photo";
@@ -72,7 +73,7 @@ export default function PerdiAMiPerrito() {
 function AccountGate({ children }: { children: ReactNode }) {
   const account = useAccount();
   const requireAccount = useRequireAccount();
-  const can = account.status === "account" || (account.status === "offline" && account.hadAccount);
+  const can = canWrite(account);
   // Una vez abierto, el formulario no se desmonta: lo escrito no se pierde si la sesión se cierra.
   const [open, setOpen] = useState(can);
   if (can && !open) setOpen(true);
@@ -84,7 +85,7 @@ function AccountGate({ children }: { children: ReactNode }) {
   }, [known]);
 
   if (open) return children;
-  if (!known) return null;
+  if (!known) return <EmptyState icon={UserRound} message={textos.revisandoCuenta} announce />;
   return (
     <EmptyState
       icon={UserRound}
@@ -124,7 +125,6 @@ function Form({ correcting, onPublished }: { correcting: Lost | null; onPublishe
   const [saving, setSaving] = useState(false);
   const [saveProblem, setSaveProblem] = useState<string | null>(null);
   const [published, setPublished] = useState(false);
-  const busy = useRef(false);
   useAnnounce(saveProblem);
 
   const location = useLocate(
@@ -164,6 +164,7 @@ function Form({ correcting, onPublished }: { correcting: Lost | null; onPublishe
   const placeError = useRef<ComponentRef<typeof Text>>(null);
   const dateError = useRef<ComponentRef<typeof Text>>(null);
   const dayField = useRef<ComponentRef<typeof TextInput>>(null);
+  const photosHelp = useRef<ComponentRef<typeof Text>>(null);
 
   // Lleva a la vista, y al lector de pantalla, el primer campo que falta.
   const showFirstError = useEffectEvent(() => {
@@ -172,24 +173,22 @@ function Form({ correcting, onPublished }: { correcting: Lost | null; onPublishe
     scroll.current?.scrollTo({ y: tops.current[field] });
     if (field === "date" && dayError) return dayField.current?.focus();
     const target = { photos: photosError, place: placeError, date: dateError }[field].current;
-    if (target) AccessibilityInfo.sendAccessibilityEvent(target, "focus");
+    if (target) return focusReader(target);
   });
   useEffect(() => {
-    if (attempts) showFirstError();
+    if (attempts) return showFirstError();
   }, [attempts]);
 
   async function publish() {
-    if (busy.current || source.preparing) return;
     const date = seenAt();
     if (!photos.length || !place || !date) return setAttempts((n) => n + 1);
     // La sesión pudo cerrarse con el formulario abierto: se entra y lo escrito sigue aquí.
-    if (!requireAccount()) return;
-    busy.current = true;
+    if (!requireAccount() || !source.lock()) return;
     setSaving(true);
     setSaveProblem(null);
     const fail = (message: string) => {
       setSaveProblem(message);
-      busy.current = false;
+      source.unlock();
       setSaving(false);
     };
     try {
@@ -225,20 +224,29 @@ function Form({ correcting, onPublished }: { correcting: Lost | null; onPublishe
       >
         <View onLayout={(event) => (tops.current.photos = event.nativeEvent.layout.y)}>
           <Section title={textos.fotos} error={errors.photos} errorRef={photosError}>
-            <Text className="font-text text-meta text-ink-2">{textos.fotosAyuda}</Text>
-            <PhotoList photos={photos} onChange={setPhotos} />
+            <Text ref={photosHelp} accessible className="font-text text-meta text-ink-2">
+              {textos.fotosAyuda}
+            </Text>
+            <PhotoList
+              photos={photos}
+              onChange={setPhotos}
+              disabled={saving}
+              onNewCover={() => scroll.current?.scrollTo({ y: tops.current.photos })}
+              emptyFocus={photosHelp}
+            />
             {free > 0 ? (
               <View className="gap-2">
                 <Button
                   variant="secondary"
                   label="Elegir de la galería"
                   loading={source.preparing}
+                  disabled={saving}
                   onPress={() => void source.shoot("library", free)}
                 />
                 <Button
                   variant="secondary"
                   label="Tomar foto"
-                  disabled={source.preparing}
+                  disabled={source.preparing || saving}
                   onPress={() => void source.shoot("camera")}
                 />
               </View>
@@ -344,7 +352,15 @@ function Form({ correcting, onPublished }: { correcting: Lost | null; onPublishe
 
       <View className="gap-2 px-screen pt-2" style={{ paddingBottom: insets.bottom + space[3] }}>
         {saveProblem ? <Text className="font-text-semibold text-body text-ink">{saveProblem}</Text> : null}
-        <Button label={textos.publicarPerdido} loading={saving} onPress={() => void publish()} />
+        {source.preparing ? (
+          <Text className="text-center font-text text-meta text-ink-2">{textos.preparandoFotos}</Text>
+        ) : null}
+        <Button
+          label={textos.publicarPerdido}
+          disabled={source.preparing}
+          loading={saving}
+          onPress={() => void publish()}
+        />
       </View>
       {confirm}
     </KeyboardAvoidingView>

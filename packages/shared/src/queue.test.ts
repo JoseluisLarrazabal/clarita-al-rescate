@@ -16,7 +16,7 @@ const item: Extract<Pending, { kind: "sighted" }> = {
   colors: [],
   hasCollar: null,
   note: "  ",
-  publishTried: false,
+  triedBy: [],
   discarding: false,
   problem: null,
 };
@@ -84,7 +84,7 @@ describe("publishArgs", () => {
     name: " ",
     description: "",
     question: "",
-    publishTried: false,
+    triedBy: [],
     discarding: false,
     problem: null,
   };

@@ -239,12 +239,17 @@ export function TraitChips({ size, onSize, colors, onColors, hasCollar, onCollar
 export function usePhotoSource(onPicked: (uris: string[]) => void) {
   const [preparing, setPreparing] = useState(false);
   const [problem, setProblem] = useState<"denied" | "blocked" | "failed" | "some" | null>(null);
-  // Un doble toque llega antes de que el botón se desactive.
+  // Un solo candado para elegir, tomar y publicar: un doble toque llega antes de que el botón se
+  // desactive, y no se publica con una foto a medio preparar ni se cambia mientras se guarda.
   const busy = useRef(false);
+  const lock = () => !busy.current && (busy.current = true);
+  const unlock = () => {
+    busy.current = false;
+  };
 
   async function shoot(from: "camera" | "library", max = 1) {
-    if (busy.current) return;
-    busy.current = true;
+    if (!lock()) return;
+    setPreparing(true);
     setProblem(null);
     try {
       if (from === "camera") {
@@ -254,14 +259,13 @@ export function usePhotoSource(onPicked: (uris: string[]) => void) {
         }
         if (!permission.granted) return setProblem(permission.canAskAgain ? "denied" : "blocked");
       }
-      setPreparing(true);
       const { uris, failed } = await pickPhotos(from, max);
       if (uris.length) onPicked(uris);
       if (failed) setProblem("some");
     } catch {
       setProblem("failed");
     } finally {
-      busy.current = false;
+      unlock();
       setPreparing(false);
     }
   }
@@ -290,7 +294,7 @@ export function usePhotoSource(onPicked: (uris: string[]) => void) {
           : textos.permisoCamara;
   useAnnounce(problem ? message : null);
 
-  return { preparing, problem, message, shoot };
+  return { preparing, problem, message, shoot, lock, unlock };
 }
 
 type GuardProps = { dirty: boolean; title: string; message: string; onLeave: () => void };

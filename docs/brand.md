@@ -128,14 +128,16 @@ Solo se envía con la app abierta: ningún texto promete envío en segundo plano
 | Registro local roto | No pudimos recuperar el aviso que quedó sin enviar. Créalo de nuevo. | Entendido |
 
 ### Perdí a mi perrito
-Exige cuenta. No promete notificaciones, alertas, póster ni enlace: todavía no existen.
+Exige cuenta. No promete notificaciones, alertas, coincidencias, póster ni enlace: todavía no existen (las coincidencias, con la fila 6).
 
 | Caso | Texto | Acciones |
 |---|---|---|
 | Entrada | Perdí a mi perrito | (Cerca y Mis avisos) |
+| Revisando la cuenta, sin marca de cuenta en el teléfono | Revisando tu cuenta… | |
 | Sin cuenta, si vuelve sin entrar | Para publicar a tu perrito perdido hace falta tu cuenta. Te mandamos un código al correo, sin contraseña. | Entrar con mi correo |
 | Fotos | De 1 a 5. La primera es la portada. Para tomar una, te pedimos la cámara. | Elegir de la galería · Tomar foto · Poner primera · Quitar |
-| Foto para el lector de pantalla | Foto {n} de {total}, principal / La foto {n} es ahora la principal. / Foto quitada. Quedan {n}. | |
+| Foto para el lector de pantalla | Foto {n} de {total}, portada / La foto {n} es ahora la portada. / Foto quitada. Quedan {n}. | |
+| Preparando, "Publicar" desactivado | Preparando las fotos… (en "Vi un perrito": Preparando la foto…) | |
 | Una foto de varias falló | No pudimos usar alguna de las fotos. Vuelve a elegirla. | |
 | Formulario | Nombre de tu perrito (opcional) · ¿Dónde se perdió? · ¿Cuándo lo viste por última vez? (Hoy · Ayer · Hace 3 días · Hace 1 semana · Otra fecha) · Cómo es (opcional) · Señas (opcional) · Pregunta para verificar (opcional) | Publicar aviso |
 | Ubicación, antes del permiso | Usamos tu ubicación para marcar dónde se perdió. Los demás solo ven una zona aproximada. | Mi ubicación · Elegir zona |
@@ -146,7 +148,7 @@ Exige cuenta. No promete notificaciones, alertas, póster ni enlace: todavía no
 | Fecha mal escrita | Escribe día, mes y año, como 09/12/2026. No puede ser una fecha futura ni anterior a 2020. | |
 | Señas, ayuda | Lo ve cualquiera: no pongas tu teléfono ni tu dirección. | |
 | Pregunta, ayuda | Sirve para saber si quien te escribe de verdad lo tiene. Por ejemplo: ¿Qué tiene en la oreja izquierda? Se ve en el aviso: no escribas la respuesta. | |
-| Publicado | Listo. Se verá en unos minutos. Si aparecen coincidencias, las verás en Mis avisos. + Nunca pagues por adelantado para recuperar a tu perrito. | Volver a Cerca · Entendido |
+| Publicado | Listo. Se verá en unos 15 minutos. + Nunca pagues por adelantado para recuperar a tu perrito. | Volver a Cerca · Entendido |
 | En cola, se siguió sin cuenta | Tu aviso quedó guardado. Para publicarlo hace falta tu cuenta. | Entrar con mi correo · Descartar |
 | En cola, la sesión se cerró | Tu sesión se cerró. Entra de nuevo para enviar tu aviso. | Entrar de nuevo · Descartar |
 | Seguir sin cuenta (en Mis avisos), con un perdido en cola | ¿Seguir sin cuenta? Este teléfono deja de recordar tu cuenta. Tu aviso de perrito perdido no se publica sin ella: queda guardado hasta que entres o lo descartes. | Seguir aquí · Seguir sin cuenta |
@@ -203,7 +205,7 @@ En la hoja de zonas, como enlace a openstreetmap.org/copyright: **Zonas: © cola
 - Al publicar: **Los demás ven una zona aproximada, nunca el punto exacto.**
 - En el detalle de un aviso: **Es una zona aproximada, nunca el punto exacto.**
 - Avistamiento publicado: **Listo. Se verá en unos 45 minutos: esperamos un rato para cuidar al perrito.**
-- Perdido o en refugio publicado: **Listo. Se verá en unos minutos.**
+- Perdido o en refugio publicado: **Listo. Se verá en unos 15 minutos.**
 - Al aceptar un contacto: **Vas a compartir tu WhatsApp con esta persona. Si cierras el aviso, deja de verlo en la app.**
 - Pregunta de verificación: **Pregunta algo que solo sabría quien tiene a tu perrito. No escribas la respuesta en el aviso.**
 

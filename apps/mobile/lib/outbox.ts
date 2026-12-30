@@ -142,17 +142,19 @@ async function deliver() {
     await setPhoto(index, { uploaded: true });
   }
 
-  const tried = state.item!.publishTried;
-  await update({ publishTried: true });
+  const before = state.item!.triedBy;
+  await update({ triedBy: [...new Set([...before, userId])] });
   // Descartado mientras se subía: no se publica.
-  if (state.item!.discarding) return void (await update({ publishTried: tried }));
+  if (state.item!.discarding) return void (await update({ triedBy: before }));
   const { data, error, status } = await withTimeout((signal) =>
     client.rpc("publish_report", publishArgs(state.item!)).abortSignal(signal),
   );
   // Solo el id confirma: un 204 o un 200 vacío (un intermediario) no dicen que se guardó.
   if (!error && typeof data === "string" && data) return;
-  // La función mira primero el client_ref: si contesta con un error propio, el aviso no existe.
-  if (error && /^(KR|22|0A)/.test(error.code)) await update({ publishTried: false });
+  // La función mira primero el client_ref: si contesta con un error propio, este usuario no lo tiene.
+  if (error && /^(KR|22|0A)/.test(error.code)) {
+    await update({ triedBy: state.item!.triedBy.filter((id) => id !== userId) });
+  }
   throw { code: error?.code, status };
 }
 
@@ -191,34 +193,24 @@ async function publishPending() {
   }
 }
 
-/**
- * Termina un descarte. Borra allá el aviso si se llegó a llamar a publish_report, y pide borrar las fotos
- * subidas que ningún aviso usa; si falla, queda marcado. Sin sesión, la limpieza de 24 h las borra.
- */
+/** Termina un descarte. Si se llegó a llamar a publish_report, borra allá; si falla, queda marcado. */
 async function finishDiscard() {
   const item = state.item!;
-  const paths = item.photos.flatMap((photo) => photo.path ?? []);
   let notice: State["notice"] = null;
-  if ((item.publishTried || item.photos.some((photo) => photo.uploaded)) && supabase) {
+  if (item.triedBy.length && supabase) {
     const client = supabase;
     const { data, error } = await withTimeout(() => client.auth.getSession());
     if (error && !isDeadSession(error)) throw error;
     const userId = data.session?.user.id;
     if (userId) {
-      if (item.publishTried) {
-        const deletion = await withTimeout((signal) =>
-          client.from("reports").delete().eq("client_ref", item.clientRef).select("id").abortSignal(signal),
-        );
-        if (deletion.error) throw deletion.error;
-        if (deletion.data.length > 0) notice = "deleted";
-      }
-      const queued = await withTimeout((signal) => client.rpc("discard_originals", { paths }).abortSignal(signal));
-      if (queued.error) throw { code: queued.error.code, status: queued.status };
+      const deletion = await withTimeout((signal) =>
+        client.from("reports").delete().eq("client_ref", item.clientRef).select("id").abortSignal(signal),
+      );
+      if (deletion.error) throw deletion.error;
+      if (deletion.data.length > 0) notice = "deleted";
     }
     // Se intentó con otra identidad: desde aquí no se puede saber ni borrar.
-    if (item.publishTried && !notice && (!userId || paths.some((path) => !path.startsWith(`${userId}/`)))) {
-      notice = "unconfirmed";
-    }
+    if (!userId || item.triedBy.some((id) => id !== userId)) notice = "unconfirmed";
   }
   await inTurn(() => forget(notice));
 }
@@ -317,7 +309,7 @@ export async function enqueue(draft: ReportDraft, photoUris: string[], correctin
         ...draft,
         clientRef,
         photos,
-        publishTried: previous?.publishTried ?? false,
+        triedBy: previous?.triedBy ?? [],
         discarding: false,
         problem: null,
       });
@@ -343,7 +335,7 @@ export async function enqueue(draft: ReportDraft, photoUris: string[], correctin
 export async function discard(clientRef: string) {
   if (!(await loaded())) return;
   await inTurn(async () => {
-    const item = state.item ?? (sent && { ...sent, publishTried: true });
+    const item = state.item ?? sent;
     if (item?.clientRef !== clientRef) return;
     const marked = { ...item, discarding: true };
     set({ notice: null });

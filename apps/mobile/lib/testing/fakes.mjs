@@ -137,7 +137,6 @@ function route(url, method) {
   if (url.pathname === "/rest/v1/profiles") return "profile";
   if (url.pathname.startsWith("/storage/v1/object/originals/")) return "upload";
   if (url.pathname === "/rest/v1/rpc/publish_report") return "publish";
-  if (url.pathname === "/rest/v1/rpc/discard_originals") return "discardOriginals";
   if (url.pathname === "/rest/v1/rpc/search_reports") return "search";
   if (url.pathname === "/rest/v1/reports" && method === "DELETE") return "delete";
   throw new Error(`llamada sin simular: ${method} ${url.pathname}`);
@@ -201,15 +200,6 @@ function serve(name, url, init) {
     report = { id: `aviso-${++world.ids}`, author: user, clientRef: client_ref, kind: args.kind, paths: photo_paths };
     world.reports.push(report);
     return json(report.id);
-  }
-  if (name === "discardOriginals") {
-    // Como en la base: solo los propios que ningún aviso usa.
-    const used = new Set(world.reports.flatMap((report) => report.paths));
-    const queued = JSON.parse(init.body).paths.filter(
-      (path) => path.startsWith(`${user}/`) && world.objects.has(path) && !used.has(path),
-    );
-    queued.forEach((path) => world.objects.delete(path));
-    return json(queued.length);
   }
   const ref = url.searchParams.get("client_ref").replace("eq.", "");
   const mine = world.reports.filter((r) => r.author === user && r.clientRef === ref);
