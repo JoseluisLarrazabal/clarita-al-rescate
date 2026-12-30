@@ -260,6 +260,19 @@ test("un perdido en cola no impide pasar de una sesión anónima a una cuenta qu
   assertNothingLeft();
 });
 
+test("de una cuenta a otra, un perdido en cola sí lo impide", async () => {
+  const { app, id } = await withAccount();
+  world.replies.set("upload", () => new Response("{}", { status: 500 }));
+  await publish(app);
+  const request = await app.signInCode("otra@example.com");
+  assert.strictEqual(await app.verifyCode(request, CODE), "pending");
+  assert.strictEqual(storedSession().user.id, id);
+  world.replies.clear();
+  await app.send();
+  await settle(app);
+  assert.strictEqual(world.reports[0].author, id);
+});
+
 test("un avistamiento en cola sí lo impide", async () => {
   const app = await open();
   const id = await app.ensureSession();

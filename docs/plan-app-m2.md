@@ -93,6 +93,7 @@ Pantalla `app/perdi.tsx`; lo que comparte con `vi.tsx`, en `components/ReportFor
 - **Límites conocidos:**
   - Lo escrito no se guarda en disco: se pierde si Android cierra la app (p. ej. con la cámara y poca memoria) o si se cambia el tamaño de letra del sistema con el formulario abierto (la actividad se recrea; visto en el emulador con Expo Go). También pasa en `vi.tsx`. **Medir en un teléfono real** antes de decidir si se guarda un borrador.
   - Con un aviso que la cuenta A intentó publicar, entrar como B lo vuelve a publicar como B: puede quedar duplicado.
+  - Con una zona ya elegida, tocar "Mi ubicación", dar el permiso en Ajustes y volver deja la zona: hay que tocar de nuevo. Es a propósito: volver de la galería no puede cambiar el lugar.
   - "Quitar" no pide confirmar: una foto de la cámara que se quita no está en la galería.
   - `orderedSelection` es solo de iOS: en Android la selección múltiple llegó en orden inverso al tocado; la portada se elige con "Poner primera".
 
