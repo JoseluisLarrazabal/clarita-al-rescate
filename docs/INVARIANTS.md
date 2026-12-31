@@ -16,14 +16,18 @@ En "Lo cuida": un archivo es una prueba que falla si se rompe; **revisión** es 
 ## Seguridad de las personas
 | # | Invariante | Dónde se cumple | Lo cuida |
 |---|---|---|---|
-| P1 | El WhatsApp nunca es público. Lo recibe solo quien pidió contacto, fue aceptado, y mientras el aviso siga activo | `contact_whatsapp` | `rls_v1.test.sql` |
+| P1 | El WhatsApp nunca es público. Lo recibe solo quien pidió contacto, fue aceptado, mientras el aviso siga activo y ninguna de las dos cuentas esté suspendida | `contact_whatsapp` | `rls_v1.test.sql`, `trust_v1.test.sql` |
 | P2 | Si el aviso tiene pregunta de verificación, no hay solicitud sin respuesta | `private.can_request_contact` | `rls_v1.test.sql` |
 | P3 | Cada quien lee y edita solo lo suyo. `anon` no toca ninguna tabla: ejecuta `search_reports` y `get_report`, y nada más | RLS y permisos por columna | `rls_v1.test.sql`, `schema_v1.test.sql` |
 | P4 | Ninguna foto sale con EXIF ni GPS: se quita en el teléfono y otra vez en el servidor | `lib/photo.ts`, servicio de visión | `photo.test.mjs`, `test_embed.py` |
 | P5 | La foto original es privada y se borra después de procesarla; la pública tiene nombre al azar | `process-photo`, buckets | `handler.test.ts`, `storage_v1.test.sql` |
 | P6 | El aviso anti-estafa se ve al pedir, responder y aceptar un contacto | `AntiScam` en `useContact.tsx` (pedir) y `Requests.tsx` (responder y la hoja de aceptar) | `contact.test.mjs` (lee el código; en pantalla, revisión) |
-| P7 | Una denuncia sobrevive aunque el denunciado borre su cuenta o su aviso | trigger de `flags` | `schema_v1.test.sql` |
+| P7 | Una denuncia sobrevive 90 días aunque el denunciado borre su cuenta o su aviso | trigger de `flags`, `private.purge_expired` | `schema_v1.test.sql`, `trust_v1.test.sql` |
 | P8 | Nada que identifique a una persona, un perro, un lugar o un aviso sale a analítica ni a registros de errores. Lista en [`metricas.md`](metricas.md) | — | por construir |
+| P9 | Con 3 denuncias de cuentas distintas y sin suspender un aviso se oculta; uno que moderación restauró ya no se oculta solo mientras no cambie su texto, su raza ni sume fotos. Oculto, su autor lo lee pero no lo edita, borra, cambia fotos ni responde | trigger de `flags`, políticas RLS, `respond_contact_request` | `trust_v1.test.sql`, `concurrency.sh` |
+| P10 | Borrar un aviso con solicitudes o denuncias no destruye la prueba: sale de la vista de todos, la fila queda 90 días y el texto visto al pedir contacto queda guardado. Sus fotos se borran salvo las citadas en una denuncia. **Borrar la cuenta sí se lleva esa prueba**: quedan solo las copias de denuncias | triggers de `reports` y `contact_requests` | `trust_v1.test.sql`, `concurrency.sh` |
+| P11 | Borrar la cuenta borra todo lo de la persona, aunque haya denuncias o solicitudes sobre sus avisos; quedan solo las copias dentro de denuncias. Quien pidió contacto pierde su solicitud. Una cuenta suspendida no puede | `delete_account` y cascadas | `trust_v1.test.sql` |
+| P12 | Moderar es solo del dueño de la base: la app no ve la cola ni restaura, retira o suspende. Lo retirado no vuelve al levantar una suspensión, y se purga 90 días después del retiro | esquema `private` | `trust_v1.test.sql` |
 
 ## Comportamiento del producto
 | # | Invariante | Dónde se cumple | Lo cuida |
@@ -38,6 +42,7 @@ En "Lo cuida": un archivo es una prueba que falla si se rompe; **revisión** es 
 | C8 | Los cinco estados son Perdido, Avistado, En refugio, Comunitario y Reunido, siempre con color, icono y palabra | `tokens.ts`, `StatusBadge` | `design.test.js`; el uso, revisión |
 | C9 | Todo color, radio, espacio y tamaño de texto sale de los tokens, y los tokens son los de [`DESIGN.md`](DESIGN.md) | `tokens.ts`, tema de NativeWind | `design.test.js`, `tokens.test.ts`, `tailwind.test.js` |
 | C10 | La dirección pública de un aviso es `/a/{id}` y no cambia: ya circula en WhatsApp | ruta `a/[id]` | revisión |
+| C11 | Por cuenta y hora: 10 avisos, 5 solicitudes de contacto, 10 denuncias. Borrar un aviso no devuelve cupo; borrar la cuenta sí | `private.quota` | `rls_v1.test.sql`, `trust_v1.test.sql`, `concurrency.sh` |
 
 ## Operación
 | # | Invariante | Dónde se cumple | Lo cuida |

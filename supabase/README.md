@@ -28,6 +28,7 @@ Plan y porqués: [`../docs/plan-app-m2.md`](../docs/plan-app-m2.md). Tipos: `pac
 | `report_matches(report_id)` | autor del perdido | hasta 10 candidatos con `similarity` `high`/`medium`; tras un "No es", volver a llamar trae el siguiente |
 | `decide_match(match_id, is_same?)` | autor del perdido | `true` si cambió algo; sin `is_same` deshace. `is_same: true` da `false` si el candidato ya no está visible: volver a pedir la lista |
 | `respond_contact_request(request_id, accept)`, `contact_whatsapp(request_id)` | cuenta | ver `rls_v1` |
+| `delete_account()` | con sesión, también anónima | nada; borra usuario y todo lo suyo |
 
 ```ts
 // 1. Subir cada foto (JPEG sin EXIF) a originals/<uid>/<uuid>.jpg. Un reintento responde
@@ -50,11 +51,19 @@ await supabase.from('reports').select(`id, kind, status, name, seen_at, closed_a
   report_attributes(size, sex, colors, has_collar),
   report_photos(id, position, public_path, process_status, bbox),
   contact_requests(id, message, answer, status, created_at)`)
+// En contact_requests también se listan las columnas: `*` (o .insert().select() sin columnas) da 42501.
 // Sin perro en la foto: process_status 'done' y bbox null. 'rejected': no se pudo usar.
 
 // Borrar un aviso: quitar también de la cola el envío con su client_ref; un reintento pendiente
-// volvería a publicarlo.
+// volvería a publicarlo. Con solicitudes o denuncias responde [] (no es un error): el aviso sale de
+// la vista de todos, sus fotos se borran y la fila queda 90 días. Oculto también responde [] y no se borra.
 await supabase.from('reports').delete().eq('id', id)
+
+// Aviso oculto: su autor lo lee con hidden_at puesto. Editarlo o borrarlo no cambia nada (0 filas),
+// sus fotos y atributos tampoco (0 filas o 42501) y respond_contact_request da false.
+
+// Borrar la cuenta. El token sigue vigente hasta 1 h: cerrar la sesión en el teléfono.
+await supabase.rpc('delete_account')
 
 await supabase.from('reports').update({ status: 'reunited' }).eq('id', id) // final
 const matches = await supabase.rpc('report_matches', { report_id: id })
@@ -71,11 +80,44 @@ Errores (`error.code`; el mensaje no es para mostrar):
 | `KR003` | 0 o más de 5 fotos, o una ruta ajena, sin subir, repetida o ya usada | volver a subirlas con un nombre nuevo (la limpieza borra a las 24 h las no publicadas) |
 | `KR004` | dato inválido: falta uno obligatorio, lat/lng fuera de rango, texto largo, más de 8 colores, pregunta en `sighted`, `seen_at` anterior a 2020 | corregir; no reintentar igual |
 | `KR005` | un aviso `reunited` no cambia de estado | crear uno nuevo |
+| `KR006` | 5 solicitudes de contacto en la última hora | decir que pruebe más tarde |
+| `KR007` | 10 denuncias en la última hora | decir que pruebe más tarde |
+| `KR008` | cuenta suspendida (mientras su token siga vigente) | cerrar la sesión |
 | `22P02` | valor fuera de un enum o uuid mal formado | error de la app |
 | `22023` | parámetro de búsqueda fuera de rango | error de la app |
 | `0A000` | `colors` anidado (`[['tan'], ['white']]`) | error de la app |
 | `23503` | el usuario ya no existe y su JWT sigue vigente | cerrar la sesión, crear una nueva y reintentar |
 | `42501` | sin sesión, o tabla o columna no permitida | crear la sesión (anónima) antes de subir y publicar |
+
+## Confianza, moderación y retención (`trust_v1`)
+Decisiones: [`../docs/plan-cierre-mvp.md`](../docs/plan-cierre-mvp.md).
+
+- **Topes por cuenta y hora:** 10 avisos o reaperturas, 5 solicitudes de contacto, 10 denuncias. Contador aparte (`private.quota`): borrar no devuelve cupo.
+- **Ocultar solo:** 3 denuncias sin revisar, de cuentas distintas, que existan y no estén suspendidas. Un aviso que moderación ya restauró (`restored_at`) no se vuelve a ocultar solo: las denuncias nuevas quedan en la cola. La marca cubre solo lo revisado: cambiar nombre, descripción, pregunta o raza, o agregar fotos, la borra (lo haga quien lo haga).
+- **Motivo** (`reports.hidden_reason`, lo lee el autor): `flags`, `moderation`, `suspension` o `removed`. Ocultar a mano: `update reports set hidden_at = now() where id = '<aviso>';` queda como `moderation`, también sobre algo ya oculto (salvo lo retirado).
+- **Prueba:** al pedir contacto la base guarda el texto del aviso en la solicitud (la app no lo lee). Si quien pidió denuncia, la copia lo trae en `target_snapshot -> 'original'`. Borrar un aviso con pruebas borra sus fotos; solo se conservan las citadas en una denuncia.
+- **Borrar la cuenta borra también las pruebas** (derecho de borrado): avisos y solicitudes, con su texto guardado, aunque haya denuncias. Quedan solo las copias dentro de `flags`.
+- **Retención:** pg_cron (`retention`, 07:41 UTC) borra las denuncias de más de 90 días (salvo las sin revisar de un aviso que sigue oculto), los avisos borrados con pruebas hace más de 90 días y los retirados hace más de 90 días, con sus denuncias. Sus fotos las toma la limpieza de Storage.
+
+Moderar, desde el editor SQL (la app no puede):
+
+```sql
+select * from private.moderation_queue;                -- lo denunciado sin revisar y lo oculto (no lo retirado ni lo de una suspensión)
+select private.restore_report('<aviso>');              -- vuelve a verse (autor suspendido: sigue oculto); sobre uno visible, descarta las denuncias
+select private.confirm_removal('<aviso>');             -- queda oculto y se borran sus fotos
+select private.suspend_user('<usuario>');              -- sin fecha; oculta sus avisos y rechaza lo que pidió y sigue pendiente
+select private.unsuspend_user('<usuario>');            -- vuelve solo lo que ocultó la suspensión
+-- Denuncia de una solicitud de contacto ya atendida:
+update flags set reviewed_at = now() where target_type = 'contact_request' and target_id = '<solicitud>';
+-- Aviso que ya no existe (cuenta borrada): las funciones dan error. Para retirar las fotos citadas y cerrarlo:
+update flags set reviewed_at = now(), target_snapshot = target_snapshot - 'photos' where target_type = 'report' and target_id = '<aviso>';
+```
+
+Las funciones dan error (`P0002`) si el aviso o el usuario no existe. Si la persona publica justo mientras se la suspende, ese aviso puede quedar visible: repetir `suspend_user` después.
+
+El WhatsApp, responder y "¿Es él?" miran `banned_until` directamente, aunque la suspensión se haya puesto desde el panel; ocultar los avisos solo lo hace `suspend_user`.
+
+**Qué no corta la suspensión.** `suspend_user` pone `auth.users.banned_until`: Auth ya no renueva la sesión ni deja entrar, pero el token que la persona tiene sigue valiendo hasta 1 h (`jwt_expiry`). En ese rato no puede publicar, reabrir, pedir contacto, denunciar ni borrar la cuenta (`KR008`), ni recibir un WhatsApp, ni responder sobre sus avisos (están ocultos). Sí puede leer lo suyo, editar su perfil y subir originales (privados, se borran solos). Una sesión anónima suspendida puede crear otra: eso lo frena el CAPTCHA.
 
 ## Cuenta por código de correo
 En local: `enable_confirmations = true`, las cuatro plantillas de `config.jsonc` apuntan a `templates/codigo.html` (8 dígitos, sin enlace) y los correos se ven en http://127.0.0.1:55324. **La confirmación tiene que quedar activa:** sin ella `updateUser({ email })` vuelve permanente una sesión anónima con un correo que nadie verificó. Cambiar `config.jsonc` o una plantilla pide `db:stop` y `db:start`.
