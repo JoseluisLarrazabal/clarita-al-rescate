@@ -31,7 +31,7 @@ Pedido en el backlog (M0-06). Base: [ADR-0006](adr/0006-privacidad-y-abuso.md), 
 **Otros**
 - La alerta al 70 % de la cuota va en el trabajo semanal de backups (CLA-94), que ya se conecta a la base.
 - M3-05: unas 7 cuentas al tope llenan 1 GB. No abrir sesiones anónimas en la nube sin CAPTCHA y sin la limpieza de M2-07.
-- M3-07: al ocultar un aviso, borrar su derivada (sigue accesible por URL) e impedir que el autor cambie sus fotos.
+- M3-07 (`trust_v1`): con un aviso oculto el autor no cambia sus fotos y la derivada queda (sigue accesible por URL) hasta que alguien modere; si se confirma el retiro, se borra.
 
 ## Verificación (2026-12-23, local)
 pgTAP `storage_v1.test.sql` · HTTP contra storage-api: 400 KB sube; 4 MB, SVG, prefijo ajeno, bucket público, sin sesión, sobrescribir y `x-upsert` se rechazan; ni el autor lista o lee originales; la derivada se lee por URL y no se lista. · tope: 60 URL firmadas y 80 subidas en paralelo dejan 50 cada una.
