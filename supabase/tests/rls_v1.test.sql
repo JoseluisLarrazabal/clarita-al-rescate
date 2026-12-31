@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(151);
+select plan(153);
 
 create function pg_temp.mk_user(n int, anon boolean default false) returns void language sql as $$
   insert into auth.users (id, instance_id, aud, role, email, is_anonymous)
@@ -257,6 +257,13 @@ set local request.jwt.claims = '{"sub": "b1000000-0000-4000-8000-000000000002", 
 select is(contact_whatsapp(current_setting('t.req1')::uuid), '+59100000011', 'contacto: quien pidió recibe el WhatsApp del autor al aceptar');
 select is(contact_whatsapp(current_setting('t.req2')::uuid), null, 'contacto: rechazada no entrega WhatsApp');
 select is(contact_whatsapp(current_setting('t.req8')::uuid), null, 'contacto: rechazada (autor sin WhatsApp) no entrega nada');
+reset role;
+-- Con la solicitud ya aceptada, el número sigue siendo solo de quien pidió.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "b1000000-0000-4000-8000-000000000005", "role": "authenticated", "is_anonymous": false}';
+select is(contact_whatsapp(current_setting('t.req1')::uuid), null, 'contacto: aceptada, un tercero no recibe el WhatsApp');
+set local request.jwt.claims = '{"sub": "b1000000-0000-4000-8000-000000000001", "role": "authenticated", "is_anonymous": false}';
+select is(contact_whatsapp(current_setting('t.req1')::uuid), null, 'contacto: aceptada, el autor tampoco lo recibe por aquí');
 reset role;
 update reports set hidden_at = now() where id = 'c2000000-0000-4000-8000-000000000001';
 set local role authenticated;

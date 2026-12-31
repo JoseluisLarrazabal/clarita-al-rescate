@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(136);
+select plan(164);
 -- Los ayudantes pg_temp corren también como anon y authenticated (se deshace con el rollback).
 alter default privileges grant execute on functions to public;
 set constraints all immediate; -- el trigger diferido de reapertura no deja ALTER TABLE después
@@ -70,9 +70,9 @@ update profiles set whatsapp = '+59100000061' where id = pg_temp.u(1);
 
 -- Permisos ----------------------------------------------------------------------------------------
 select is((select count(*)::int
-  from unnest(array['private.take_slot(text,integer,text)', 'private.is_suspended()', 'private.restore_report(uuid)',
+  from unnest(array['private.take_slot(text,integer,text)', 'private.is_suspended(uuid)', 'private.restore_report(uuid)',
       'private.confirm_removal(uuid)', 'private.suspend_user(uuid)', 'private.unsuspend_user(uuid)', 'private.purge_expired()',
-      'private.contact_requests_snapshot()', 'private.reports_hidden_reason()',
+      'private.contact_requests_snapshot()', 'private.reports_review_state()', 'private.clear_restored()',
       'private.flags_after_insert()', 'private.reports_before_delete()', 'private.quota_before_insert()']) f,
     unnest(array['anon', 'authenticated']) role
   where has_function_privilege(role, f, 'execute')), 0, 'anon y authenticated no ejecutan moderación, purga ni topes');
@@ -234,7 +234,8 @@ select results_eq($$select hidden_at is not null, hidden_reason, restored_at is 
   $$values (false, null::text, true)$$, 'restaurado: visible, sin motivo y marcado');
 select pg_temp.as(1);
 select is(respond_contact_request(pg_temp.req(2, 30), true), true, 'restaurado: vuelve a responder');
-select isnt_empty($$update reports set name = 'Otro' where id = pg_temp.r(30) returning 1$$, 'restaurado: vuelve a editar');
+-- El tamaño, no el texto: cambiar el texto quitaría la marca (se prueba más abajo).
+select isnt_empty($$update report_attributes set size = 'large' where report_id = pg_temp.r(30) returning 1$$, 'restaurado: vuelve a editar');
 select pg_temp.as(3);
 select throws_ok($$select pg_temp.flag(30)$$, '23505', null, 'quien ya denunció no denuncia otra vez');
 select pg_temp.admin();
@@ -263,6 +264,85 @@ select pg_temp.flag_by(6, 23);
 select is(pg_temp.hidden(23), false, 'las descartadas no cuentan');
 select pg_temp.flag_by(8, 23);
 select is(pg_temp.hidden(23), true, 'con 3 nuevas se oculta');
+
+-- La marca cubre solo lo revisado: cambiar texto, raza o sumar fotos la borra ----------------------------
+create function pg_temp.restored(n int) returns void language sql as $$
+  select pg_temp.report(n, 1);
+  update reports set hidden_at = now() where id = pg_temp.r(n);
+  select private.restore_report(pg_temp.r(n)) $$;
+create function pg_temp.marked(n int) returns boolean language sql as $$
+  select restored_at is not null from reports where id = pg_temp.r(n) $$;
+select pg_temp.restored(n) from generate_series(120, 125) n;
+insert into report_attributes (report_id, size) values (pg_temp.r(123), 'small');
+select pg_temp.original(1, 10);
+select pg_temp.as(1);
+update reports set name = name, status = 'closed' where id = pg_temp.r(120);
+update reports set status = 'active' where id = pg_temp.r(120);
+update report_attributes set size = 'large' where report_id = pg_temp.r(123);
+insert into report_attributes (report_id, size) values (pg_temp.r(124), 'small');
+select pg_temp.admin();
+select results_eq($$select pg_temp.marked(n) from unnest(array[120, 123, 124]) n$$, array[true, true, true],
+  'repetir el texto, cambiar estado o tamaño, o agregar atributos sin raza no borra la marca');
+select pg_temp.as(1);
+update reports set name = 'Otro nombre' where id = pg_temp.r(120);
+update reports set description = 'Otra' where id = pg_temp.r(121);
+update reports set verification_question = '¿Otra?' where id = pg_temp.r(122);
+update report_attributes set breed_guess = 'otra' where report_id = pg_temp.r(123);
+insert into report_attributes (report_id, breed_guess) values (pg_temp.r(125), 'otra');
+insert into report_photos (report_id, position, storage_path) values (pg_temp.r(124), 0, pg_temp.path(1, 10));
+select pg_temp.admin();
+select is(pg_temp.marked(120), false, 'cambiar el nombre borra la marca');
+select is(pg_temp.marked(121), false, 'la descripción también');
+select is(pg_temp.marked(122), false, 'la pregunta también');
+select is(pg_temp.marked(123), false, 'cambiar la raza también');
+select is(pg_temp.marked(125), false, 'agregar la raza también');
+select is(pg_temp.marked(124), false, 'agregar una foto también');
+select pg_temp.flag_by(3, 120);
+select pg_temp.flag_by(4, 120);
+select pg_temp.flag_by(5, 120);
+select is(pg_temp.hidden(120), true, 'y 3 denuncias nuevas vuelven a ocultarlo');
+
+-- "¿Es él?" sobre un perdido oculto, borrado o con la cuenta suspendida ----------------------------------
+select pg_temp.report(n, 1) from generate_series(130, 132) n;
+select pg_temp.report(133, 15, 'sighted');
+insert into matches (id, lost_report_id, other_report_id, score)
+select pg_temp.r(n + 100), pg_temp.r(n), pg_temp.r(133), 0.7 from generate_series(130, 132) n;
+update reports set hidden_at = now() where id = pg_temp.r(131);
+update reports set deleted_at = now(), status = 'closed' where id = pg_temp.r(132);
+select pg_temp.as(1);
+select is(decide_match(pg_temp.r(231), false), false, 'perdido oculto: no decide');
+select is(decide_match(pg_temp.r(232), false), false, 'perdido borrado: no decide');
+select pg_temp.admin();
+update auth.users set banned_until = now() + interval '1 day' where id = pg_temp.u(1);
+select pg_temp.as(1);
+select is(decide_match(pg_temp.r(230), false), false, 'suspendida: no decide');
+select pg_temp.admin();
+update auth.users set banned_until = now() - interval '1 second' where id = pg_temp.u(1);
+select pg_temp.as(1);
+select is(decide_match(pg_temp.r(230), false), true, 'visible y sin suspender: decide');
+select pg_temp.admin();
+
+-- Suspensión del autor puesta solo en Auth (sin suspend_user) --------------------------------------------
+select pg_temp.report(134, 1);
+select pg_temp.as(28);
+select pg_temp.ask(134);
+select pg_temp.as(29);
+select pg_temp.ask(134);
+select pg_temp.as(1);
+select respond_contact_request(pg_temp.req(28, 134), true);
+select pg_temp.admin();
+update auth.users set banned_until = now() + interval '1 day' where id = pg_temp.u(1);
+select pg_temp.as(28);
+select is(contact_whatsapp(pg_temp.req(28, 134)), null, 'autor suspendido: no se entrega su WhatsApp');
+select pg_temp.as(1);
+select is(respond_contact_request(pg_temp.req(29, 134), true), false, 'ni responde, aunque el aviso siga visible');
+select pg_temp.admin();
+update auth.users set banned_until = null where id = pg_temp.u(1);
+select pg_temp.as(28);
+select is(contact_whatsapp(pg_temp.req(28, 134)), '+59100000061', 'sin suspensión: se entrega');
+select pg_temp.as(1);
+select is(respond_contact_request(pg_temp.req(29, 134), true), true, 'y responde');
+select pg_temp.admin();
 
 -- Borrar un aviso con pruebas ----------------------------------------------------------------------
 select pg_temp.report(40, 1); -- con solicitudes
@@ -315,6 +395,11 @@ select results_eq($$select (select count(*)::int from report_attributes where re
   $$values (0, 0, 0)$$, 'ni sus atributos, fotos ni solicitudes');
 select is_empty($$update reports set status = 'active' where id = pg_temp.r(40) returning 1$$, 'no se reabre');
 select is((select count(*)::int from report_matches(pg_temp.r(40))), 0, 'sin coincidencias para su autor');
+select throws_ok($$insert into report_attributes (report_id, size) values (pg_temp.r(41), 'small')$$, '42501', null,
+  'borrado: no agrega atributos');
+select throws_ok($$insert into report_photos (report_id, position, storage_path) values (pg_temp.r(41), 0, pg_temp.path(1, 3))$$,
+  '42501', null, 'borrado: no agrega fotos');
+select is(respond_contact_request(pg_temp.req(2, 43), true), false, 'borrado: no responde la solicitud pendiente');
 select pg_temp.as(2);
 select is((select count(*)::int from contact_requests where report_id = pg_temp.r(40)), 1, 'quien pidió sigue viendo su solicitud');
 select is(contact_whatsapp(pg_temp.req(2, 40)), null, 'pero ya no recibe el WhatsApp');
@@ -393,6 +478,20 @@ select is((select (select count(*) from auth.users where id = pg_temp.u(7))
   + (select count(*) from reports where author_id = pg_temp.u(7)))::int, 0, 'sin usuario ni avisos');
 select isnt_empty($$select 1 from reports where author_id = pg_temp.u(1)$$, 'lo de los demás sigue');
 
+-- `original` es el texto que vio quien denuncia, no el de otra persona ----------------------------------
+select pg_temp.report(135, 1);
+select pg_temp.as(25);
+select pg_temp.ask(135);
+select pg_temp.admin();
+update reports set name = 'Segunda versión' where id = pg_temp.r(135);
+select pg_temp.as(26);
+select pg_temp.ask(135);
+select pg_temp.admin();
+select pg_temp.flag_by(26, 135);
+select pg_temp.flag_by(27, 135); -- nunca pidió contacto
+select results_eq($$select reporter_id, target_snapshot -> 'original' ->> 'name' from flags where target_id = pg_temp.r(135) order by 1$$,
+  $$values (pg_temp.u(26), 'Segunda versión'), (pg_temp.u(27), null)$$, 'cada denuncia lleva solo lo que vio su autor');
+
 -- Retención: 90 días ----------------------------------------------------------------------------
 select pg_temp.report(n, 1) from generate_series(60, 62) n;
 select pg_temp.done_photo(60, 'tr-pub60');
@@ -421,6 +520,25 @@ select results_eq($$select target_id from flags where target_id in (pg_temp.r(60
   $$values (pg_temp.r(61))$$, 'purga la denuncia de 91 días; la de 89 queda');
 select results_eq($$select name from storage_cleanup() where name in ('tr-pub60', 'tr-pub61')$$,
   $$values ('tr-pub60')$$, 'la foto sin aviso ni denuncia se borra');
+
+-- Lo retirado: 90 días desde el retiro -----------------------------------------------------------------
+select pg_temp.report(n, 1) from generate_series(65, 66) n;
+select pg_temp.flag_by(18, 65);
+select pg_temp.flag_by(18, 66);
+update reports set hidden_at = now() - interval '200 days' where id in (pg_temp.r(65), pg_temp.r(66));
+select private.confirm_removal(pg_temp.r(n)) from generate_series(65, 66) n;
+select private.purge_expired();
+select is((select count(*)::int from reports where id in (pg_temp.r(65), pg_temp.r(66))), 2,
+  'los 90 días cuentan desde el retiro, no desde que se ocultó');
+update reports set hidden_at = now() - interval '91 days' where id = pg_temp.r(65);
+update reports set hidden_at = now() - interval '89 days' where id = pg_temp.r(66);
+select is((select hidden_reason from reports where id = pg_temp.r(65)), 'removed', 'tocar hidden_at no deshace un retiro');
+update flags set reviewed_at = null where target_id = pg_temp.r(65); -- ni una sin revisar lo retiene
+select private.purge_expired();
+select results_eq($$select id from reports where id in (pg_temp.r(65), pg_temp.r(66))$$, $$values (pg_temp.r(66))$$,
+  'retirado hace 91 días: se purga; el de 89 queda');
+select results_eq($$select target_id from flags where target_id in (pg_temp.r(65), pg_temp.r(66))$$, $$values (pg_temp.r(66))$$,
+  'con sus denuncias');
 
 -- Moderación ---------------------------------------------------------------------------------------
 delete from flags;
@@ -481,16 +599,16 @@ select is(contact_whatsapp(pg_temp.req(27, 82)), '+59100000061', 'levantada: la 
 select pg_temp.admin();
 
 -- Suspender a quien publica -------------------------------------------------------------------------
-select pg_temp.report(n, 22) from generate_series(83, 88) n;
+select pg_temp.report(n, 22) from generate_series(83, 90) n;
 select pg_temp.original(22, 1);
 update profiles set whatsapp = '+59100000062' where id = pg_temp.u(22);
 select pg_temp.as(23);
 select pg_temp.ask(83);
-select pg_temp.ask(87);
+select pg_temp.ask(n) from generate_series(85, 87) n;
 select pg_temp.as(25);
-select pg_temp.ask(87);
+select pg_temp.ask(n) from generate_series(85, 87) n;
 select pg_temp.as(26);
-select pg_temp.ask(87);
+select pg_temp.ask(n) from generate_series(85, 87) n;
 select pg_temp.as(22);
 select respond_contact_request(pg_temp.req(23, 83), true);
 select pg_temp.admin();
@@ -503,12 +621,23 @@ select private.suspend_user(pg_temp.u(22));
 select ok((select banned_until > now() + interval '99 years' from auth.users where id = pg_temp.u(22)), 'suspendida en Auth');
 select results_eq($$select id, hidden_reason from reports where author_id = pg_temp.u(22) order by id$$,
   $$values (pg_temp.r(83), 'suspension'), (pg_temp.r(84), 'flags'), (pg_temp.r(85), 'moderation'), (pg_temp.r(86), 'removed'),
-    (pg_temp.r(87), 'suspension'), (pg_temp.r(88), 'suspension')$$, 'se ocultan los visibles; los demás conservan su motivo');
+    (pg_temp.r(87), 'suspension'), (pg_temp.r(88), 'suspension'), (pg_temp.r(89), 'suspension'), (pg_temp.r(90), 'suspension')$$,
+  'se ocultan los visibles; los demás conservan su motivo');
+select private.restore_report(pg_temp.r(89)); -- 89: restaurado con su autor suspendido
+select results_eq($$select hidden_at is not null, hidden_reason from reports where id = pg_temp.r(89)$$,
+  $$values (true, 'suspension')$$, 'restaurar con el autor suspendido lo deja oculto por la suspensión');
+update reports set hidden_at = clock_timestamp() where id = pg_temp.r(90); -- 90: ocultado a mano encima
+select is((select hidden_reason from reports where id = pg_temp.r(90)), 'moderation', 'ocultar a mano encima cambia el motivo');
+select is_empty($$select 1 from private.moderation_queue where target_id in (pg_temp.r(83), pg_temp.r(89))$$,
+  'lo oculto por suspensión sin denuncias abiertas no llena la cola');
 select is(pg_temp.hidden(81), false, 'los de otros no');
 select private.confirm_removal(pg_temp.r(88)); -- 88: retirado durante la suspensión
 select pg_temp.flag_by(23, 87); -- 87: 3 denuncias durante la suspensión
 select pg_temp.flag_by(25, 87);
 select pg_temp.flag_by(26, 87);
+select pg_temp.flag_by(u, n) from unnest(array[23, 25, 26]) u, generate_series(85, 86) n; -- no pisan el motivo
+select is((select count(*)::int from private.moderation_queue where target_id in (pg_temp.r(85), pg_temp.r(86), pg_temp.r(87))), 3,
+  'con denuncias abiertas sí están en la cola');
 select pg_temp.as(23);
 select is(contact_whatsapp(pg_temp.req(23, 83)), null, 'no se entrega su WhatsApp');
 select pg_temp.as(22);
@@ -523,7 +652,7 @@ select private.unsuspend_user(pg_temp.u(22));
 select is((select banned_until from auth.users where id = pg_temp.u(22)), null, 'suspensión levantada');
 select results_eq($$select id, hidden_reason from reports where author_id = pg_temp.u(22) order by id$$,
   $$values (pg_temp.r(83), null::text), (pg_temp.r(84), 'flags'), (pg_temp.r(85), 'moderation'), (pg_temp.r(86), 'removed'),
-    (pg_temp.r(87), 'flags'), (pg_temp.r(88), 'removed')$$,
+    (pg_temp.r(87), 'flags'), (pg_temp.r(88), 'removed'), (pg_temp.r(89), null), (pg_temp.r(90), 'moderation')$$,
   'vuelve solo lo que ocultó la suspensión: ni denunciado, ni moderado, ni retirado');
 select pg_temp.as(22);
 select lives_ok($$select pg_temp.ask(81)$$, 'levantada: vuelve a pedir contacto');

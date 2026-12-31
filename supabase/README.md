@@ -93,17 +93,17 @@ Errores (`error.code`; el mensaje no es para mostrar):
 Decisiones: [`../docs/plan-cierre-mvp.md`](../docs/plan-cierre-mvp.md).
 
 - **Topes por cuenta y hora:** 10 avisos o reaperturas, 5 solicitudes de contacto, 10 denuncias. Contador aparte (`private.quota`): borrar no devuelve cupo.
-- **Ocultar solo:** 3 denuncias sin revisar, de cuentas distintas, que existan y no estén suspendidas. Un aviso que moderación ya restauró (`restored_at`) no se vuelve a ocultar solo: las denuncias nuevas quedan en la cola.
-- **Motivo** (`reports.hidden_reason`, lo lee el autor): `flags`, `moderation`, `suspension` o `removed`. Ocultar a mano: `update reports set hidden_at = now() where id = '<aviso>';` queda como `moderation`.
+- **Ocultar solo:** 3 denuncias sin revisar, de cuentas distintas, que existan y no estén suspendidas. Un aviso que moderación ya restauró (`restored_at`) no se vuelve a ocultar solo: las denuncias nuevas quedan en la cola. La marca cubre solo lo revisado: cambiar nombre, descripción, pregunta o raza, o agregar fotos, la borra (lo haga quien lo haga).
+- **Motivo** (`reports.hidden_reason`, lo lee el autor): `flags`, `moderation`, `suspension` o `removed`. Ocultar a mano: `update reports set hidden_at = now() where id = '<aviso>';` queda como `moderation`, también sobre algo ya oculto (salvo lo retirado).
 - **Prueba:** al pedir contacto la base guarda el texto del aviso en la solicitud (la app no lo lee). Si quien pidió denuncia, la copia lo trae en `target_snapshot -> 'original'`. Borrar un aviso con pruebas borra sus fotos; solo se conservan las citadas en una denuncia.
 - **Borrar la cuenta borra también las pruebas** (derecho de borrado): avisos y solicitudes, con su texto guardado, aunque haya denuncias. Quedan solo las copias dentro de `flags`.
-- **Retención:** pg_cron (`retention`, 07:41 UTC) borra las denuncias de más de 90 días (salvo las sin revisar de un aviso que sigue oculto) y los avisos borrados con pruebas hace más de 90 días. Sus fotos las toma la limpieza de Storage.
+- **Retención:** pg_cron (`retention`, 07:41 UTC) borra las denuncias de más de 90 días (salvo las sin revisar de un aviso que sigue oculto), los avisos borrados con pruebas hace más de 90 días y los retirados hace más de 90 días, con sus denuncias. Sus fotos las toma la limpieza de Storage.
 
 Moderar, desde el editor SQL (la app no puede):
 
 ```sql
-select * from private.moderation_queue;                -- lo denunciado sin revisar y lo oculto (no lo retirado)
-select private.restore_report('<aviso>');              -- vuelve a verse; sobre uno visible, descarta las denuncias
+select * from private.moderation_queue;                -- lo denunciado sin revisar y lo oculto (no lo retirado ni lo de una suspensión)
+select private.restore_report('<aviso>');              -- vuelve a verse (autor suspendido: sigue oculto); sobre uno visible, descarta las denuncias
 select private.confirm_removal('<aviso>');             -- queda oculto y se borran sus fotos
 select private.suspend_user('<usuario>');              -- sin fecha; oculta sus avisos y rechaza lo que pidió y sigue pendiente
 select private.unsuspend_user('<usuario>');            -- vuelve solo lo que ocultó la suspensión
@@ -114,6 +114,8 @@ update flags set reviewed_at = now(), target_snapshot = target_snapshot - 'photo
 ```
 
 Las funciones dan error (`P0002`) si el aviso o el usuario no existe. Si la persona publica justo mientras se la suspende, ese aviso puede quedar visible: repetir `suspend_user` después.
+
+El WhatsApp, responder y "¿Es él?" miran `banned_until` directamente, aunque la suspensión se haya puesto desde el panel; ocultar los avisos solo lo hace `suspend_user`.
 
 **Qué no corta la suspensión.** `suspend_user` pone `auth.users.banned_until`: Auth ya no renueva la sesión ni deja entrar, pero el token que la persona tiene sigue valiendo hasta 1 h (`jwt_expiry`). En ese rato no puede publicar, reabrir, pedir contacto, denunciar ni borrar la cuenta (`KR008`), ni recibir un WhatsApp, ni responder sobre sus avisos (están ocultos). Sí puede leer lo suyo, editar su perfil y subir originales (privados, se borran solos). Una sesión anónima suspendida puede crear otra: eso lo frena el CAPTCHA.
 

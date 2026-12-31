@@ -13,9 +13,9 @@ alter table private.quota rename constraint report_quota_user_id_fkey to quota_u
 
 -- Suspender (más abajo) usa auth.users.banned_until. Auth ya no renueva la sesión, pero el token que
 -- la persona tiene en la mano sigue valiendo hasta 1 h: lo que gasta cupo lo comprueba aquí.
-create function private.is_suspended() returns boolean
+create function private.is_suspended(uid uuid default auth.uid()) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from auth.users where id = (select auth.uid()) and banned_until > now()) $$;
+  select exists (select 1 from auth.users where id = uid and banned_until > now()) $$;
 
 create function private.take_slot(act text, cap integer, code text) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -60,15 +60,41 @@ alter table public.reports
   add column hidden_reason text,
   add column restored_at timestamptz;
 
--- Ocultar a mano en el editor SQL queda como `moderation`; dejar de estar oculto borra el motivo.
-create function private.reports_hidden_reason() returns trigger
+-- Ocultar a mano en el editor SQL queda como `moderation`, también sobre algo ya oculto por otra razón
+-- (si no, levantar una suspensión lo mostraría); un retirado sigue retirado. Y la marca de restaurado
+-- cubre solo lo que se revisó: cambiar el texto la borra, lo haga quien lo haga.
+create function private.reports_review_state() returns trigger
 language plpgsql set search_path = '' as $$
 begin
+  if tg_op = 'UPDATE' then
+    if new.hidden_at is distinct from old.hidden_at and new.hidden_reason = old.hidden_reason
+      and old.hidden_reason <> 'removed' then
+      new.hidden_reason := 'moderation';
+    end if;
+    if (new.name, new.description, new.verification_question)
+      is distinct from (old.name, old.description, old.verification_question) then
+      new.restored_at := null;
+    end if;
+  end if;
   new.hidden_reason := case when new.hidden_at is not null then coalesce(new.hidden_reason, 'moderation') end;
   return new;
 end $$;
-create trigger reports_hidden_reason before insert or update on public.reports
-  for each row execute function private.reports_hidden_reason();
+create trigger reports_review_state before insert or update on public.reports
+  for each row execute function private.reports_review_state();
+
+-- Lo mismo con la raza y las fotos nuevas, que viven en otras tablas.
+create function private.clear_restored() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.reports set restored_at = null where id = new.report_id and restored_at is not null;
+  return null;
+end $$;
+create trigger report_photos_clear_restored after insert on public.report_photos
+  for each row execute function private.clear_restored();
+create trigger report_attributes_clear_restored_insert after insert on public.report_attributes
+  for each row when (new.breed_guess is not null) execute function private.clear_restored();
+create trigger report_attributes_clear_restored_update after update on public.report_attributes
+  for each row when (new.breed_guess is distinct from old.breed_guess) execute function private.clear_restored();
 
 update public.reports set hidden_reason = 'moderation' where hidden_at is not null;
 alter table public.reports add constraint reports_hidden_reason_check check (
@@ -93,7 +119,7 @@ begin
     -- borra su cuenta, vuelve a entrar con el mismo correo y repite), ni las de cuentas suspendidas.
     and (select count(*) from public.flags f where f.target_type = 'report' and f.target_id = r.id
       and f.reporter_id is not null and f.reviewed_at is null
-      and not exists (select 1 from auth.users u where u.id = f.reporter_id and u.banned_until > now())) >= 3;
+      and not private.is_suspended(f.reporter_id)) >= 3;
   return null;
 end $$;
 create trigger flags_after_insert after insert on public.flags
@@ -217,13 +243,14 @@ language sql security definer set search_path = '' as $$
       decided_at = now()
     from public.reports r
     where c.id = request_id and accept is not null and c.status = 'pending' and r.id = c.report_id
-      and r.hidden_at is null and r.deleted_at is null
+      and r.hidden_at is null and r.deleted_at is null and not private.is_suspended(r.author_id)
       and private.is_account() and r.author_id = (select auth.uid())
       and (not accept or exists (select 1 from public.profiles p where p.id = r.author_id and p.whatsapp is not null))
     returning 1)
   select exists (select 1 from u) $$;
 
--- La de rls_v1, más la suspensión de quien llama: su token sigue vigente hasta 1 h.
+-- La de rls_v1, más la suspensión de cualquiera de las dos partes, se haya pasado o no por
+-- suspend_user (también vale un banned_until puesto en el panel). El token vigente dura hasta 1 h.
 create or replace function public.contact_whatsapp(request_id uuid) returns text
 language sql stable security definer set search_path = '' as $$
   select p.whatsapp
@@ -231,7 +258,25 @@ language sql stable security definer set search_path = '' as $$
   join public.reports r on r.id = c.report_id
   join public.profiles p on p.id = r.author_id
   where c.id = request_id and c.requester_id = (select auth.uid()) and c.status = 'accepted'
-    and r.status = 'active' and r.hidden_at is null and private.is_account() and not private.is_suspended() $$;
+    and r.status = 'active' and r.hidden_at is null and private.is_account()
+    and not private.is_suspended() and not private.is_suspended(r.author_id) $$;
+
+-- La de app_v1, más: ni sobre un perdido oculto o borrado, ni con la cuenta suspendida.
+create or replace function public.decide_match(match_id uuid, is_same boolean default null) returns boolean
+language sql security definer set search_path = '' as $$
+  with u as (
+    update public.matches m
+    set status = (case when is_same is null then 'suggested' when is_same then 'confirmed' else 'rejected' end)::public.match_status,
+      decided_by = case when is_same is not null then (select auth.uid()) end,
+      decided_at = case when is_same is not null then now() end
+    from public.reports r
+    where m.id = decide_match.match_id and r.id = m.lost_report_id and r.author_id = (select auth.uid())
+      and r.hidden_at is null and r.deleted_at is null and not private.is_suspended()
+      and private.is_account() and (m.status = 'suggested') = (is_same is not null)
+      and (is_same is not true
+        or r.status = 'active' and private.is_candidate(m.other_report_id))
+    returning 1)
+  select exists (select 1 from u) $$;
 
 -- Borrar la cuenta ---------------------------------------------------------------------------------
 -- Todo cae en cascada desde auth.users (los archivos, por la cola storage_deletions); quedan las copias
@@ -249,16 +294,20 @@ end $$;
 -- Las derivadas citadas solo por denuncias purgadas quedan huérfanas y las borra storage_cleanup.
 create function private.purge_expired() returns void
 language sql set search_path = '' as $$
+  -- Lo retirado se va a los 90 días del retiro (hidden_at), con sus denuncias.
+  delete from public.flags where target_type = 'report' and target_id in (
+    select id from public.reports where hidden_reason = 'removed' and hidden_at < now() - interval '90 days');
   -- Sin revisar y sobre un aviso que sigue oculto: se quedan hasta que alguien modere.
   delete from public.flags f where f.created_at < now() - interval '90 days'
     and not (f.reviewed_at is null and f.target_type = 'report'
       and exists (select 1 from public.reports r where r.id = f.target_id and r.hidden_at is not null));
-  delete from public.reports where deleted_at < now() - interval '90 days' $$;
+  delete from public.reports where deleted_at < now() - interval '90 days'
+    or hidden_reason = 'removed' and hidden_at < now() - interval '90 days' $$;
 
 select cron.schedule('retention', '41 7 * * *', 'select private.purge_expired()');
 
 -- Moderación: solo el dueño de la base, desde el editor SQL. -----------------------------------------
--- Lo denunciado sin revisar y lo oculto (menos lo retirado); primero lo oculto.
+-- Lo denunciado sin revisar y lo oculto (menos lo retirado y lo de una suspensión); primero lo oculto.
 create view private.moderation_queue as
   with open as (
     select target_type, target_id, target_author_id, count(*)::integer as flags,
@@ -270,7 +319,7 @@ create view private.moderation_queue as
     select target_type, target_id, target_author_id as author_id from open
     union
     select 'report'::public.flag_target, id, author_id from public.reports
-    where hidden_at is not null and hidden_reason <> 'removed')
+    where hidden_at is not null and hidden_reason not in ('removed', 'suspension'))
   select t.target_type, t.target_id, t.author_id, r.hidden_at, r.hidden_reason, r.restored_at, r.deleted_at,
     coalesce(o.flags, 0) as flags, o.reasons, o.reporters, o.last_flag_at
   from targets t
@@ -278,12 +327,15 @@ create view private.moderation_queue as
   left join public.reports r on t.target_type = 'report' and r.id = t.target_id
   order by r.hidden_at is null, o.flags desc nulls last, o.last_flag_at;
 
--- Vuelve a mostrar el aviso y ya no se oculta solo. Sobre uno visible solo descarta sus denuncias.
+-- Vuelve a mostrar el aviso y ya no se oculta solo. Sobre uno visible solo descarta sus denuncias. Con
+-- el autor suspendido las descarta igual, pero sigue oculto hasta levantar la suspensión.
 create function private.restore_report(rid uuid) returns void
 language plpgsql set search_path = '' as $$
 begin
   update public.reports
-  set restored_at = case when hidden_at is not null then now() else restored_at end, hidden_at = null
+  set restored_at = case when hidden_at is not null then now() else restored_at end,
+    hidden_at = case when private.is_suspended(author_id) then coalesce(hidden_at, now()) end,
+    hidden_reason = case when private.is_suspended(author_id) then 'suspension' end
   where id = rid;
   if not found then
     raise exception 'report not found' using errcode = 'P0002';
@@ -297,7 +349,10 @@ end $$;
 create function private.confirm_removal(rid uuid) returns void
 language plpgsql set search_path = '' as $$
 begin
-  update public.reports set hidden_at = coalesce(hidden_at, now()), hidden_reason = 'removed' where id = rid;
+  -- hidden_at pasa a ser la fecha del retiro: desde ahí corren los 90 días.
+  update public.reports set hidden_at = case when hidden_reason = 'removed' then hidden_at else now() end,
+    hidden_reason = 'removed'
+  where id = rid;
   if not found then
     raise exception 'report not found' using errcode = 'P0002';
   end if;
@@ -332,10 +387,10 @@ begin
   update public.reports set hidden_at = null where author_id = uid and hidden_reason = 'suspension';
 end $$;
 
-revoke all on function private.is_suspended(), private.take_slot(text, integer, text), private.quota_before_insert(),
+revoke all on function private.is_suspended(uuid), private.take_slot(text, integer, text), private.quota_before_insert(),
   private.flags_after_insert(), private.reports_before_delete(), private.can_edit_report(uuid), private.purge_expired(),
   private.restore_report(uuid), private.confirm_removal(uuid), private.suspend_user(uuid),
-  private.unsuspend_user(uuid), private.reports_hidden_reason(), private.contact_requests_snapshot(),
+  private.unsuspend_user(uuid), private.reports_review_state(), private.clear_restored(), private.contact_requests_snapshot(),
   public.delete_account() from public, anon, authenticated;
 revoke all on private.moderation_queue from public, anon, authenticated;
 grant execute on function private.can_edit_report(uuid), public.delete_account() to authenticated;
