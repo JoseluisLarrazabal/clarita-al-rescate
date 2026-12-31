@@ -30,7 +30,7 @@ async function anonymous() {
 /** Deja un aviso en la cola sin poder enviarlo. */
 async function queued(app) {
   offline();
-  await app.enqueue(draft, photo());
+  await app.enqueue(draft, [photo()]);
   await settle(app);
   connect();
   await settle(app);
@@ -207,7 +207,7 @@ test("mientras se cambia de identidad la cola no envía nada", async () => {
   const held = gate("verify");
   const verifying = app.verifyCode(request, CODE);
   await held.arrived;
-  const sending = app.enqueue(draft, photo());
+  const sending = app.enqueue(draft, [photo()]);
   await new Promise((resolve) => setTimeout(resolve, 20));
   // Sin esperar, aquí nacería una sesión anónima que pisaría la cuenta.
   assert.strictEqual(calls("signup"), 0);
@@ -288,7 +288,7 @@ test("la sesión de la cuenta muere: el aviso espera y sale con la cuenta al vol
   world.clock += 3_600_000;
   world.replies.set("refresh", answer({ error_code: "refresh_token_not_found" }, 400));
   const app = await open();
-  assert.strictEqual(await app.enqueue(draft, photo()), true);
+  assert.strictEqual(await app.enqueue(draft, [photo()]), true);
   await settle(app);
   assert.strictEqual(storedSession(), null);
   assert.strictEqual(calls("signup"), 0);
@@ -305,7 +305,7 @@ test("seguir sin cuenta: se quita la marca y el aviso sale como anónimo", async
   await withAccount();
   world.storage.delete(SESSION_KEY);
   const app = await open();
-  await app.enqueue(draft, photo());
+  await app.enqueue(draft, [photo()]);
   await settle(app);
   assert.strictEqual(calls("signup"), 0);
   await app.continueWithoutAccount();
@@ -354,7 +354,7 @@ async function lateSignup(app) {
   world.holdSession = new Promise((resolve) => (read = resolve));
   const held = gate("signup");
   mock.timers.enable({ apis: ["setTimeout"] });
-  await app.enqueue(draft, photo());
+  await app.enqueue(draft, [photo()]);
   await tick(0);
   await tick(10_000);
   return { held, read };

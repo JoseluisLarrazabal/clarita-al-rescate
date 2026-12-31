@@ -14,7 +14,7 @@ const loseResponse = () =>
   });
 
 async function publish(app, name) {
-  assert.strictEqual(await app.enqueue(draft, photo(name)), true);
+  assert.strictEqual(await app.enqueue(draft, [photo(name)]), true);
   await settle(app);
 }
 
@@ -63,7 +63,7 @@ test("descartar sin señal tras perder la respuesta: queda marcado y se borra al
 test("descartar mientras sube la foto: nunca llama a publicar", async () => {
   const app = await open();
   const upload = gate("upload");
-  await app.enqueue(draft, photo());
+  await app.enqueue(draft, [photo()]);
   await upload.arrived;
   const discarded = app.discard(record().clientRef);
   upload.release();
@@ -76,7 +76,7 @@ test("descartar mientras sube la foto: nunca llama a publicar", async () => {
 test("descartar con la publicación en vuelo: se borra de la base", async () => {
   const app = await open();
   const call = gate("publish");
-  await app.enqueue(draft, photo());
+  await app.enqueue(draft, [photo()]);
   await call.arrived;
   const discarded = app.discard(record().clientRef);
   call.release();
@@ -90,7 +90,7 @@ test("descartar con la publicación en vuelo: se borra de la base", async () => 
 test("confirmar el descarte cuando ya se publicó (hoja abierta): se borra, aun sin señal", async () => {
   const app = await open();
   const call = gate("publish");
-  await app.enqueue(draft, photo());
+  await app.enqueue(draft, [photo()]);
   await call.arrived;
   const { clientRef } = record();
   call.release();
@@ -150,7 +150,7 @@ test("muerte de la app en cada escritura tras descartar: ningún aviso", async (
   const snapshots = [];
   world.onWrite = () => record()?.discarding && snapshots.push(snapshot());
   const call = gate("publish");
-  await app.enqueue(draft, photo());
+  await app.enqueue(draft, [photo()]);
   await call.arrived;
   const discarded = app.discard(record().clientRef);
   // La marca se escribe sin esperar a la red.
@@ -166,9 +166,9 @@ test("si guardar falla, reintentar funciona", async () => {
   const app = await open();
   const temp = photo();
   world.failWrite = true;
-  await assert.rejects(app.enqueue(draft, temp));
+  await assert.rejects(app.enqueue(draft, [temp]));
   world.failWrite = false;
-  assert.strictEqual(await app.enqueue(draft, temp), true);
+  assert.strictEqual(await app.enqueue(draft, [temp]), true);
   await settle(app);
   assert.strictEqual(world.reports.length, 1);
   assert.ok(!world.files.has(temp));
@@ -182,16 +182,16 @@ test("si guardar una corrección falla, la foto anterior sigue y se puede reinte
   const before = record();
   const temp = photo("corregida");
   world.failWrite = true;
-  await assert.rejects(app.enqueue(draft, temp, before.clientRef));
+  await assert.rejects(app.enqueue(draft, [temp], before.clientRef));
   world.failWrite = false;
-  assert.deepStrictEqual(savedPhotos(), [`file:///doc/pendiente/${before.photo}`]);
+  assert.deepStrictEqual(savedPhotos(), [`file:///doc/pendiente/${before.photos[0].file}`]);
   assert.strictEqual(world.files.get(savedPhotos()[0]), "jpeg vieja");
 
   const sentBytes = [];
   const upload = gate("upload");
-  assert.strictEqual(await app.enqueue(draft, temp, before.clientRef), true);
+  assert.strictEqual(await app.enqueue(draft, [temp], before.clientRef), true);
   await upload.arrived;
-  sentBytes.push(world.files.get(`file:///doc/pendiente/${record().photo}`));
+  sentBytes.push(world.files.get(`file:///doc/pendiente/${record().photos[0].file}`));
   upload.release();
   await settle(app);
   assert.deepStrictEqual(sentBytes, ["jpeg corregida"]);
@@ -217,7 +217,7 @@ for (const [name, reply] of [
 test("con un pendiente, una segunda pantalla no lo reemplaza", async () => {
   const app = await open();
   world.online = false;
-  const results = await Promise.all([app.enqueue(draft, photo("una")), app.enqueue(draft, photo("otra"))]);
+  const results = await Promise.all([app.enqueue(draft, [photo("una")]), app.enqueue(draft, [photo("otra")])]);
   await settle(app);
   assert.deepStrictEqual(results, [true, false]);
   assert.strictEqual(world.files.get(savedPhotos()[0]), "jpeg una");
@@ -238,7 +238,7 @@ test("si no se puede leer el disco no se pisa el pendiente, y se vuelve a intent
 
   world.failRead = true;
   const app = await open();
-  await assert.rejects(app.enqueue(draft, photo("segunda")));
+  await assert.rejects(app.enqueue(draft, [photo("segunda")]));
   assert.strictEqual(world.storage.get(RECORD_KEY), saved);
   assert.strictEqual(savedPhotos().length, 1);
 

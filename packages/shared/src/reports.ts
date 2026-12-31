@@ -148,7 +148,7 @@ export const kindExplanation: Record<ReportKind, string> = {
 };
 
 export const sizeNames = { small: "Pequeño", medium: "Mediano", large: "Grande" };
-const sexes = { male: "Macho", female: "Hembra", unknown: null };
+export const sexNames = { male: "Macho", female: "Hembra" };
 export const colorNames = {
   black: "negro",
   white: "blanco",
@@ -167,7 +167,7 @@ export function dogTraits(report: Pick<ReportDetail, "size" | "sex" | "colors" |
   const traits: [string, string | null | undefined][] = [
     ["Tamaño", report.size && sizeNames[report.size]],
     ["Color", colors.charAt(0).toUpperCase() + colors.slice(1)],
-    ["Sexo", report.sex && sexes[report.sex]],
+    ["Sexo", report.sex && report.sex !== "unknown" ? sexNames[report.sex] : null],
     ["Collar", report.has_collar === null ? null : report.has_collar ? "Sí" : "No"],
     ["Raza aproximada", report.breed_guess?.trim()],
   ];

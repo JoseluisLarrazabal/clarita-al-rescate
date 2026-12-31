@@ -21,11 +21,13 @@ import {
 // --- Quién es ---
 
 export type Account =
-  /**
-   * "offline": hay una sesión guardada que ahora no se puede renovar; no se sabe de quién es.
-   * "closed": había una cuenta y la sesión se cerró sin que la persona lo pidiera.
-   */
-  { status: "loading" | "offline" | "guest" | "closed" } | { status: "account"; id: string; email: string };
+  /** "closed": había una cuenta y la sesión se cerró sin que la persona lo pidiera. */
+  | { status: "guest" | "closed" }
+  /** `hadAccount`: el teléfono recuerda una cuenta. En "loading", undefined hasta leer la marca. */
+  | { status: "loading"; hadAccount?: boolean }
+  /** Hay una sesión guardada que ahora no se puede renovar. */
+  | { status: "offline"; hadAccount: boolean }
+  | { status: "account"; id: string; email: string };
 
 let account: Account = { status: "loading" };
 const listeners = new Set<() => void>();
@@ -36,6 +38,11 @@ function set(next: Account) {
   listeners.forEach((listener) => listener());
 }
 
+/** Puede escribir un aviso que exige cuenta: la tiene, o el teléfono la recuerda y Auth no puede decirlo aún. */
+export const canWrite = (account: Account) =>
+  account.status === "account" ||
+  ((account.status === "offline" || account.status === "loading") && !!account.hadAccount);
+
 const fromSession = (session: Session): Account =>
   isAccountToken(session.access_token)
     ? { status: "account", id: session.user.id, email: session.user.email ?? "" }
@@ -43,10 +50,16 @@ const fromSession = (session: Session): Account =>
 
 export async function readAccount() {
   if (!supabase) return set({ status: "guest" });
+  // La marca se lee antes: sin señal y con el token vencido, Auth puede tardar 25 s en contestar.
+  if (account.status === "loading") {
+    const marked = await hadAccount().catch(() => false);
+    if (account.status === "loading") set({ status: "loading", hadAccount: marked });
+  }
   const { data, error } = await supabase.auth.getSession();
-  if (data.session) set(fromSession(data.session));
-  else if (error && !isDeadSession(error)) set({ status: "offline" });
-  else set({ status: (await hadAccount().catch(() => false)) ? "closed" : "guest" });
+  if (data.session) return set(fromSession(data.session));
+  const had = await hadAccount().catch(() => false);
+  if (error && !isDeadSession(error)) set({ status: "offline", hadAccount: had });
+  else set({ status: had ? "closed" : "guest" });
 }
 
 supabase?.auth.onAuthStateChange((event, session) => {
@@ -146,6 +159,8 @@ export async function requestCode(to: string): Promise<CodeRequest | "exists" | 
     if (!error && data.user.email === to) {
       // Se perdió la respuesta al verificar: basta renovar.
       if (!(await renewedAsAccount())) throw new Error("la sesión sigue anónima");
+      // Un perdido puede estar esperando justo esta cuenta.
+      void send();
       return "done";
     }
     if (!error) return remember({ email: to, kind: "link", from: session.user.id });
@@ -196,14 +211,16 @@ async function verify(request: CodeRequest, token: string) {
  * "pending": hay un aviso sin enviar y verificar cambiaría de usuario.
  */
 export async function verifyCode(request: CodeRequest, token: string): Promise<"ok" | "changed" | "pending"> {
-  const work = async (pending: boolean | null) => {
+  const work = async (pending: boolean | null, needsAccount: boolean) => {
     const session = await currentSession();
     if ((session?.user.id ?? null) !== request.from) {
       await forgetRequest();
       return "changed" as const;
     }
-    // Sumar el correo no cambia el id; sin sesión no hay identidad que perder.
-    if (pending !== false && request.kind === "signin" && session) {
+    // Sumar el correo no cambia el id; sin sesión no hay identidad que perder. Un perdido en cola no salió
+    // con la anónima: justo está esperando la cuenta. Con una cuenta sí: saldría con otro autor.
+    const waiting = needsAccount && !isAccountToken(session?.access_token);
+    if (pending !== false && !waiting && request.kind === "signin" && session) {
       if (pending === null) throw UNREADABLE;
       return "pending" as const;
     }
