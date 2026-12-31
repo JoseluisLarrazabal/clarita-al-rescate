@@ -1,6 +1,6 @@
 # Métricas y eventos (CLA-32 · M0-15)
 
-Define cómo se mide cada métrica del [PRD](prd.md). Regla: **si la base ya lo sabe, se calcula con SQL; un evento se crea solo para lo que pasa en el teléfono.** Menos eventos es menos cuota de PostHog (ADR-0007) y menos datos personales fuera de Supabase.
+Define cómo se mide cada métrica del [producto](PRODUCT.md). Regla: **si la base ya lo sabe, se calcula con SQL; un evento se crea solo para lo que pasa en el teléfono.** Menos eventos es menos cuota de PostHog (ADR-0007) y menos datos personales fuera de Supabase.
 
 ## Métricas
 | Métrica | Definición exacta | Fuente |

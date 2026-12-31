@@ -42,7 +42,7 @@ Ordenados por luminosidad relativa (L) para distinguirse en escala de grises; ra
 - **Display:** Gabarito 700/800 — titulares, nombre del perro, texto de CTA. Tracking levemente cerrado, jerarquía por peso.
 - **Texto y datos:** Figtree 500–700 — cuerpo, metadatos, botones secundarios, chips.
 - **Sin mono:** la densidad no lo exige; números en Figtree con cifras tabulares.
-- **Escala (px):** 36 nombre en detalle · 28 saludo/título · 24 título de pantalla · 18 nombre en tarjeta · 16 cuerpo y botones · 14 metadatos (**mínimo absoluto 14**). Tamaño dinámico del sistema respetado hasta 200 %.
+- **Escala (px):** `size.name` 36 nombre en detalle · `size.greeting` 28 saludo/título · `size.title` 24 título de pantalla · `size.card` 18 nombre en tarjeta · `size.body` 16 cuerpo y botones · `size.meta` 14 metadatos (**mínimo absoluto 14**). Tamaño dinámico del sistema respetado hasta 200 %.
 - **Prohibido:** Inter, serif genéricos, texto < 14 px, mayúsculas espaciadas como "eyebrow".
 
 ## 4. Forma, espacio y elevación
@@ -83,4 +83,26 @@ AA en todo texto · 3:1 en bordes de controles · targets ≥ 48 (mínimo de And
 Emoji · Inter · serif genéricos · #000000 · glow o sombras neón · degradados morados o texto con degradado · claymorphism o estética infantil · naranja + azul SaaS genérico · crema + serif + óxido · barra de acento a la izquierda en tarjetas · eyebrows en mayúsculas espaciadas · 3 tarjetas iguales en fila · porcentajes crudos de similitud ("87 %") en vez de palabras · cifras o testimonios inventados · nombres genéricos ("John Doe") · copys de IA ("Eleva", "Sin fisuras") · "desliza para ver más" · barra de estado falsa en mocks · teléfono o dirección exacta visibles.
 
 ## 10. Tokens para código
-Se implementan en `packages/shared/src/tokens.ts` (se importan como `@clarita/shared/tokens`) con estos nombres exactos y se consumen desde el tema NativeWind (`apps/mobile/tailwind.config.js`), que reemplaza las escalas de Tailwind: `text-xs` o `bg-gray-500` no existen. El contraste se comprueba en `tokens.test.ts`. Este documento es la fuente; el código no inventa valores.
+Se implementan en `packages/shared/src/tokens.ts` (se importan como `@clarita/shared/tokens`) con estos nombres exactos y se consumen desde el tema NativeWind (`apps/mobile/tailwind.config.js`), que reemplaza las escalas de Tailwind: `text-xs` o `bg-gray-500` no existen. El contraste se comprueba en `tokens.test.ts`. Este documento es la fuente; el código no inventa valores. `apps/mobile/design.test.js` compara colores, estados, radios, espacios y tamaños de letra de aquí con los tokens: si uno cambia sin el otro, el CI falla.
+
+## 11. Componentes en código
+Viven en `apps/mobile/components/`. Se usa el que existe antes de crear otro; una variante nueva se agrega primero en la sección 5.
+
+| Para | Componente |
+|---|---|
+| Acción: primaria, secundaria, terciaria | `Button` |
+| Acción solo con icono (exige nombre para lector de pantalla) | `IconButton` |
+| Elegir con un toque | `Chip` |
+| Escribir un dato | `Input` |
+| Estado del aviso | `StatusBadge` |
+| Aviso en una lista, y su carga | `ReportCard` |
+| Fotos | `Gallery`, `RetryImage` |
+| Hoja inferior, y confirmar algo que se pierde | `Sheet`, `ConfirmSheet` |
+| Elegir zona o filtros | `ZoneSheet`, `FilterSheet` |
+| Vacío o error de pantalla completa | `EmptyState`, `ReportNotFound` |
+| Aviso dentro de una pantalla con contenido | `Notice` |
+| Confirmación breve | `Toast` |
+| Aviso pendiente de enviar | `OutboxCard` |
+
+## 12. Cómo cambia
+Este documento primero, tokens y componentes después, en el mismo PR. Una nueva dirección visual (paleta, tipografías, forma del botón primario, los cinco estados) es decisión del CTO: [`PRODUCT.md`](PRODUCT.md#cómo-cambia-este-documento).
