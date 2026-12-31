@@ -103,7 +103,7 @@ function Received({ report, userId, list }: ReceivedProps) {
     <>
       <AntiScam />
       {pending && blocked ? <Text className="font-text-semibold text-body text-ink">{blocked}</Text> : null}
-      {pending && !blocked && !profile.data && profile.isError ? (
+      {pending && !blocked && !profile.data && (profile.isError || profile.fetchStatus === "paused") ? (
         <Notice message={textos.fallaPerfil} onRetry={() => void profile.refetch()} retrying={profile.isFetching} />
       ) : null}
       {pending && !blocked && needsNumber ? (
