@@ -4,7 +4,7 @@ App para reunir perros de la calle con sus dueños: quien ve un perrito le toma 
 
 Piloto: Cochabamba, Bolivia.
 
-Documentación en [`docs/`](docs/). Estado y próximos pasos en [`docs/handoff.md`](docs/handoff.md).
+Qué es y qué no es: [`docs/PRODUCT.md`](docs/PRODUCT.md). Documentación en [`docs/`](docs/). Estado y próximos pasos en [`docs/handoff.md`](docs/handoff.md).
 
 ## Desarrollo
 
