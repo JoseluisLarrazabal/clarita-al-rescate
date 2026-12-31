@@ -22,7 +22,7 @@ export default function Perfil() {
       <Stack.Screen options={{ title: "Tu perfil" }} />
       {account.status === "account" ? (
         <Loader userId={account.id} />
-      ) : account.status === "guest" || account.status === "closed" ? (
+      ) : account.status === "guest" || account.status === "closed" || account.status === "suspended" ? (
         // Sin cuenta aquí solo se llega por un enlace, o al cerrarse la sesión.
         <Redirect href="/mis-avisos" />
       ) : account.status === "offline" ? (

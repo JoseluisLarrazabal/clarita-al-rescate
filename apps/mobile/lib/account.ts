@@ -11,10 +11,12 @@ import { queryClient, useOnline } from "./query";
 import {
   hadAccount,
   isAccountToken,
+  isSuspended,
   renewOrDrop,
   signOutLocal,
   supabase,
   unmarkAccount,
+  unmarkSuspended,
   withTimeout,
 } from "./supabase";
 
@@ -25,6 +27,8 @@ export type Account =
   | { status: "guest"; id?: string }
   /** "closed": había una cuenta y la sesión se cerró sin que la persona lo pidiera. */
   | { status: "closed" }
+  /** Auth no renueva la sesión de una cuenta suspendida. Solo queda cerrar sesión. */
+  | { status: "suspended" }
   /** `hadAccount`: el teléfono recuerda una cuenta. En "loading", undefined hasta leer la marca. */
   | { status: "loading"; hadAccount?: boolean }
   /** Hay una sesión guardada que ahora no se puede renovar. */
@@ -39,6 +43,8 @@ let lastUser: string | undefined;
 function forgetUser() {
   queryClient.removeQueries({ queryKey: ["profile"] });
   queryClient.removeQueries({ queryKey: ["mine"] });
+  queryClient.removeQueries({ queryKey: ["contacts"] });
+  queryClient.removeQueries({ queryKey: ["matches"] });
 }
 
 function set(next: Account) {
@@ -48,6 +54,7 @@ function set(next: Account) {
     if (lastUser && next.id !== lastUser) forgetUser();
     lastUser = next.id;
   }
+  if (next.status === "suspended") forgetUser();
   account = next;
   listeners.forEach((listener) => listener());
 }
@@ -70,6 +77,8 @@ export async function readAccount() {
     if (account.status === "loading") set({ status: "loading", hadAccount: marked });
   }
   const { data, error } = await supabase.auth.getSession();
+  // Después de getSession: es al renovar donde Auth lo dice (o deja de decirlo).
+  if (await isSuspended()) return set({ status: "suspended" });
   if (data.session) return set(fromSession(data.session));
   const had = await hadAccount().catch(() => false);
   if (error && !isDeadSession(error)) set({ status: "offline", hadAccount: had });
@@ -77,25 +86,28 @@ export async function readAccount() {
 }
 
 supabase?.auth.onAuthStateChange((event, session) => {
-  if (session) return set(fromSession(session));
+  if (session && account.status !== "suspended") return set(fromSession(session));
   if (event === "SIGNED_OUT") forgetUser();
   // Fuera del callback, que tiene el candado.
   setTimeout(() => void readAccount().catch(() => {}));
 });
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
 
 export function useAccount() {
   const online = useOnline();
   useEffect(() => {
     void readAccount().catch(() => {});
   }, [online]);
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => account,
-  );
+  return useSyncExternalStore(subscribe, () => account);
 }
+
+/** La sesión puede morir con la pantalla abierta: lo privado se pide solo mientras siga siendo esa cuenta. */
+export const useIsAccount = (userId: string | undefined) =>
+  useSyncExternalStore(subscribe, () => account.status === "account" && account.id === userId);
 
 // --- Entrar ---
 
@@ -255,6 +267,7 @@ export function signOut(): Promise<"ok" | "pending"> {
     if (error && (await supabase!.auth.getSession()).data.session) throw error;
     // Al renovar mientras salía pudo volver a ponerse.
     await unmarkAccount();
+    await unmarkSuspended();
     await forgetRequest();
     forgetUser();
     await readAccount();
@@ -269,11 +282,21 @@ export async function continueWithoutAccount() {
   void send();
 }
 
-export type Problem = "codigo" | "rechazado" | "intentos" | "correos" | "correo" | "disco" | "sinRed" | "falla";
+export type Problem =
+  | "codigo"
+  | "rechazado"
+  | "intentos"
+  | "correos"
+  | "correo"
+  | "suspendida"
+  | "disco"
+  | "sinRed"
+  | "falla";
 
 /** Qué texto mostrar; el mensaje técnico no sale nunca. */
 export function problemOf(error: unknown): Problem {
   const { code, status, message } = (error ?? {}) as { code?: string; status?: number; message?: string };
+  if (code === "user_banned") return "suspendida";
   if (code === "otp_expired") return "codigo";
   if (code === "otro_codigo") return "rechazado";
   if (code === "cola_ilegible") return "disco";
@@ -301,7 +324,7 @@ export async function fetchProfile(userId: string): Promise<Profile> {
 }
 
 export const useProfile = (userId: string) =>
-  useQuery({ queryKey: ["profile", userId], queryFn: () => fetchProfile(userId) });
+  useQuery({ queryKey: ["profile", userId], enabled: useIsAccount(userId), queryFn: () => fetchProfile(userId) });
 
 /**
  * Solo lo que la persona cambió: reescribir lo demás devolvería un número ya borrado desde otro teléfono.

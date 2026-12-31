@@ -28,9 +28,16 @@ function settle(offset: Animated.Value, reduced: boolean) {
   else Animated.spring(offset, { toValue: 0, ...motion.spring, useNativeDriver: true }).start();
 }
 
-type Props = { visible: boolean; onClose: () => void; title: string; children: ReactNode };
+type Props = {
+  visible: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  /** Al cambiar, el contenido vuelve arriba. */
+  scrollKey?: string;
+};
 
-export function Sheet({ visible, onClose, title, children }: Props) {
+export function Sheet({ visible, onClose, title, children, scrollKey }: Props) {
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const [offset] = useState(() => new Animated.Value(0));
@@ -93,7 +100,7 @@ export function Sheet({ visible, onClose, title, children }: Props) {
                   <IconButton icon={X} label="Cerrar" onPress={onClose} />
                 </View>
               </View>
-              <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-4">
+              <ScrollView key={scrollKey} keyboardShouldPersistTaps="handled" contentContainerClassName="gap-4">
                 {children}
               </ScrollView>
             </SafeAreaView>

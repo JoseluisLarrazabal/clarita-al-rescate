@@ -21,7 +21,7 @@ En "Lo cuida": un archivo es una prueba que falla si se rompe; **revisión** es 
 | P3 | Cada quien lee y edita solo lo suyo. `anon` no toca ninguna tabla: ejecuta `search_reports` y `get_report`, y nada más | RLS y permisos por columna | `rls_v1.test.sql`, `schema_v1.test.sql` |
 | P4 | Ninguna foto sale con EXIF ni GPS: se quita en el teléfono y otra vez en el servidor | `lib/photo.ts`, servicio de visión | `photo.test.mjs`, `test_embed.py` |
 | P5 | La foto original es privada y se borra después de procesarla; la pública tiene nombre al azar | `process-photo`, buckets | `handler.test.ts`, `storage_v1.test.sql` |
-| P6 | El aviso anti-estafa se ve al pedir, responder y aceptar un contacto | pantallas de contacto | por construir |
+| P6 | El aviso anti-estafa se ve al pedir, responder y aceptar un contacto | `AntiScam` en `useContact.tsx` (pedir) y `Requests.tsx` (responder y la hoja de aceptar) | `contact.test.mjs` (lee el código; en pantalla, revisión) |
 | P7 | Una denuncia sobrevive 90 días aunque el denunciado borre su cuenta o su aviso | trigger de `flags`, `private.purge_expired` | `schema_v1.test.sql`, `trust_v1.test.sql` |
 | P8 | Nada que identifique a una persona, un perro, un lugar o un aviso sale a analítica ni a registros de errores. Lista en [`metricas.md`](metricas.md) | — | por construir |
 | P9 | Con 3 denuncias de cuentas distintas y sin suspender un aviso se oculta; uno que moderación restauró ya no se oculta solo mientras no cambie su texto, su raza ni sume fotos. Oculto, su autor lo lee pero no lo edita, borra, cambia fotos ni responde | trigger de `flags`, políticas RLS, `respond_contact_request` | `trust_v1.test.sql`, `concurrency.sh` |

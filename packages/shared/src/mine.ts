@@ -134,7 +134,15 @@ export function editChanges(before: ReportEdit | null, after: ReportEdit) {
   };
 }
 
-export type MineProblem = "quota" | "invalid" | "reunited" | "denied" | "unchanged" | "offline" | "failed";
+export type MineProblem =
+  | "quota"
+  | "invalid"
+  | "reunited"
+  | "suspended"
+  | "denied"
+  | "unchanged"
+  | "offline"
+  | "failed";
 
 /** Por qué no se pudo cambiar o borrar (códigos en supabase/README.md). */
 export function mineProblem(error: unknown): MineProblem {
@@ -143,6 +151,7 @@ export function mineProblem(error: unknown): MineProblem {
   // 23514: el mismo dato inválido, escrito directo en la tabla y no por publish_report.
   if (code === "KR004" || code === "23514") return "invalid";
   if (code === "KR005") return "reunited";
+  if (code === "KR008" || code === "user_banned") return "suspended";
   if (code === "42501") return "denied";
   // Lo pone la app: la base no cambió ninguna fila, o la que se borró sigue ahí.
   if (code === "sin_cambios") return "unchanged";

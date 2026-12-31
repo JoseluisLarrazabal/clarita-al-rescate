@@ -59,7 +59,7 @@ Fuente única de los textos de la app. Tuteo, frases cortas, sin signos de excla
 | Buscar, sin candidatos | Nada parecido por ahora. Te avisamos si aparece. | Ampliar la zona |
 | Mis avisos | Aquí vas a ver los avisos que publiques. | Perdí a mi perrito |
 | Alertas | Todavía no tienes alertas. Elige una zona y te avisamos cuando alguien publique cerca. | Elegir zona |
-| Solicitudes de contacto | Nadie te escribió todavía. Compartir el aviso ayuda. | Compartir |
+| Solicitudes de contacto | Nadie te escribió todavía. Compartir el aviso ayuda. (Hasta que exista compartir: solo la primera frase.) | Compartir |
 
 Cerca, con un filtro de estado o de fecha activo: **No hay avisos con estos filtros.** Acción: **Quitar filtros**.
 
@@ -124,12 +124,13 @@ Solo se envía con la app abierta: ningún texto promete envío en segundo plano
 | Pendiente sin intentar | Tienes un aviso sin enviar. | Enviar ahora · Descartar |
 | Tope de la hora | Publicaste 10 avisos en la última hora. Tu aviso quedó guardado: se enviará cuando abras la app más tarde. | Enviar ahora · Descartar |
 | La base lo rechaza | No pudimos publicar tu aviso. Revisa los datos y vuelve a publicarlo, o descártalo. | Corregir · Descartar |
+| Cuenta suspendida (no se reintenta solo) | Tu cuenta está suspendida. Tu aviso quedó guardado, pero no se puede publicar. | Enviar ahora (no, si el teléfono ya la sabe suspendida) · Descartar |
 | Ya hay uno pendiente | Primero envía o descarta este aviso: se guarda uno a la vez. | |
 | Descartado uno que sí se publicó | Ese aviso ya se había publicado. Lo borramos. | Entendido |
 | Registro local roto | No pudimos recuperar el aviso que quedó sin enviar. Créalo de nuevo. | Entendido |
 
 ### Perdí a mi perrito
-Exige cuenta. No promete notificaciones, alertas, coincidencias, póster ni enlace: todavía no existen (las coincidencias, con la fila 6).
+Exige cuenta. No promete notificaciones, alertas, póster ni enlace: todavía no existen.
 
 | Caso | Texto | Acciones |
 |---|---|---|
@@ -231,8 +232,82 @@ Errores al cambiar un aviso:
 | Dato inválido | Hay un dato que no se puede guardar. Revísalo y vuelve a intentar. |
 | Ya estaba reunido | Este aviso ya está como reunido: no se puede cambiar su estado. |
 | Sin permiso | No pudimos hacerlo. Puede que el aviso esté oculto o que tu sesión haya cambiado. Vuelve a intentar. |
+| Cuenta suspendida | Tu cuenta está suspendida: no puedes hacer cambios. |
 | No cambió nada | No pudimos hacerlo. Puede que el aviso ya no esté o que esté oculto. Revisa cómo quedó. |
 | Sin señal y otras fallas | (los de Cuenta) |
+
+### ¿Es él?
+Solo para un perdido propio activo y ya visible. No promete avisar cuando aparezca uno.
+
+| Caso | Texto | Acciones |
+|---|---|---|
+| En el aviso propio | | Perritos parecidos ({n}) |
+| En la lista de Mis avisos | 1 perrito parecido. / {n} perritos parecidos. | |
+| Lista y comparación | La app sugiere, tú decides. + Muy parecido / Parecido | |
+| Sin candidatos | Nada parecido por ahora. | |
+| Aviso que todavía no se ve o no está activo | Los perritos parecidos se ven cuando tu aviso está publicado y activo. | |
+| Falla o sin señal | No pudimos cargar los perritos parecidos. Revisa tu conexión y vuelve a intentar. / No hay señal. Los perritos parecidos se cargarán cuando vuelva. | Volver a intentar |
+| Comparación (título: ¿Es él?) | Tu perrito · El del aviso · Visto {hace}, {distancia} de donde se perdió. · Zona aproximada: {zona} · Es una zona aproximada, nunca el punto exacto. | Es él · No es · Ver el aviso |
+| Fotos, lector de pantalla | Foto: {quién} / {quién}: la foto todavía no está lista | |
+| Tras "No es" | Dijiste que no es. (lector: Dijiste que no es. Ahora ves otro perrito.) | Deshacer |
+| Tras deshacer, lector de pantalla | Deshecho. | |
+| Confirmado, en refugio | Dijiste que es él. | Pedir contacto · Deshacer |
+| Confirmado, avistamiento | Dijiste que es él. Es un avistamiento: no se le puede pedir contacto. Busca por esa zona, pregunta a los vecinos y ve con alguien. | Ver el aviso · Deshacer |
+| El candidato ya no está | Ese perrito ya no está disponible. Actualizamos la lista. | |
+
+### Solicitud de contacto
+No hay notificaciones: ningún texto las promete. El mensaje y la respuesta de otra persona se muestran como cita (enmarcados y entre comillas), nunca como enlace ni como texto de la app.
+
+| Caso | Texto | Acciones |
+|---|---|---|
+| Sin cuenta, en el aviso | Para pedir contacto hace falta tu cuenta. | Pedir contacto |
+| Aviso propio | | Ver mi aviso |
+| Formulario, perdido (título: Solicitud de contacto) | Cuéntale a su familia dónde lo viste o si está contigo. | Enviar solicitud |
+| Formulario, en refugio | Cuenta por qué crees que es tu perrito. | Enviar solicitud |
+| Campos | Tu mensaje (Lo lee quien publicó el aviso. No pongas tu dirección.) · Pregunta de quien publicó · Tu respuesta | |
+| Falta algo | Escribe tu mensaje. / Responde la pregunta para enviar. | |
+| Antes de enviar | Si acepta, podrás escribirle por WhatsApp. La app todavía no avisa: mira la respuesta en este aviso o en Mis avisos. | |
+| Enviada | Enviamos tu solicitud. | |
+| Pendiente | Tu solicitud está pendiente. Todavía no la respondieron. (lista: Tu solicitud: pendiente.) | |
+| Aceptada | Aceptaron tu solicitud. Ya puedes escribirle por WhatsApp. (lista: Tu solicitud: aceptada.) | Escribir por WhatsApp |
+| No aceptada | No aceptaron tu solicitud. No se puede volver a pedir en este aviso. (lista: Tu solicitud: no aceptada.) | |
+| El número ya no se entrega | Ya no se puede ver el número. Puede que el aviso esté cerrado o que ya no esté disponible. | |
+| No se abre WhatsApp | No pudimos abrir WhatsApp. Vuelve a intentar. | |
+| Sin señal, en el aviso | No hay señal. Podrás pedir contacto cuando vuelva. | |
+| No se pudo saber si el aviso es propio | No pudimos revisar si este aviso es tuyo. Revisa tu conexión y vuelve a intentar. | Volver a intentar |
+| En la lista, el aviso no cargó | No pudimos cargar el aviso. Revisa tu conexión y vuelve a intentar. | Volver a intentar |
+| Lista propia en Mis avisos | Tus solicitudes de contacto | |
+| Carga | Revisando las solicitudes… / No pudimos cargar las solicitudes de contacto. | Volver a intentar |
+| Recibidas, en el aviso propio | Solicitudes de contacto · Nadie te escribió todavía. · Solicitud {n} · {hace} · Lo que escribió · Su respuesta a tu pregunta | Aceptar · No aceptar |
+| En la lista de Mis avisos | 1 solicitud de contacto sin responder. / {n} solicitudes de contacto sin responder. | |
+| Antes de aceptar (título: ¿Aceptar la solicitud {n}?) | (Privacidad: al aceptar un contacto) + Lo que escribió · Su respuesta a tu pregunta + anti-estafa | Seguir aquí · Aceptar |
+| Antes de no aceptar (título: ¿No aceptar la solicitud {n}?) | Esta persona no verá tu WhatsApp y no podrá volver a pedirlo en este aviso. + Lo que escribió · Su respuesta a tu pregunta | Seguir aquí · No aceptar |
+| Respondida | Aceptaste. Puede ver tu WhatsApp y escribirte. / No aceptada. | |
+| Mensaje sin nada que leer | No escribió nada legible. | |
+| Se perdió la respuesta al aceptar | No nos llegó la respuesta: no sabemos si quedó aceptada. Desliza hacia abajo para ver cómo quedó. | |
+| Se perdió la respuesta al no aceptar | No nos llegó la respuesta: no sabemos si quedó como no aceptada. Desliza hacia abajo para ver cómo quedó. | |
+| Sin WhatsApp guardado | (Errores: Aceptar sin WhatsApp guardado) | Agregar mi WhatsApp |
+| Aviso cerrado u oculto | Para responder, el aviso tiene que estar activo. / El aviso está oculto por moderación: no se puede responder. | |
+| No se pudo responder | No pudimos responder. Puede que la solicitud ya esté respondida o que el aviso esté oculto. | |
+
+Errores al enviar (sin señal y otras fallas, los de Cuenta):
+
+| Caso | Texto |
+|---|---|
+| 5 solicitudes en la última hora | Enviaste 5 solicitudes de contacto en la última hora. Vuelve a probar más tarde. |
+| Cuenta suspendida | Tu cuenta está suspendida: no puedes pedir contacto. |
+| Ya había pedido | Ya pediste contacto en este aviso. |
+| La base no la acepta | (Errores: Solicitud que no se pudo enviar) |
+
+### Cuenta suspendida
+Sin reintentos, sin culpa y sin sesión sin cuenta.
+
+| Caso | Texto | Acciones |
+|---|---|---|
+| Mis avisos | Tu cuenta está suspendida. No puedes publicar ni pedir contacto. | Cerrar sesión |
+| Antes de salir (título: ¿Cerrar sesión?) | Este teléfono deja de mostrar tu cuenta. Mientras esté suspendida no podrás volver a entrar. | Seguir aquí · Cerrar sesión |
+| Intentar entrar | Esta cuenta está suspendida: no se puede entrar. | |
+| Aviso en cola | (Cola: cuenta suspendida) | Descartar |
 
 ### Atribución
 En la hoja de zonas, como enlace a openstreetmap.org/copyright: **Zonas: © colaboradores de OpenStreetMap**
@@ -242,14 +317,14 @@ En la hoja de zonas, como enlace a openstreetmap.org/copyright: **Zonas: © cola
 - En el detalle de un aviso: **Es una zona aproximada, nunca el punto exacto.**
 - Avistamiento publicado: **Listo. Se verá en unos 45 minutos: esperamos un rato para cuidar al perrito.**
 - Perdido o en refugio publicado: **Listo. Se verá en unos 15 minutos.**
-- Al aceptar un contacto: **Vas a compartir tu WhatsApp con esta persona. Si cierras el aviso, deja de verlo en la app.**
+- Al aceptar un contacto: **Vas a compartir tu WhatsApp {número} con esta persona. Podrá guardarlo aunque cierres el aviso; la app dejará de mostrárselo.**
 - Pregunta de verificación: **Pregunta algo que solo sabría quien tiene a tu perrito. No escribas la respuesta en el aviso.**
 
 ### Anti-estafa (visible al pedir, responder y aceptar un contacto)
 - **Nunca pagues por adelantado para recuperar a tu perrito.**
 - **Pide una foto o un video de ahora antes de encontrarte.**
 - **Encuéntrense en un lugar público y ve con alguien.**
-- En avisos "En refugio": **Si te piden plata para devolverlo, denuncia el aviso.**
+- En avisos "En refugio": **Si te piden plata para devolverlo, denuncia el aviso.** (Todavía no se muestra: denunciar no existe.)
 
 ### Notificaciones
 | Caso | Título | Cuerpo |

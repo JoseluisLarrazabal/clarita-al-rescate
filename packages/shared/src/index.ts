@@ -6,3 +6,5 @@ export * from "./queue";
 export * from "./zones";
 export * from "./profile";
 export * from "./mine";
+export * from "./contact";
+export * from "./text";

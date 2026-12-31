@@ -62,8 +62,17 @@ export function reset() {
     invalidated: [],
     /** La relectura no termina hasta que se cumpla (sin red react-query la pausa). */
     holdRefresh: null,
-    /** Lo que se escribió en reports y report_attributes. */
+    /** Lo que se escribió en las tablas y en decide_match. */
     writes: [],
+    /** Cuerpo de cada respond_contact_request y contact_whatsapp. */
+    rpc: [],
+    /** Cada refetchQueries que pidió la app. */
+    refetched: [],
+    /** Solicitudes de contacto, lo que entrega contact_whatsapp y lo que se abrió fuera de la app. */
+    contacts: [],
+    whatsapp: null,
+    opened: [],
+    failOpen: false,
     /** correo → id de las cuentas, y el último código mandado a cada correo. */
     emails: new Map(),
     codes: new Map(),
@@ -149,6 +158,10 @@ function route(url, method) {
   if (url.pathname === "/rest/v1/reports" && method === "PATCH") return "patch";
   if (url.pathname === "/rest/v1/reports" && method === "GET") return "mine";
   if (url.pathname === "/rest/v1/report_attributes") return "attributes";
+  if (url.pathname === "/rest/v1/contact_requests") return method === "POST" ? "request" : "contacts";
+  if (url.pathname === "/rest/v1/rpc/respond_contact_request") return "respond";
+  if (url.pathname === "/rest/v1/rpc/decide_match") return "decide";
+  if (url.pathname === "/rest/v1/rpc/contact_whatsapp") return "whatsapp";
   throw new Error(`llamada sin simular: ${method} ${url.pathname}`);
 }
 
@@ -211,7 +224,34 @@ function serve(name, url, init) {
     world.reports.push(report);
     return json(report.id);
   }
+  if (name === "request") {
+    const body = JSON.parse(init.body);
+    world.writes.push({ table: "contact_requests", ...body });
+    // La fila que devuelve el insert, como el `.single()` de la app.
+    return url.searchParams.get("select")
+      ? json({ id: "00000000-0000-4000-a000-0000000000ff", status: "pending", created_at: "2026-12-09T16:00:00+00:00", ...body }, 201)
+      : new Response(null, { status: 201 });
+  }
+  if (name === "respond" || name === "whatsapp") {
+    world.rpc.push({ name, ...JSON.parse(init.body) });
+    return json(name === "respond" ? true : world.whatsapp);
+  }
+  if (name === "decide") {
+    world.writes.push(JSON.parse(init.body));
+    return json(true);
+  }
   const eq = (column) => url.searchParams.get(column)?.replace("eq.", "");
+  if (name === "contacts") {
+    // Como la base: la lectura es por columna.
+    const columns = url.searchParams.get("select");
+    if (columns.includes("*")) return json({ code: "42501", message: "columnas" }, 403);
+    const rows = world.contacts.filter(
+      (c) => (!eq("requester_id") || c.requester === eq("requester_id")) && (!eq("reports.author_id") || c.author === eq("reports.author_id")),
+    );
+    return json(
+      rows.map((c) => ({ id: c.id, report_id: c.report_id, message: "hola", answer: null, status: c.status, created_at: "2026-12-09T16:00:00+00:00" })),
+    );
+  }
   if (name === "attributes") {
     world.writes.push({ table: "report_attributes", method: init.method, ...JSON.parse(init.body) });
     return init.method === "POST" ? new Response(null, { status: 201 }) : json([{ report_id: eq("report_id") }]);
@@ -295,7 +335,8 @@ export class QueryClient {
     const prefix = JSON.stringify(queryKey).slice(0, -1);
     for (const [key, value] of this.data) if (key.startsWith(prefix)) this.data.set(key, update(value));
   }
-  refetchQueries() {
+  refetchQueries(filters) {
+    world.refetched.push(filters);
     return Promise.resolve();
   }
   removeQueries({ queryKey }) {
@@ -303,11 +344,18 @@ export class QueryClient {
     for (const key of this.data.keys()) if (key.startsWith(prefix)) this.data.delete(key);
   }
 }
-export const useQuery = () => {
-  throw new Error("sin simular");
-};
+// Devuelve las opciones: así se prueba cuándo una consulta está activa.
+export const useQuery = (options) => options;
 export const useEffect = () => {};
 export const useSyncExternalStore = (_, getSnapshot) => getSnapshot();
+
+export const Linking = {
+  openURL: async (url) => {
+    // El error de verdad de Android incluye la dirección.
+    if (world.failOpen) throw new Error(`Could not open URL '${url}'`);
+    world.opened.push(url);
+  },
+};
 
 // --- AsyncStorage ---
 const written = () => world.onWrite?.();

@@ -24,7 +24,7 @@ const COLUMNS = `id, kind, status, name, description, verification_question, see
 
 type Response = { data: unknown; error: { message: string; code: string } | null; status: number };
 
-async function run(request: (signal: AbortSignal) => PromiseLike<Response>): Promise<unknown> {
+export async function run(request: (signal: AbortSignal) => PromiseLike<Response>): Promise<unknown> {
   for (let tries = 1; ; tries++) {
     const { data, error, status } = await withTimeout(request);
     if (!error) return data;

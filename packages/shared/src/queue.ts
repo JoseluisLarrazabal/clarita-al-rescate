@@ -59,8 +59,8 @@ const queued = z.object({
   triedBy: z.array(z.string()),
   /** La persona pidió descartarlo: ya no se publica, solo falta terminar de borrarlo. */
   discarding: z.boolean(),
-  /** "fix" no se reintenta solo. "account": un perdido que espera a que la persona entre. */
-  problem: z.enum(["later", "quota", "fix", "account"]).nullable(),
+  /** "fix" y "suspended" no se reintentan solos. "account": un perdido que espera a que la persona entre. */
+  problem: z.enum(["later", "quota", "fix", "account", "suspended"]).nullable(),
 });
 export type Queued = z.infer<typeof queued>;
 
@@ -127,6 +127,7 @@ export type Step =
   | "refresh" // renovar el token; si la sesión murió, crear otra
   | "newSession"
   | "account" // falta la cuenta: espera a que la persona entre
+  | "suspended" // cuenta suspendida: definitivo, no se reintenta solo
   | "fix"; // definitivo: la persona corrige o descarta
 
 /** Error de PostgREST (`code` + `status`), de Storage (`code` + `statusCode`), de Auth o de red. */
@@ -135,6 +136,8 @@ export function nextStep(error: unknown): Step {
   if (code === "KeyAlreadyExists" || statusCode === "409") return "exists";
   if (code === "KR001") return "quota";
   if (code === "KR003") return "reupload";
+  // user_banned: Auth no renueva la sesión de una cuenta suspendida.
+  if (code === "KR008" || code === "user_banned") return "suspended";
   if (code === "23503" || isDeadSession(error)) return "newSession";
   if (code === "KR002") return "account";
   if (["KR004", "22P02", "0A000"].includes(code as string)) return "fix";
