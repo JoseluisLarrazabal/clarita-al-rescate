@@ -12,7 +12,8 @@ export function useRequireAccount() {
   return () => {
     // Sin señal y con el token vencido la cuenta sigue ahí: se puede escribir y el aviso espera en la cola.
     if (canWrite(account)) return true;
-    router.navigate("/entrar");
+    // Suspendida no sirve volver a entrar: "Mis avisos" lo explica y deja cerrar sesión.
+    router.navigate(account.status === "suspended" ? "/mis-avisos" : "/entrar");
     return false;
   };
 }

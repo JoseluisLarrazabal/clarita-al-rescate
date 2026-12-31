@@ -124,7 +124,7 @@ export function OutboxCard({ onFix, closable = true }: { onFix?: () => void; clo
               label="Corregir"
               onPress={onFix ?? (() => router.navigate(item.kind === "lost" ? "/perdi" : "/vi"))}
             />
-          ) : (
+          ) : account.status === "suspended" ? null : (
             <Button variant="secondary" label="Enviar ahora" onPress={() => void send(true)} />
           )}
           <Button

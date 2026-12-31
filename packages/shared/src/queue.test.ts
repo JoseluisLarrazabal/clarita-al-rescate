@@ -37,6 +37,7 @@ describe("nextStep", () => {
     ["datos inválidos", { code: "KR004", status: 400 }, "fix"],
     ["falta cuenta", { code: "KR002", status: 400 }, "account"],
     ["cuenta suspendida", { code: "KR008", status: 400 }, "suspended"],
+    ["cuenta suspendida al renovar", { code: "user_banned", status: 400 }, "suspended"],
     ["enum o uuid mal", { code: "22P02", status: 400 }, "fix"],
     ["colors anidado", { code: "0A000", status: 400 }, "fix"],
     ["foto muy grande", { statusCode: "413", code: "EntityTooLarge", status: 400 }, "fix"],

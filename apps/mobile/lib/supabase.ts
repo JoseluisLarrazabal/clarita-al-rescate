@@ -10,6 +10,8 @@ const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const AUTH_MS = 15_000;
 // Que este teléfono tiene una cuenta abierta. Ni correo ni id.
 const ACCOUNT_KEY = "clarita.cuenta";
+// Auth dijo que la cuenta está suspendida. Se borra al cerrar sesión o cuando Auth vuelve a dar un token.
+const SUSPENDED_KEY = "clarita.suspendida";
 // La persona está cerrando sesión.
 let leaving = false;
 
@@ -19,6 +21,7 @@ let leaving = false;
  * - auth-js borra la sesión ante casi cualquier error al renovar (429, 402, 403, proyecto pausado…), y
  *   con la identidad anónima se pierde el control de los avisos. Solo se le deja ver los errores que de
  *   verdad la matan; el resto le llega como 503, que reintenta sin borrar nada.
+ * - Cuenta suspendida (`user_banned`): se anota y se le deja ver, así no reintenta.
  */
 async function authFetch(input: RequestInfo | URL, init?: RequestInit) {
   const url = String(input);
@@ -29,8 +32,13 @@ async function authFetch(input: RequestInfo | URL, init?: RequestInit) {
   const request = async () => {
     const response = await fetch(input, { ...init, signal: controller.signal });
     const text = await response.text();
-    if (renewing && !saysTheTruth(response.ok, text)) {
+    const code = renewing && !response.ok ? errorCode(text) : undefined;
+    if (code === "user_banned") await AsyncStorage.setItem(SUSPENDED_KEY, "1").catch(() => {});
+    else if (renewing && !saysTheTruth(response.ok, text)) {
       return new Response("{}", { status: 503 });
+    }
+    if (response.ok && /\/auth\/v1\/(token|verify)/.test(url) && text.includes('"access_token"')) {
+      await unmarkSuspended().catch(() => {});
     }
     return new Response(text || null, { status: response.status, headers: response.headers });
   };
@@ -54,13 +62,21 @@ async function authFetch(input: RequestInfo | URL, init?: RequestInit) {
   return new Response('{"code":"refresh_token_not_found"}', { status: 400 });
 }
 
-/** Una renovación que trae token, o un error que dice que la sesión ya no sirve. */
-function saysTheTruth(ok: boolean, text: string) {
+function errorCode(text: string): unknown {
   try {
     const body = JSON.parse(text);
-    if (ok) return !!body.access_token;
     // GoTrue manda el código en `code` o, en el formato viejo, en `error_code` (y `code` es el HTTP).
-    return isDeadSession({ code: typeof body.code === "string" ? body.code : body.error_code });
+    return typeof body.code === "string" ? body.code : body.error_code;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Una renovación que trae token, o un error que dice que la sesión ya no sirve. */
+function saysTheTruth(ok: boolean, text: string) {
+  if (!ok) return isDeadSession({ code: errorCode(text) });
+  try {
+    return !!JSON.parse(text).access_token;
   } catch {
     return false;
   }
@@ -99,6 +115,17 @@ const markAccount = () => AsyncStorage.setItem(ACCOUNT_KEY, "1").catch(() => {})
 export const unmarkAccount = () => AsyncStorage.removeItem(ACCOUNT_KEY);
 /** Lanza si no se puede leer. */
 export const hadAccount = async () => (await AsyncStorage.getItem(ACCOUNT_KEY)) !== null;
+
+export const unmarkSuspended = () => AsyncStorage.removeItem(SUSPENDED_KEY);
+export const isSuspended = () =>
+  AsyncStorage.getItem(SUSPENDED_KEY).then(
+    (mark) => mark !== null,
+    () => false,
+  );
+/** Suspendida no se envía nada ni se crea otra identidad: el error dice lo mismo que Auth. */
+export async function assertNotSuspended() {
+  if (await isSuspended()) throw Object.assign(new Error("cuenta suspendida"), { code: "user_banned" });
+}
 
 // También al leer una sesión guardada de antes de que existiera la marca.
 supabase?.auth.onAuthStateChange((_, session) => (isAccountToken(session?.access_token) ? markAccount() : undefined));
@@ -148,6 +175,7 @@ export const sessionSettled = () => ensuring?.then(Boolean, Boolean) ?? Promise.
 async function findOrCreate(): Promise<string> {
   if (!supabase) throw new Error("sin configurar");
   const { data, error } = await supabase.auth.getSession();
+  await assertNotSuspended();
   if (data.session) {
     if (isAccountToken(data.session.access_token)) await markAccount();
     return data.session.user.id;

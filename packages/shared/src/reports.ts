@@ -4,14 +4,16 @@ import { z } from "zod";
 
 import { dogColor, dogSex, dogSize, reportKind, type ReportKind } from "./enums";
 import { formatDistance } from "./format";
+import { cleanText, otherText } from "./text";
 import { status, statusForKind } from "./tokens";
 import { distanceMeters, ofZone } from "./zones";
 
 const fields = {
   id: z.uuid(),
   kind: reportKind,
-  name: z.string().nullable(),
-  description: z.string().nullable(),
+  // Nombre, señas, raza y pregunta los escribió otra persona.
+  name: otherText,
+  description: otherText,
   // Centro de la celda pública, nunca el punto exacto.
   lat: z.number(),
   lng: z.number(),
@@ -25,14 +27,15 @@ const fields = {
     .transform((list) => list.filter((color) => color !== null))
     .nullable(),
   has_collar: z.boolean().nullable(),
-  breed_guess: z.string().nullable(),
+  breed_guess: otherText,
 };
 
 export const reportSummary = z.object({ ...fields, photo_path: z.string().nullable(), distance_m: z.number() });
 export const reportDetail = z.object({
   ...fields,
   photo_paths: z.array(z.string()),
-  verification_question: z.string().nullable(),
+  // Si hay pregunta no se vuelve null aunque quede vacía: la base exige la respuesta igual.
+  verification_question: z.string().transform(cleanText).nullable(),
 });
 export type ReportSummary = z.infer<typeof reportSummary>;
 export type ReportDetail = z.infer<typeof reportDetail>;

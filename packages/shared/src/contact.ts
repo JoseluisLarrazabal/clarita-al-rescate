@@ -5,6 +5,7 @@ import { z } from "zod";
 import { contactRequestStatus } from "./enums";
 import type { Situation } from "./mine";
 import { reportDetail } from "./reports";
+import { cleanText, otherText } from "./text";
 
 // --- Coincidencias ---
 
@@ -35,16 +36,25 @@ export const ANSWER_MAX = 500;
 export const contactRequest = z.object({
   id: z.uuid(),
   report_id: z.uuid(),
-  message: z.string(),
-  answer: z.string().nullable(),
+  message: z.string().transform(cleanText),
+  answer: otherText,
   status: contactRequestStatus,
   created_at: z.iso.datetime({ offset: true }),
 });
 export type ContactRequest = z.infer<typeof contactRequest>;
 
-/** Lo que se envía, ya recortado. `missing`: lo que falta para poder enviarlo. */
+/**
+ * Las de un aviso, de la más vieja a la más nueva: su número no cambia y, al releer, las nuevas entran
+ * abajo sin mover lo que está bajo el dedo.
+ */
+export const requestsFor = (reportId: string, list: ContactRequest[]) =>
+  list
+    .filter((request) => request.report_id === reportId)
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id));
+
+/** Lo que se envía, ya limpio. `missing`: lo que falta para poder enviarlo. */
 export function requestDraft(message: string, answer: string, hasQuestion: boolean) {
-  const draft = { message: message.trim(), answer: (hasQuestion && answer.trim()) || null };
+  const draft = { message: cleanText(message), answer: (hasQuestion && cleanText(answer)) || null };
   const missing = { message: !draft.message, answer: hasQuestion && !draft.answer };
   return { draft, missing: missing.message || missing.answer ? missing : null };
 }
@@ -55,7 +65,8 @@ export type RequestProblem = "quota" | "suspended" | "exists" | "closed" | "offl
 export function requestProblem(error: unknown): RequestProblem {
   const { code, status, message } = (error ?? {}) as { code?: string; status?: number; message?: string };
   if (code === "KR006") return "quota";
-  if (code === "KR008") return "suspended";
+  // KR008 lo dice la base; user_banned, Auth al renovar.
+  if (code === "KR008" || code === "user_banned") return "suspended";
   // Ya había pedido: no se puede insistir.
   if (code === "23505") return "exists";
   // La política: el aviso ya no es público, es propio o falta la respuesta. 23503: ya no existe.

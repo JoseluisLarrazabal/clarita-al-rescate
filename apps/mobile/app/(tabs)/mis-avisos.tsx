@@ -15,7 +15,7 @@ import { ReportCard, ReportCardSkeleton } from "../../components/ReportCard";
 import { SentRequests } from "../../components/SentRequests";
 import { useAnnounce } from "../../components/useAnnounce";
 import { problemOf, signOut, useAccount, useProfile } from "../../lib/account";
-import { refetchStaleContacts, useContacts, useMatches } from "../../lib/contact";
+import { pullContacts, refetchStaleContacts, useContacts, useMatches } from "../../lib/contact";
 import { refetchStaleMine, useMyReports } from "../../lib/mine";
 import { useOutbox } from "../../lib/outbox";
 import { useOnline } from "../../lib/query";
@@ -33,6 +33,7 @@ export default function MisAvisos() {
 
   if (account.status === "account") return <Cuenta userId={account.id} email={account.email} />;
   if (account.status === "closed") return <Cerrada onEnter={requireAccount} />;
+  if (account.status === "suspended") return <Suspendida />;
   if (account.status === "offline") {
     return <EmptyState title={TITLE} icon={CloudOff} message={textos.cuentaSinSenal} announce />;
   }
@@ -143,7 +144,7 @@ function Lista({ query, userId, account, header, footer, lost }: ListaProps) {
             refreshing={pulled && query.isFetching}
             onRefresh={() => {
               setPulled(true);
-              refetchStaleContacts();
+              pullContacts();
               void query.refetch().finally(() => setPulled(false));
             }}
             colors={[color.primary]}
@@ -228,6 +229,50 @@ function Cerrada({ onEnter }: { onEnter: () => void }) {
         announce
       />
       <GuestSheet visible={leaving} onClose={() => setLeaving(false)} />
+    </>
+  );
+}
+
+// Sin reintentos ni sesión sin cuenta: la suspensión se explica y solo queda salir.
+function Suspendida() {
+  const { item } = useOutbox();
+  const [asking, setAsking] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false);
+  const pending = blocked && item ? textos.pendienteBloquea : null;
+  useAnnounce(problem ?? pending);
+
+  async function leave() {
+    setAsking(false);
+    setProblem(null);
+    setLeaving(true);
+    try {
+      setBlocked((await signOut()) === "pending");
+    } catch (error) {
+      setProblem(problemaCuenta[problemOf(error)]);
+    }
+    setLeaving(false);
+  }
+
+  return (
+    <>
+      <EmptyState
+        title={TITLE}
+        icon={ClipboardList}
+        header={item ? <OutboxCard /> : undefined}
+        message={[textos.cuentaSuspendida, problem ?? pending].filter(Boolean).join("\n\n")}
+        action={{ label: textos.cerrarSesion, onPress: () => setAsking(true), loading: leaving }}
+        announce
+      />
+      <ConfirmSheet
+        visible={asking}
+        title={textos.cerrarSesionTitulo}
+        message={textos.salirSuspendidaDetalle}
+        confirmLabel={textos.cerrarSesion}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => void leave()}
+      />
     </>
   );
 }

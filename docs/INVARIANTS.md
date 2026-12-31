@@ -21,7 +21,7 @@ En "Lo cuida": un archivo es una prueba que falla si se rompe; **revisión** es 
 | P3 | Cada quien lee y edita solo lo suyo. `anon` no toca ninguna tabla: ejecuta `search_reports` y `get_report`, y nada más | RLS y permisos por columna | `rls_v1.test.sql`, `schema_v1.test.sql` |
 | P4 | Ninguna foto sale con EXIF ni GPS: se quita en el teléfono y otra vez en el servidor | `lib/photo.ts`, servicio de visión | `photo.test.mjs`, `test_embed.py` |
 | P5 | La foto original es privada y se borra después de procesarla; la pública tiene nombre al azar | `process-photo`, buckets | `handler.test.ts`, `storage_v1.test.sql` |
-| P6 | El aviso anti-estafa se ve al pedir, responder y aceptar un contacto | pantallas de contacto | por construir |
+| P6 | El aviso anti-estafa se ve al pedir, responder y aceptar un contacto | `AntiScam` en `useContact.tsx` (pedir) y `Requests.tsx` (responder y la hoja de aceptar) | `contact.test.mjs` (lee el código; en pantalla, revisión) |
 | P7 | Una denuncia sobrevive aunque el denunciado borre su cuenta o su aviso | trigger de `flags` | `schema_v1.test.sql` |
 | P8 | Nada que identifique a una persona, un perro, un lugar o un aviso sale a analítica ni a registros de errores. Lista en [`metricas.md`](metricas.md) | — | por construir |
 

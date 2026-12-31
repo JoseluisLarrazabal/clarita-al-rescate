@@ -129,6 +129,10 @@ export const textos = {
   cargandoPerfil: "Cargando tu perfil…",
   fallaPerfil: "No pudimos cargar tu perfil. Revisa tu conexión y vuelve a intentar.",
   cuentaSinSenal: "No hay señal. Veremos tu cuenta cuando vuelva.",
+  cuentaSuspendida: "Tu cuenta está suspendida. No puedes publicar ni pedir contacto.",
+  salirSuspendidaDetalle: "Este teléfono deja de mostrar tu cuenta. Mientras esté suspendida no podrás volver a entrar.",
+  contactoSinSenal: "No hay señal. Podrás pedir contacto cuando vuelva.",
+  fallaPropios: "No pudimos revisar si este aviso es tuyo. Revisa tu conexión y vuelve a intentar.",
   cerrarSesion: "Cerrar sesión",
   cerrarSesionTitulo: "¿Cerrar sesión?",
   cerrarSesionDetalle:
@@ -212,12 +216,19 @@ export const textos = {
   noAceptar: "No aceptar",
   aceptarSolicitud: (n: number) => `Aceptar la solicitud ${n}`,
   noAceptarSolicitud: (n: number) => `No aceptar la solicitud ${n}`,
-  aceptarTitulo: "¿Aceptar la solicitud?",
-  aceptarDetalle: "Vas a compartir tu WhatsApp con esta persona. Si cierras el aviso, deja de verlo en la app.",
-  noAceptarTitulo: "¿No aceptar la solicitud?",
+  aceptarTitulo: (n: number) => `¿Aceptar la solicitud ${n}?`,
+  aceptarDetalle: (numero: string) =>
+    `Vas a compartir tu WhatsApp ${numero} con esta persona. Podrá guardarlo aunque cierres el aviso; la app dejará de mostrárselo.`,
+  noAceptarTitulo: (n: number) => `¿No aceptar la solicitud ${n}?`,
   noAceptarDetalle: "Esta persona no verá tu WhatsApp y no podrá volver a pedirlo en este aviso.",
   aceptaste: "Aceptaste. Puede ver tu WhatsApp y escribirte.",
-  noAceptaste: "No la aceptaste.",
+  noAceptaste: "No aceptada.",
+  // Sin respuesta no se sabe si se guardó: nada de "vuelve a intentar".
+  noSeSabeAceptada:
+    "No nos llegó la respuesta: no sabemos si quedó aceptada. Desliza hacia abajo para ver cómo quedó.",
+  noSeSabeNoAceptada:
+    "No nos llegó la respuesta: no sabemos si quedó como no aceptada. Desliza hacia abajo para ver cómo quedó.",
+  sinTexto: "No escribió nada legible.",
   faltaWhatsapp: "Agrega tu WhatsApp para poder aceptar. Solo lo verá la persona que aceptes.",
   agregarWhatsapp: "Agregar mi WhatsApp",
   responderInactivo: "Para responder, el aviso tiene que estar activo.",
@@ -235,6 +246,7 @@ export const problemaCuenta: Record<Problem, string> = {
   intentos: "Hiciste muchos intentos. Espera unos minutos y vuelve a probar.",
   correos: "Ya salió un correo hace poco o se llegó al límite. Espera unos minutos.",
   correo: "Revisa el correo: falta algo o está mal escrito.",
+  suspendida: "Esta cuenta está suspendida: no se puede entrar.",
   disco: "No pudimos revisar si tienes un aviso sin enviar. Cierra la app, ábrela y vuelve a intentar.",
   sinRed: "No hay señal. Vuelve a intentar cuando tengas señal.",
   falla: "No pudimos completar. Vuelve a intentar en un momento.",

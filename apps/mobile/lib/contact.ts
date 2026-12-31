@@ -6,14 +6,21 @@ import {
   parseRows,
   whatsappNumber,
   whatsappUrl,
+  type ContactRequest,
+  type MatchCandidate,
   type requestDraft,
 } from "@clarita/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Linking } from "react-native";
 
+import { useIsAccount } from "./account";
 import { run } from "./mine";
 import { queryClient } from "./query";
 import { supabase } from "./supabase";
+
+// Lo que la base confirmó se escribe en la caché y se ve ya; la relectura va detrás, sin hacer esperar a
+// nadie (sin red queda en pausa y con mala señal tarda medio minuto).
+const reread = (key: "contacts" | "matches") => void queryClient.invalidateQueries({ queryKey: [key] });
 
 // --- Coincidencias ---
 
@@ -22,21 +29,38 @@ export async function fetchMatches(reportId: string) {
   return parseRows(matchCandidate, data).rows;
 }
 
-export const useMatches = (userId: string, reportId: string, enabled: boolean) =>
-  useQuery({
-    queryKey: ["matches", userId, reportId],
-    enabled: enabled && !!supabase,
+const matchesKey = (userId: string, reportId: string) => ["matches", userId, reportId];
+
+export function useMatches(userId: string, reportId: string, enabled: boolean) {
+  const signedIn = useIsAccount(userId);
+  return useQuery({
+    queryKey: matchesKey(userId, reportId),
+    enabled: enabled && signedIn && !!supabase,
     queryFn: () => fetchMatches(reportId),
   });
+}
+
+type Lost = { userId: string; reportId: string };
 
 /** Sin `isSame` deshace. false: no cambió nada (el candidato ya no está). */
-export async function decideMatch(matchId: string, isSame?: boolean) {
-  const args = { match_id: matchId, ...(isSame === undefined ? {} : { is_same: isSame }) };
+export async function decideMatch({ userId, reportId }: Lost, match: MatchCandidate, isSame?: boolean) {
+  const args = { match_id: match.match_id, ...(isSame === undefined ? {} : { is_same: isSame }) };
   try {
-    return (await run((signal) => supabase!.rpc("decide_match", args).abortSignal(signal))) === true;
+    const done = (await run((signal) => supabase!.rpc("decide_match", args).abortSignal(signal))) === true;
+    if (done) {
+      queryClient.setQueryData<MatchCandidate[]>(matchesKey(userId, reportId), (list) => {
+        if (!list) return list;
+        const others = list.filter((other) => other.match_id !== match.match_id);
+        // El "No es" deshecho vuelve al final; la relectura lo pone en su lugar.
+        if (isSame === undefined) return [...others, { ...match, match_status: "suggested" }];
+        if (!isSame) return others;
+        return list.map((other) => (other.match_id === match.match_id ? { ...other, match_status: "confirmed" } : other));
+      });
+    }
+    return done;
   } finally {
     // También al fallar: lo que se ve tiene que ser lo que quedó.
-    await queryClient.invalidateQueries({ queryKey: ["matches"] });
+    reread("matches");
   }
 }
 
@@ -72,10 +96,19 @@ export async function fetchContacts(userId: string) {
 }
 
 /** Solo con cuenta: a una sesión anónima la base no le muestra ninguna. */
-export const useContacts = (userId: string | undefined) =>
-  useQuery({ queryKey: ["contacts", userId], enabled: !!userId && !!supabase, queryFn: () => fetchContacts(userId!) });
+export function useContacts(userId: string | undefined) {
+  const signedIn = useIsAccount(userId);
+  return useQuery({
+    queryKey: ["contacts", userId],
+    enabled: signedIn && !!supabase,
+    queryFn: () => fetchContacts(userId!),
+  });
+}
 
-const refreshContacts = () => queryClient.invalidateQueries({ queryKey: ["contacts"] });
+type Contacts = Awaited<ReturnType<typeof fetchContacts>>;
+// En la caché solo están las de la cuenta abierta: al cambiar de usuario se borran.
+const patchContacts = (change: (contacts: Contacts) => Contacts) =>
+  queryClient.setQueriesData<Contacts>({ queryKey: ["contacts"] }, (contacts) => contacts && change(contacts));
 
 /** No hay notificaciones: al volver a una pantalla se vuelve a preguntar lo que esté viejo. */
 export function refetchStaleContacts() {
@@ -83,26 +116,49 @@ export function refetchStaleContacts() {
   void queryClient.refetchQueries({ queryKey: ["matches"], stale: true });
 }
 
+/** Deslizar para actualizar lo pide todo, aunque sea reciente. También los avisos de lo que pidió. */
+export function pullContacts() {
+  for (const queryKey of [["contacts"], ["matches"], ["reports", "one"]]) {
+    void queryClient.refetchQueries({ queryKey, type: "active" });
+  }
+}
+
 export async function sendRequest(reportId: string, draft: ReturnType<typeof requestDraft>["draft"]) {
   try {
-    await run((signal) =>
-      supabase!.from("contact_requests").insert({ report_id: reportId, ...draft }).abortSignal(signal),
+    const data = await run((signal) =>
+      supabase!
+        .from("contact_requests")
+        .insert({ report_id: reportId, ...draft })
+        .select(COLUMNS)
+        .abortSignal(signal)
+        .single(),
     );
+    // Quedó enviada aunque la fila no se entienda: en ese caso la trae la relectura.
+    const sent = contactRequest.safeParse(data);
+    if (sent.success) patchContacts((contacts) => ({ ...contacts, sent: [sent.data, ...contacts.sent] }));
   } finally {
     // Con la respuesta perdida pudo quedar enviada: se vuelve a leer.
-    await refreshContacts();
+    reread("contacts");
   }
 }
 
 /** false: no cambió nada (ya respondida, aviso oculto o falta el WhatsApp). */
 export async function respondRequest(requestId: string, accept: boolean) {
   try {
-    const data = await run((signal) =>
-      supabase!.rpc("respond_contact_request", { request_id: requestId, accept }).abortSignal(signal),
-    );
-    return data === true;
+    const done =
+      (await run((signal) =>
+        supabase!.rpc("respond_contact_request", { request_id: requestId, accept }).abortSignal(signal),
+      )) === true;
+    if (done) {
+      const status: ContactRequest["status"] = accept ? "accepted" : "declined";
+      patchContacts((contacts) => ({
+        ...contacts,
+        received: contacts.received.map((request) => (request.id === requestId ? { ...request, status } : request)),
+      }));
+    }
+    return done;
   } finally {
-    await refreshContacts();
+    reread("contacts");
   }
 }
 
@@ -112,6 +168,9 @@ export async function openWhatsapp(requestId: string) {
     await run((signal) => supabase!.rpc("contact_whatsapp", { request_id: requestId }).abortSignal(signal)),
   );
   if (number === null) return false;
-  await Linking.openURL(whatsappUrl(number));
+  // El error del sistema trae la dirección, con el número: no sale de aquí.
+  await Linking.openURL(whatsappUrl(number)).catch(() => {
+    throw new Error("no se pudo abrir WhatsApp");
+  });
   return true;
 }

@@ -124,7 +124,7 @@ Solo se envía con la app abierta: ningún texto promete envío en segundo plano
 | Pendiente sin intentar | Tienes un aviso sin enviar. | Enviar ahora · Descartar |
 | Tope de la hora | Publicaste 10 avisos en la última hora. Tu aviso quedó guardado: se enviará cuando abras la app más tarde. | Enviar ahora · Descartar |
 | La base lo rechaza | No pudimos publicar tu aviso. Revisa los datos y vuelve a publicarlo, o descártalo. | Corregir · Descartar |
-| Cuenta suspendida (no se reintenta solo) | Tu cuenta está suspendida. Tu aviso quedó guardado, pero no se puede publicar. | Enviar ahora · Descartar |
+| Cuenta suspendida (no se reintenta solo) | Tu cuenta está suspendida. Tu aviso quedó guardado, pero no se puede publicar. | Enviar ahora (no, si el teléfono ya la sabe suspendida) · Descartar |
 | Ya hay uno pendiente | Primero envía o descarta este aviso: se guarda uno a la vez. | |
 | Descartado uno que sí se publicó | Ese aviso ya se había publicado. Lo borramos. | Entendido |
 | Registro local roto | No pudimos recuperar el aviso que quedó sin enviar. Créalo de nuevo. | Entendido |
@@ -256,7 +256,7 @@ Solo para un perdido propio activo y ya visible. No promete avisar cuando aparez
 | El candidato ya no está | Ese perrito ya no está disponible. Actualizamos la lista. | |
 
 ### Solicitud de contacto
-No hay notificaciones: ningún texto las promete. El mensaje de otra persona se muestra como texto, nunca como enlace.
+No hay notificaciones: ningún texto las promete. El mensaje y la respuesta de otra persona se muestran como cita (enmarcados y entre comillas), nunca como enlace ni como texto de la app.
 
 | Caso | Texto | Acciones |
 |---|---|---|
@@ -273,13 +273,19 @@ No hay notificaciones: ningún texto las promete. El mensaje de otra persona se 
 | No aceptada | No aceptaron tu solicitud. No se puede volver a pedir en este aviso. (lista: Tu solicitud: no aceptada.) | |
 | El número ya no se entrega | Ya no se puede ver el número. Puede que el aviso esté cerrado o que ya no esté disponible. | |
 | No se abre WhatsApp | No pudimos abrir WhatsApp. Vuelve a intentar. | |
+| Sin señal, en el aviso | No hay señal. Podrás pedir contacto cuando vuelva. | |
+| No se pudo saber si el aviso es propio | No pudimos revisar si este aviso es tuyo. Revisa tu conexión y vuelve a intentar. | Volver a intentar |
+| En la lista, el aviso no cargó | No pudimos cargar el aviso. Revisa tu conexión y vuelve a intentar. | Volver a intentar |
 | Lista propia en Mis avisos | Tus solicitudes de contacto | |
 | Carga | Revisando las solicitudes… / No pudimos cargar las solicitudes de contacto. | Volver a intentar |
 | Recibidas, en el aviso propio | Solicitudes de contacto · Nadie te escribió todavía. · Solicitud {n} · {hace} · Lo que escribió · Su respuesta a tu pregunta | Aceptar · No aceptar |
 | En la lista de Mis avisos | 1 solicitud de contacto sin responder. / {n} solicitudes de contacto sin responder. | |
-| Antes de aceptar (título: ¿Aceptar la solicitud?) | (Privacidad: al aceptar un contacto) + anti-estafa | Seguir aquí · Aceptar |
-| Antes de no aceptar (título: ¿No aceptar la solicitud?) | Esta persona no verá tu WhatsApp y no podrá volver a pedirlo en este aviso. | Seguir aquí · No aceptar |
-| Respondida | Aceptaste. Puede ver tu WhatsApp y escribirte. / No la aceptaste. | |
+| Antes de aceptar (título: ¿Aceptar la solicitud {n}?) | (Privacidad: al aceptar un contacto) + Lo que escribió · Su respuesta a tu pregunta + anti-estafa | Seguir aquí · Aceptar |
+| Antes de no aceptar (título: ¿No aceptar la solicitud {n}?) | Esta persona no verá tu WhatsApp y no podrá volver a pedirlo en este aviso. + Lo que escribió · Su respuesta a tu pregunta | Seguir aquí · No aceptar |
+| Respondida | Aceptaste. Puede ver tu WhatsApp y escribirte. / No aceptada. | |
+| Mensaje sin nada que leer | No escribió nada legible. | |
+| Se perdió la respuesta al aceptar | No nos llegó la respuesta: no sabemos si quedó aceptada. Desliza hacia abajo para ver cómo quedó. | |
+| Se perdió la respuesta al no aceptar | No nos llegó la respuesta: no sabemos si quedó como no aceptada. Desliza hacia abajo para ver cómo quedó. | |
 | Sin WhatsApp guardado | (Errores: Aceptar sin WhatsApp guardado) | Agregar mi WhatsApp |
 | Aviso cerrado u oculto | Para responder, el aviso tiene que estar activo. / El aviso está oculto por moderación: no se puede responder. | |
 | No se pudo responder | No pudimos responder. Puede que la solicitud ya esté respondida o que el aviso esté oculto. | |
@@ -293,6 +299,16 @@ Errores al enviar (sin señal y otras fallas, los de Cuenta):
 | Ya había pedido | Ya pediste contacto en este aviso. |
 | La base no la acepta | (Errores: Solicitud que no se pudo enviar) |
 
+### Cuenta suspendida
+Sin reintentos, sin culpa y sin sesión sin cuenta.
+
+| Caso | Texto | Acciones |
+|---|---|---|
+| Mis avisos | Tu cuenta está suspendida. No puedes publicar ni pedir contacto. | Cerrar sesión |
+| Antes de salir (título: ¿Cerrar sesión?) | Este teléfono deja de mostrar tu cuenta. Mientras esté suspendida no podrás volver a entrar. | Seguir aquí · Cerrar sesión |
+| Intentar entrar | Esta cuenta está suspendida: no se puede entrar. | |
+| Aviso en cola | (Cola: cuenta suspendida) | Descartar |
+
 ### Atribución
 En la hoja de zonas, como enlace a openstreetmap.org/copyright: **Zonas: © colaboradores de OpenStreetMap**
 
@@ -301,7 +317,7 @@ En la hoja de zonas, como enlace a openstreetmap.org/copyright: **Zonas: © cola
 - En el detalle de un aviso: **Es una zona aproximada, nunca el punto exacto.**
 - Avistamiento publicado: **Listo. Se verá en unos 45 minutos: esperamos un rato para cuidar al perrito.**
 - Perdido o en refugio publicado: **Listo. Se verá en unos 15 minutos.**
-- Al aceptar un contacto: **Vas a compartir tu WhatsApp con esta persona. Si cierras el aviso, deja de verlo en la app.**
+- Al aceptar un contacto: **Vas a compartir tu WhatsApp {número} con esta persona. Podrá guardarlo aunque cierres el aviso; la app dejará de mostrárselo.**
 - Pregunta de verificación: **Pregunta algo que solo sabría quien tiene a tu perrito. No escribas la respuesta en el aviso.**
 
 ### Anti-estafa (visible al pedir, responder y aceptar un contacto)

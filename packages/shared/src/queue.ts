@@ -136,7 +136,8 @@ export function nextStep(error: unknown): Step {
   if (code === "KeyAlreadyExists" || statusCode === "409") return "exists";
   if (code === "KR001") return "quota";
   if (code === "KR003") return "reupload";
-  if (code === "KR008") return "suspended";
+  // user_banned: Auth no renueva la sesión de una cuenta suspendida.
+  if (code === "KR008" || code === "user_banned") return "suspended";
   if (code === "23503" || isDeadSession(error)) return "newSession";
   if (code === "KR002") return "account";
   if (["KR004", "22P02", "0A000"].includes(code as string)) return "fix";

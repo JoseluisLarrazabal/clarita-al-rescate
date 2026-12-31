@@ -26,7 +26,7 @@ import { StatusBadge } from "../../components/StatusBadge";
 import { useAnnounce } from "../../components/useAnnounce";
 import { useContact } from "../../components/useContact";
 import { useCenter } from "../../lib/center";
-import { refetchStaleContacts } from "../../lib/contact";
+import { pullContacts } from "../../lib/contact";
 import { useOnline } from "../../lib/query";
 import { useReport } from "../../lib/reports";
 import { photoUrl, supabase } from "../../lib/supabase";
@@ -101,7 +101,7 @@ function Report({ id }: { id: string }) {
             refreshing={pulled && query.isFetching}
             onRefresh={() => {
               setPulled(true);
-              refetchStaleContacts();
+              pullContacts();
               void query.refetch().finally(() => setPulled(false));
             }}
             colors={[color.primary]}

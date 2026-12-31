@@ -14,7 +14,7 @@ import {
   type MyReport,
 } from "@clarita/shared";
 import { color, space, statusForKind } from "@clarita/shared/tokens";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useNavigation, useRouter } from "expo-router";
 import { Dog, FileClock, SearchX, TriangleAlert, WifiOff } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { AccessibilityInfo, RefreshControl, ScrollView, Text, View } from "react-native";
@@ -54,14 +54,17 @@ export default function Parecidos() {
 
 // Los "No es" de cada aviso, para poder deshacerlos: report_matches ya no los devuelve.
 // shortcut: en memoria, se pierden al cerrar la app; guardarlos en disco si alguien lo pide.
-const rejectedByReport = new Map<string, string[]>();
+const rejectedByReport = new Map<string, MatchCandidate[]>();
 
 function Matches({ report, userId, eligible }: { report: MyReport; userId: string; eligible: boolean }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const online = useOnline();
   const query = useMatches(userId, report.id, eligible);
+  const navigation = useNavigation();
   const [open, setOpen] = useState<string | null>(null);
+  // La hoja que está abierta ahora: lo que termina de guardarse no puede usar la de cuando se tocó.
+  const shown = useRef<string | null>(null);
   const [rejected, setRejected] = useState(() => rejectedByReport.get(report.id) ?? []);
   const [busy, setBusy] = useState<{ what: "yes" | "no" | "undo"; match?: MatchCandidate } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -72,39 +75,49 @@ function Matches({ report, userId, eligible }: { report: MyReport; userId: strin
   // Mientras se guarda, la lista ya puede venir sin él: la hoja no se cierra y reabre.
   const current = list.find((match) => match.match_id === open) ?? (busy?.match?.match_id === open ? busy.match : undefined);
   // Si la respuesta se perdió y no se rechazó, sigue en la lista y no hay qué deshacer.
-  const undoable = rejected.filter((id) => !list.some((match) => match.match_id === id)).at(-1);
+  const undoable = rejected.filter((gone) => !list.some((match) => match.match_id === gone.match_id)).at(-1);
   const banner = !query.data ? null : !online ? textos.sinSenalConDatos : query.isError ? textos.sinActualizar : null;
   useAnnounce(banner);
   useAnnounce(problem);
 
-  function remember(ids: string[]) {
-    rejectedByReport.set(report.id, ids);
-    setRejected(ids);
+  function remember(matches: MatchCandidate[]) {
+    rejectedByReport.set(report.id, matches);
+    setRejected(matches);
   }
 
-  async function decide(matchId: string, isSame?: boolean) {
+  function show(matchId: string | null) {
+    shown.current = matchId;
+    setOpen(matchId);
+  }
+
+  async function decide(match: MatchCandidate, isSame?: boolean) {
     if (lock.current) return;
     lock.current = true;
-    const chosen = list.find((match) => match.match_id === matchId);
-    setBusy({ what: isSame === undefined ? "undo" : isSame ? "yes" : "no", match: chosen });
+    const matchId = match.match_id;
+    const others = rejected.filter((other) => other.match_id !== matchId);
+    setBusy({ what: isSame === undefined ? "undo" : isSame ? "yes" : "no", match });
     setProblem(null);
-    const next = list.find((match) => match.match_id !== matchId && match.match_status === "suggested");
-    if (isSame === false) remember([...rejected.filter((id) => id !== matchId), matchId]);
+    const next = list.find((other) => other.match_id !== matchId && other.match_status === "suggested");
+    if (isSame === false) remember([...others, match]);
     try {
-      const done = await decideMatch(matchId, isSame);
-      if (isSame === undefined) remember(rejected.filter((id) => id !== matchId));
+      const done = await decideMatch({ userId, reportId: report.id }, match, isSame);
+      if (isSame === undefined) remember(others);
+      // Si cerró la hoja o salió mientras se guardaba, no se reabre nada ni se navega.
+      const here = navigation.isFocused() && (isSame === undefined || shown.current === matchId);
       if (!done) {
-        setOpen(null);
+        if (shown.current === matchId) show(null);
         setProblem(textos.candidatoNoEsta);
+      } else if (!here) {
+        // Lo guardado ya se ve en la lista.
       } else if (isSame === false) {
-        setOpen(next?.match_id ?? null);
+        show(next?.match_id ?? null);
         AccessibilityInfo.announceForAccessibility(next ? textos.siguienteParecido : textos.dijisteNoEs);
       } else if (isSame) {
         AccessibilityInfo.announceForAccessibility(textos.dijisteEsEl);
         // En refugio se puede pedir contacto; un avistamiento se queda aquí con la zona y la hora.
-        if (chosen?.kind === "sheltered") {
-          setOpen(null);
-          router.navigate({ pathname: "/a/[id]", params: { id: chosen.id } });
+        if (match.kind === "sheltered") {
+          show(null);
+          router.navigate({ pathname: "/a/[id]", params: { id: match.id } });
         }
       } else {
         AccessibilityInfo.announceForAccessibility(textos.deshecho);
@@ -190,14 +203,14 @@ function Matches({ report, userId, eligible }: { report: MyReport; userId: strin
                 .join(". ")}
               onPress={() => {
                 setProblem(null);
-                setOpen(match.match_id);
+                show(match.match_id);
               }}
             />
           ))
         )}
       </ScrollView>
 
-      <Sheet visible={!!current} onClose={() => setOpen(null)} title={textos.comparar} scrollKey={current?.match_id}>
+      <Sheet visible={!!current} onClose={() => show(null)} title={textos.comparar} scrollKey={current?.match_id}>
         {current ? (
           <>
             <Text className="font-text-bold text-body text-ink">{textos.appSugiere}</Text>
@@ -207,9 +220,9 @@ function Matches({ report, userId, eligible }: { report: MyReport; userId: strin
             <Decision
               match={current}
               busy={busy?.what ?? null}
-              onDecide={(isSame) => void decide(current.match_id, isSame)}
+              onDecide={(isSame) => void decide(current, isSame)}
               onOpen={() => {
-                setOpen(null);
+                show(null);
                 router.navigate({ pathname: "/a/[id]", params: { id: current.id } });
               }}
             />

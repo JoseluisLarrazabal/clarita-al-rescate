@@ -19,7 +19,16 @@ import { AppState } from "react-native";
 
 import { discardTemp } from "./photo";
 import { refreshReports } from "./query";
-import { ensureSession, isAccountToken, renewOrDrop, sessionSettled, supabase, withTimeout } from "./supabase";
+import {
+  assertNotSuspended,
+  ensureSession,
+  isAccountToken,
+  isSuspended,
+  renewOrDrop,
+  sessionSettled,
+  supabase,
+  withTimeout,
+} from "./supabase";
 
 const KEY = "clarita.pendiente";
 const UPLOAD_MS = 60_000;
@@ -118,6 +127,7 @@ function loaded() {
 /** El usuario de la sesión de cuenta. Un perdido no crea sesiones: sin cuenta espera a que la persona entre. */
 async function accountId() {
   const { data, error } = await supabase!.auth.getSession();
+  await assertNotSuspended();
   if (data.session && isAccountToken(data.session.access_token)) return data.session.user.id;
   if (error && !data.session && !isDeadSession(error)) throw error;
   throw { code: "KR002" };
@@ -207,8 +217,11 @@ async function finishDiscard() {
   if (item.triedBy.length && supabase) {
     const client = supabase;
     const { data, error } = await withTimeout(() => client.auth.getSession());
-    if (error && !isDeadSession(error)) throw error;
-    const userId = data.session?.user.id;
+    // Suspendida no se puede borrar allá: no hay con qué. Sin esto el descarte no terminaría y
+    // no se podría cerrar sesión.
+    const suspended = await isSuspended();
+    if (error && !isDeadSession(error) && !suspended) throw error;
+    const userId = suspended ? undefined : data.session?.user.id;
     if (userId) {
       const deletion = await withTimeout((signal) =>
         client.from("reports").delete().eq("client_ref", item.clientRef).select("id").abortSignal(signal),

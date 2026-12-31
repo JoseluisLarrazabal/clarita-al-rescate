@@ -21,6 +21,7 @@ import { AntiScam } from "./AntiScam";
 import { Button } from "./Button";
 import { ContactsError } from "./ContactsError";
 import { Input } from "./Input";
+import { Notice } from "./Notice";
 import { Sheet } from "./Sheet";
 import { useAnnounce } from "./useAnnounce";
 
@@ -38,8 +39,23 @@ export function useContact(report: ReportDetail | null | undefined): { note: Rea
   const none = { note: null, action: null };
 
   if (!target || account.status === "loading") return none;
-  // Hasta saber si es propio no se ofrece contacto.
-  if (userId && mine.isPending) return none;
+  const note = (text: string) => ({
+    note: <Text className="font-text text-body text-ink-2">{text}</Text>,
+    action: null,
+  });
+  if (account.status === "suspended") return note(problemaSolicitud.suspended);
+  // Sin haber leído los avisos propios no se sabe si es suyo: no se ofrece contacto.
+  if (userId && !mine.data) {
+    if (mine.isError) {
+      return {
+        note: (
+          <Notice message={textos.fallaPropios} onRetry={() => void mine.refetch()} retrying={mine.isFetching} />
+        ),
+        action: null,
+      };
+    }
+    return mine.fetchStatus === "paused" ? note(textos.contactoSinSenal) : none;
+  }
   if (mine.data?.some((own) => own.id === target.id)) {
     return {
       note: null,
@@ -51,9 +67,7 @@ export function useContact(report: ReportDetail | null | undefined): { note: Rea
       ),
     };
   }
-  if (account.status === "offline") {
-    return { note: <Text className="font-text text-body text-ink-2">{textos.cuentaSinSenal}</Text>, action: null };
-  }
+  if (account.status === "offline") return note(textos.cuentaSinSenal);
   if (account.status !== "account") {
     return {
       note: <Text className="font-text text-body text-ink-2">{textos.contactoSinCuenta}</Text>,
@@ -61,7 +75,8 @@ export function useContact(report: ReportDetail | null | undefined): { note: Rea
     };
   }
   if (!contacts.data) {
-    return { note: contacts.isError ? <ContactsError query={contacts} /> : null, action: null };
+    if (contacts.isError) return { note: <ContactsError query={contacts} />, action: null };
+    return contacts.fetchStatus === "paused" ? note(textos.contactoSinSenal) : none;
   }
   const request = contacts.data.sent.find((sent) => sent.report_id === target.id);
   if (request) {
@@ -128,11 +143,12 @@ function RequestSheet({ report, visible, onClose }: SheetProps) {
   const messageField = useRef<ComponentRef<typeof TextInput>>(null);
   const answerField = useRef<ComponentRef<typeof TextInput>>(null);
   const question = report.verification_question;
+  const hasQuestion = question !== null;
   useAnnounce(visible ? problem : null);
 
   async function submit() {
     if (lock.current) return;
-    const { draft, missing } = requestDraft(message, answer, !!question);
+    const { draft, missing } = requestDraft(message, answer, hasQuestion);
     setMissing(missing);
     if (missing) return (missing.message ? messageField : answerField).current?.focus();
     lock.current = true;
@@ -170,7 +186,7 @@ function RequestSheet({ report, visible, onClose }: SheetProps) {
         help={textos.mensajeAyuda}
         error={missing?.message ? textos.faltaMensaje : undefined}
       />
-      {question ? (
+      {hasQuestion ? (
         <>
           <View accessible className="gap-1">
             <Text className="font-text-semibold text-meta text-ink-2">{textos.preguntaDelAviso}</Text>

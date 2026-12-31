@@ -24,7 +24,7 @@ import { OwnReport } from "../../../components/OwnReport";
 import { Requests } from "../../../components/Requests";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { useAnnounce } from "../../../components/useAnnounce";
-import { refetchStaleContacts, useMatches } from "../../../lib/contact";
+import { pullContacts, useMatches } from "../../../lib/contact";
 import { deleteReport, setStatus, type useMyReports } from "../../../lib/mine";
 import { useOnline } from "../../../lib/query";
 import { photoUrl } from "../../../lib/supabase";
@@ -114,7 +114,7 @@ function Detail({ report, userId, query }: Props) {
             refreshing={pulled && query.isFetching}
             onRefresh={() => {
               setPulled(true);
-              refetchStaleContacts();
+              pullContacts();
               void query.refetch().finally(() => setPulled(false));
             }}
             colors={[color.primary]}

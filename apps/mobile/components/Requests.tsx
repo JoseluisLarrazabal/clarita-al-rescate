@@ -1,5 +1,5 @@
 // Solicitudes recibidas en un aviso propio. El mensaje es de un desconocido: texto plano, sin enlaces.
-import { formatTimeAgo, mineProblem, type ContactRequest, type MyReport } from "@clarita/shared";
+import { formatTimeAgo, mineProblem, requestsFor, type ContactRequest, type MyReport } from "@clarita/shared";
 import { elevation } from "@clarita/shared/tokens";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
@@ -13,15 +13,13 @@ import { AntiScam } from "./AntiScam";
 import { Button } from "./Button";
 import { ConfirmSheet } from "./ConfirmSheet";
 import { ContactsError } from "./ContactsError";
+import { Notice } from "./Notice";
+import { Quote } from "./Quote";
 import { useAnnounce } from "./useAnnounce";
-
-const rank = (request: ContactRequest) => (request.status === "pending" ? 0 : 1);
 
 export function Requests({ report, userId }: { report: MyReport; userId: string }) {
   const contacts = useContacts(userId);
-  const list = contacts.data?.received
-    .filter((request) => request.report_id === report.id)
-    .sort((a, b) => rank(a) - rank(b));
+  const list = contacts.data && requestsFor(report.id, contacts.data.received);
 
   return (
     <View className="gap-3">
@@ -43,13 +41,16 @@ export function Requests({ report, userId }: { report: MyReport; userId: string 
   );
 }
 
-type Asking = { id: string; accept: boolean };
+/** La solicitud entera, como estaba al tocar: la hoja muestra lo de esa persona aunque la lista se relea. */
+type Asking = { request: ContactRequest; number: number; accept: boolean };
 type ReceivedProps = { report: MyReport; userId: string; list: ContactRequest[] };
 
 function Received({ report, userId, list }: ReceivedProps) {
   const router = useRouter();
   const profile = useProfile(userId);
   const [asking, setAsking] = useState<Asking | null>(null);
+  // La hoja sigue guardando el texto mientras se cierra.
+  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<Asking | null>(null);
   const [problem, setProblem] = useState<{ id: string; text: string } | null>(null);
   const lock = useRef(false);
@@ -62,12 +63,23 @@ function Received({ report, userId, list }: ReceivedProps) {
     : report.status !== "active"
       ? textos.responderInactivo
       : null;
-  const needsNumber = profile.data?.whatsapp === null;
+  // Sin haber leído el número no se ofrece aceptar: antes hay que verlo.
+  const whatsapp = profile.data?.whatsapp;
+  const needsNumber = whatsapp === null;
 
-  async function respond({ id, accept }: Asking) {
+  function ask(next: Asking) {
+    setAsking(next);
+    setConfirming(true);
+    // Pudo cambiar desde otro teléfono.
+    if (next.accept) void profile.refetch();
+  }
+
+  async function respond(answer: Asking) {
     if (lock.current) return;
+    const { accept } = answer;
+    const id = answer.request.id;
     lock.current = true;
-    setBusy({ id, accept });
+    setBusy(answer);
     setProblem(null);
     try {
       if (await respondRequest(id, accept)) {
@@ -79,7 +91,9 @@ function Received({ report, userId, list }: ReceivedProps) {
         void refreshReports();
       }
     } catch (error) {
-      setProblem({ id, text: problemaAviso[mineProblem(error)] });
+      const why = mineProblem(error);
+      const unknown = accept ? textos.noSeSabeAceptada : textos.noSeSabeNoAceptada;
+      setProblem({ id, text: why === "offline" || why === "failed" ? unknown : problemaAviso[why] });
     }
     lock.current = false;
     setBusy(null);
@@ -89,6 +103,9 @@ function Received({ report, userId, list }: ReceivedProps) {
     <>
       <AntiScam />
       {pending && blocked ? <Text className="font-text-semibold text-body text-ink">{blocked}</Text> : null}
+      {pending && !blocked && !profile.data && profile.isError ? (
+        <Notice message={textos.fallaPerfil} onRetry={() => void profile.refetch()} retrying={profile.isFetching} />
+      ) : null}
       {pending && !blocked && needsNumber ? (
         <View className="gap-3">
           <Text className="font-text-semibold text-body text-ink">{textos.faltaWhatsapp}</Text>
@@ -101,61 +118,68 @@ function Received({ report, userId, list }: ReceivedProps) {
           <Text accessibilityRole="header" className="font-text-bold text-body text-ink">
             {textos.solicitudNumero(index + 1, formatTimeAgo(request.created_at))}
           </Text>
-          <View accessible className="gap-1">
-            <Text className="font-text-semibold text-meta text-ink-2">{textos.loQueEscribio}</Text>
-            <Text className="font-text text-body text-ink">{request.message}</Text>
-          </View>
-          {request.answer ? (
-            <View accessible className="gap-1">
-              <Text className="font-text-semibold text-meta text-ink-2">{textos.suRespuesta}</Text>
-              <Text className="font-text text-body text-ink">{request.answer}</Text>
-            </View>
-          ) : null}
+          <Written request={request} />
           {request.status !== "pending" ? (
             <Text className="font-text-bold text-body text-ink">
               {request.status === "accepted" ? textos.aceptaste : textos.noAceptaste}
             </Text>
           ) : blocked ? null : (
             <View className="gap-2">
-              {needsNumber ? null : (
+              {!whatsapp ? null : (
                 <Button
                   variant="secondary"
                   label={textos.aceptar}
                   accessibilityLabel={textos.aceptarSolicitud(index + 1)}
-                  loading={busy?.id === request.id && busy.accept}
+                  loading={busy?.request.id === request.id && busy.accept}
                   disabled={busy !== null}
-                  onPress={() => setAsking({ id: request.id, accept: true })}
+                  onPress={() => ask({ request, number: index + 1, accept: true })}
                 />
               )}
               <Button
                 variant="tertiary"
                 label={textos.noAceptar}
                 accessibilityLabel={textos.noAceptarSolicitud(index + 1)}
-                loading={busy?.id === request.id && !busy.accept}
+                loading={busy?.request.id === request.id && !busy.accept}
                 disabled={busy !== null}
-                onPress={() => setAsking({ id: request.id, accept: false })}
+                onPress={() => ask({ request, number: index + 1, accept: false })}
               />
             </View>
           )}
-          {problem?.id === request.id ? (
+          {/* Respondida (aquí, en otro teléfono o con la respuesta perdida), el estado ya lo dice. */}
+          {problem?.id === request.id && request.status === "pending" ? (
             <Text className="font-text-semibold text-body text-ink">{problem.text}</Text>
           ) : null}
         </View>
       ))}
       {/* Las dos respuestas son finales: ambas se confirman. */}
       <ConfirmSheet
-        visible={asking !== null}
-        title={asking?.accept === false ? textos.noAceptarTitulo : textos.aceptarTitulo}
-        message={asking?.accept === false ? textos.noAceptarDetalle : textos.aceptarDetalle}
+        visible={confirming && !(asking?.accept && !whatsapp)}
+        title={
+          asking?.accept === false
+            ? textos.noAceptarTitulo(asking.number)
+            : textos.aceptarTitulo(asking?.number ?? 1)
+        }
+        message={asking?.accept === false ? textos.noAceptarDetalle : textos.aceptarDetalle(whatsapp ?? "")}
         confirmLabel={asking?.accept === false ? textos.noAceptar : textos.aceptar}
-        onCancel={() => setAsking(null)}
+        onCancel={() => setConfirming(false)}
         onConfirm={() => {
-          setAsking(null);
+          setConfirming(false);
           if (asking) void respond(asking);
         }}
       >
+        {asking ? <Written request={asking.request} /> : null}
         {asking?.accept ? <AntiScam /> : null}
       </ConfirmSheet>
+    </>
+  );
+}
+
+/** El mensaje y la respuesta de quien pidió. */
+function Written({ request }: { request: ContactRequest }) {
+  return (
+    <>
+      <Quote label={textos.loQueEscribio} text={request.message} />
+      {request.answer ? <Quote label={textos.suRespuesta} text={request.answer} /> : null}
     </>
   );
 }

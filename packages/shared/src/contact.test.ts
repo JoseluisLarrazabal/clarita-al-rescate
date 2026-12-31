@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { hasMatches, matchCandidate, requestDraft, requestProblem, whatsappNumber, whatsappUrl } from "./contact";
+import {
+  contactRequest,
+  hasMatches,
+  matchCandidate,
+  requestDraft,
+  requestProblem,
+  requestsFor,
+  whatsappNumber,
+  whatsappUrl,
+} from "./contact";
 
 const candidate = {
   match_id: "00000000-0000-4000-8000-000000000001",
@@ -57,6 +66,7 @@ describe("solicitud", () => {
   it.each([
     [{ code: "KR006" }, "quota"],
     [{ code: "KR008" }, "suspended"],
+    [{ code: "user_banned", status: 400 }, "suspended"],
     [{ code: "23505", status: 409 }, "exists"],
     [{ code: "42501", status: 403 }, "closed"],
     [{ code: "23503", status: 409 }, "closed"],
@@ -66,6 +76,32 @@ describe("solicitud", () => {
     [undefined, "failed"],
   ])("requestProblem %j → %s", (error, expected) => {
     expect(requestProblem(error)).toBe(expected);
+  });
+});
+
+describe("solicitudes recibidas", () => {
+  const request = (n: number, report: string, day: string) =>
+    contactRequest.parse({
+      id: `00000000-0000-4000-a000-00000000000${n}`,
+      report_id: report,
+      message: " Hola\u202e \n\n\nsoy yo ",
+      answer: "\u200b",
+      status: n === 1 ? "accepted" : "pending",
+      created_at: `2026-12-${day}T10:00:00+00:00`,
+    });
+  const mine = "00000000-0000-4000-8000-000000000009";
+
+  it("se leen limpias", () => {
+    expect(request(1, mine, "01")).toMatchObject({ message: "Hola\nsoy yo", answer: null });
+  });
+
+  it("van por antigüedad, sin importar el estado ni el orden en que llegan", () => {
+    const list = [request(3, mine, "03"), request(1, mine, "01"), request(2, "00000000-0000-4000-8000-000000000008", "02")];
+    expect(requestsFor(mine, list).map((r) => r.id.at(-1))).toEqual(["1", "3"]);
+  });
+
+  it("un mensaje o respuesta de puros invisibles no se puede enviar", () => {
+    expect(requestDraft("\u200b\u202e", "\u2800", true).missing).toEqual({ message: true, answer: true });
   });
 });
 

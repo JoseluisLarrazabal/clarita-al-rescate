@@ -124,13 +124,16 @@ Pantallas: `app/mio/[id]/parecidos.tsx` (lista y comparación en una hoja), el d
 - **Enviadas:** el aviso se lee como lo ve cualquiera (`get_report` sin sesión). Cerrado, oculto o borrado, se muestra "ya no está disponible" con el estado de la solicitud.
 - **Responder:** aceptar y no aceptar se confirman, porque ninguna se puede cambiar. Sin WhatsApp guardado no se ofrece aceptar. Con el aviso cerrado u oculto no se ofrece responder.
 - **WhatsApp:** `contact_whatsapp` se llama al tocar el botón; el número se valida como E.164, va a `https://wa.me/<dígitos>` y no se guarda en disco, caché, rutas ni registro.
-- **Texto ajeno** (mensaje, respuesta, pregunta, señas): siempre `Text` sin enlaces.
+- **Texto ajeno** (mensaje, respuesta, nombre, señas, raza, pregunta): se limpia al leerlo (`cleanText`: fuera controles, marcas de dirección e invisibles; saltos y espacios seguidos, uno), siempre `Text` sin enlaces; mensaje y respuesta van como cita. Sin el invisible de unión, un emoji compuesto se ve como sus partes.
+- **Lo confirmado se ve ya:** pedir, responder y decidir escriben en la caché lo que la base confirmó y releen detrás. Con la respuesta perdida al responder, se dice que no se sabe cómo quedó.
+- **Lista de recibidas:** por antigüedad, así el número de cada una no cambia y al releer nada se mueve. La hoja de confirmar guarda la solicitud entera y muestra el número que se va a compartir.
+- **Al día:** deslizar relee contactos, coincidencias y los avisos pedidos aunque sean recientes; al volver a la pantalla, solo lo de más de 1 min. Contactos, coincidencias y perfil solo se piden mientras la cuenta abierta sea esa.
 - **Caché:** al cerrar sesión o cambiar de usuario se quita lo de "contacts" y "matches".
-- **Cuenta suspendida (`KR008`):** en la cola es definitivo (`problem: "suspended"`), no se reintenta solo. No se cierra la sesión sola.
+- **Cuenta suspendida:** la base lo dice con `KR008` (mientras dure el token) y Auth, al renovar, con `user_banned` (400, "Invalid Refresh Token: User Banned"). En los dos casos la cola queda en `problem: "suspended"` y no se reintenta sola. Con `user_banned` además: la app lo anota (`clarita.suspendida`), deja que auth-js lo vea (suelta la sesión, sin reintentos), no crea una sesión anónima y "Mis avisos" solo ofrece cerrar sesión. La marca se borra al salir o cuando Auth vuelve a dar un token. Si la suspensión se levanta después de soltada la sesión, la persona cierra sesión y vuelve a entrar.
 
 ### Límites conocidos
-- **Sin notificaciones:** una solicitud o una coincidencia se ven al abrir la app. Se vuelven a pedir al entrar a la pantalla (si tienen más de 1 min) o al deslizar.
-- **Deshacer "No es"** solo mientras la app siga abierta: los rechazados no salen de `report_matches` y sus `match_id` se guardan en memoria.
+- **Sin notificaciones:** una solicitud o una coincidencia se ven al abrir la app. Se vuelven a pedir al entrar a la pantalla (si tienen más de 1 min) o al deslizar (siempre).
+- **Deshacer "No es"** solo mientras la app siga abierta: los rechazados no salen de `report_matches` y se guardan en memoria.
 - **Sin denunciar:** un mensaje estafador solo se puede no aceptar. Falta el botón (M3).
 - Hasta 100 solicitudes por lado y 20 enviadas a la vista, sin paginar.
 - El mensaje escrito y sin enviar se pierde al salir del aviso.
