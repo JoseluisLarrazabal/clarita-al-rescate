@@ -59,7 +59,8 @@ function Form({ report }: { report: MyReport }) {
   useAnnounce(problem);
 
   const set = (patch: Partial<ReportEdit>) => setValues((current) => ({ ...current, ...patch }));
-  const exit = editExit(before, values, failed);
+  // Con un guardado en camino tampoco se sabe qué quedó.
+  const exit = editExit(before, values, failed || saving);
   const confirm = useLeaveGuard({
     dirty: !saved && exit.dirty,
     title: textos.salirSinCambios,
