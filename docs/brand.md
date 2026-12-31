@@ -18,7 +18,7 @@
 2. Estado siempre con color + icono + texto: **Perdido · Avistado · En refugio · Reunido** (+ Comunitario). Distinguibles también por luminosidad.
 3. Segundo nivel: distancia y "hace X". Tercero: barrio.
 4. Una acción primaria por pantalla, abajo, en la zona del pulgar.
-5. AA mínimo; targets ≥ 44 pt; legible a pleno sol.
+5. AA mínimo; targets ≥ 48; legible a pleno sol.
 
 ## Bake-off visual (M1-01)
 Dos direcciones generadas con un brief común; la decisión es del CTO.
