@@ -58,6 +58,12 @@ export function reset() {
     online: true,
     users: 0,
     reports: [],
+    /** Cada clave que la app pidió refrescar. */
+    invalidated: [],
+    /** La relectura no termina hasta que se cumpla (sin red react-query la pausa). */
+    holdRefresh: null,
+    /** Lo que se escribió en reports y report_attributes. */
+    writes: [],
     /** correo → id de las cuentas, y el último código mandado a cada correo. */
     emails: new Map(),
     codes: new Map(),
@@ -140,6 +146,9 @@ function route(url, method) {
   if (url.pathname === "/rest/v1/rpc/publish_report") return "publish";
   if (url.pathname === "/rest/v1/rpc/search_reports") return "search";
   if (url.pathname === "/rest/v1/reports" && method === "DELETE") return "delete";
+  if (url.pathname === "/rest/v1/reports" && method === "PATCH") return "patch";
+  if (url.pathname === "/rest/v1/reports" && method === "GET") return "mine";
+  if (url.pathname === "/rest/v1/report_attributes") return "attributes";
   throw new Error(`llamada sin simular: ${method} ${url.pathname}`);
 }
 
@@ -198,15 +207,45 @@ function serve(name, url, init) {
     if (!photo_paths.every((path) => path?.startsWith(`${user}/`) && world.objects.has(path))) {
       return json({ code: "KR003", message: "sin subir" }, 400);
     }
-    report = { id: `aviso-${++world.ids}`, author: user, clientRef: client_ref, kind: args.kind, paths: photo_paths };
+    report = { id: `00000000-0000-4000-9000-${String(++world.ids).padStart(12, "0")}`, author: user, clientRef: client_ref, kind: args.kind, paths: photo_paths };
     world.reports.push(report);
     return json(report.id);
   }
-  const ref = url.searchParams.get("client_ref").replace("eq.", "");
-  const mine = world.reports.filter((r) => r.author === user && r.clientRef === ref);
+  const eq = (column) => url.searchParams.get(column)?.replace("eq.", "");
+  if (name === "attributes") {
+    world.writes.push({ table: "report_attributes", method: init.method, ...JSON.parse(init.body) });
+    return init.method === "POST" ? new Response(null, { status: 201 }) : json([{ report_id: eq("report_id") }]);
+  }
+  // Como RLS: solo las filas propias.
+  const mine = world.reports.filter(
+    (r) => r.author === user && [["id", r.id], ["client_ref", r.clientRef], ["author_id", r.author]].every(([c, v]) => !eq(c) || eq(c) === v),
+  );
+  if (name === "mine") return json(mine.map(row));
+  if (name === "patch") {
+    const changes = JSON.parse(init.body);
+    world.writes.push({ table: "reports", ...changes });
+    mine.forEach((r) => Object.assign(r, changes));
+    return json(mine.map(({ id }) => ({ id })));
+  }
   world.reports = world.reports.filter((r) => !mine.includes(r));
   return json(mine.map(({ id }) => ({ id })));
 }
+
+/** La fila como la devuelve PostgREST con sus relaciones. */
+const row = (report) => ({
+  id: report.id,
+  kind: report.kind,
+  status: report.status ?? "active",
+  name: report.name ?? null,
+  description: null,
+  verification_question: null,
+  seen_at: "2026-12-09T16:00:00+00:00",
+  public_after: "2026-12-09T16:00:00+00:00",
+  hidden_at: null,
+  client_ref: report.clientRef,
+  report_attributes: null,
+  report_photos: [],
+});
 
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(String(input));
@@ -242,10 +281,22 @@ export const focusManager = { setFocused() {} };
 export class QueryClient {
   data = new Map();
   setQueryData(key, value) {
-    this.data.set(JSON.stringify(key), value);
+    const id = JSON.stringify(key);
+    this.data.set(id, typeof value === "function" ? value(this.data.get(id)) : value);
   }
   getQueryData(key) {
     return this.data.get(JSON.stringify(key));
+  }
+  invalidateQueries({ queryKey }) {
+    world.invalidated.push(queryKey.join("/"));
+    return world.holdRefresh ?? Promise.resolve();
+  }
+  setQueriesData({ queryKey }, update) {
+    const prefix = JSON.stringify(queryKey).slice(0, -1);
+    for (const [key, value] of this.data) if (key.startsWith(prefix)) this.data.set(key, update(value));
+  }
+  refetchQueries() {
+    return Promise.resolve();
   }
   removeQueries({ queryKey }) {
     const prefix = JSON.stringify(queryKey).slice(0, -1);

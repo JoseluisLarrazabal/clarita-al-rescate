@@ -1,8 +1,9 @@
-import { elevation, space } from "@clarita/shared/tokens";
-import { useRouter } from "expo-router";
-import { ClipboardList, CloudOff } from "lucide-react-native";
-import { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { publicPaths, situation, viewState, type MyReport } from "@clarita/shared";
+import { color, elevation, space } from "@clarita/shared/tokens";
+import { useFocusEffect, useRouter } from "expo-router";
+import { ClipboardList, CloudOff, TriangleAlert, WifiOff } from "lucide-react-native";
+import { useCallback, useState, type ReactNode } from "react";
+import { FlatList, RefreshControl, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "../../components/Button";
@@ -10,12 +11,15 @@ import { ConfirmSheet } from "../../components/ConfirmSheet";
 import { EmptyState, StateMessage } from "../../components/EmptyState";
 import { Notice } from "../../components/Notice";
 import { GuestSheet, OutboxCard } from "../../components/OutboxCard";
+import { ReportCard, ReportCardSkeleton } from "../../components/ReportCard";
 import { useAnnounce } from "../../components/useAnnounce";
 import { problemOf, signOut, useAccount, useProfile } from "../../lib/account";
+import { refetchStaleMine, useMyReports } from "../../lib/mine";
 import { useOutbox } from "../../lib/outbox";
 import { useOnline } from "../../lib/query";
 import { useRequireAccount } from "../../lib/requireAccount";
-import { problemaCuenta, textos } from "../../lib/textos";
+import { photoUrl } from "../../lib/supabase";
+import { fraseAviso, problemaCuenta, textos } from "../../lib/textos";
 
 const TITLE = "Mis avisos";
 
@@ -32,7 +36,7 @@ export default function MisAvisos() {
   }
   // Con un perdido esperando, la tarjeta ya ofrece "Entrar": no se repite ni se invita a cargar otro.
   const invite = account.status === "guest" && !(item?.kind === "lost" && !item.discarding);
-  return (
+  const empty = (
     <EmptyState
       title={TITLE}
       icon={ClipboardList}
@@ -42,6 +46,136 @@ export default function MisAvisos() {
       action={invite ? { label: textos.entrarConCorreo, onPress: requireAccount } : undefined}
       secondaryAction={invite ? { label: textos.perdi, onPress: () => router.navigate("/perdi") } : undefined}
     />
+  );
+  // Con sesión anónima: lo publicado sin cuenta en este teléfono también es de la persona.
+  if (account.status === "guest" && account.id) {
+    return <SinCuenta userId={account.id} invite={invite} onEnter={requireAccount} empty={empty} />;
+  }
+  return empty;
+}
+
+type SinCuentaProps = { userId: string; invite: boolean; onEnter: () => void; empty: ReactNode };
+
+function SinCuenta({ userId, invite, onEnter, empty }: SinCuentaProps) {
+  const query = useMyReports(userId);
+  if (query.data?.length === 0) return empty;
+  return (
+    <Lista
+      query={query}
+      lost={invite}
+      header={
+        <>
+          <OutboxCard />
+          {invite ? (
+            <View className="gap-3 rounded-card bg-surface p-4" style={{ boxShadow: elevation.card }}>
+              <Text className="font-text text-body text-ink">{textos.invitaEntrar}</Text>
+              <Button variant="secondary" label={textos.entrarConCorreo} onPress={onEnter} />
+            </View>
+          ) : null}
+        </>
+      }
+    />
+  );
+}
+
+type ListaProps = {
+  query: ReturnType<typeof useMyReports>;
+  header: ReactNode;
+  footer?: ReactNode;
+  /** El botón "Perdí a mi perrito", fijo bajo la lista. */
+  lost: boolean;
+};
+
+function Lista({ query, header, footer, lost }: ListaProps) {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const online = useOnline();
+  const [pulled, setPulled] = useState(false);
+  const reports = query.data ?? [];
+  const banner =
+    query.data === undefined ? null : !online ? textos.sinSenalConDatos : query.isError ? textos.sinActualizar : null;
+  useAnnounce(banner);
+  // Al volver a la pestaña: un aviso que esperaba ya puede verse.
+  useFocusEffect(useCallback(() => refetchStaleMine(), []));
+
+  const state = viewState({
+    hasData: query.data !== undefined,
+    isEmpty: reports.length === 0,
+    isError: query.isError,
+    isPaused: query.fetchStatus === "paused",
+  });
+  const retry = { label: textos.reintentar, onPress: () => void query.refetch() };
+
+  return (
+    // El margen va fuera de la lista: al desplazar, nada pasa por debajo de la barra de estado.
+    <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
+      <FlatList
+        data={reports}
+        // Al refrescar cambian las frases y se vuelven a pedir las fotos que fallaron.
+        extraData={query.dataUpdatedAt}
+        keyExtractor={(report: MyReport) => report.id}
+        renderItem={({ item }) => {
+          const cover = publicPaths(item)[0];
+          return (
+            <ReportCard
+              report={item}
+              photoUrl={cover ? photoUrl(cover) : null}
+              reunited={item.status === "reunited"}
+              note={fraseAviso(item, situation(item, query.dataUpdatedAt))}
+              onPress={() => router.navigate({ pathname: "/mio/[id]", params: { id: item.id } })}
+            />
+          );
+        }}
+        contentContainerClassName="grow gap-3 px-screen pb-6"
+        contentContainerStyle={{ paddingTop: space[4] }}
+        refreshControl={
+          <RefreshControl
+            refreshing={pulled && query.isFetching}
+            onRefresh={() => {
+              setPulled(true);
+              void query.refetch().finally(() => setPulled(false));
+            }}
+            colors={[color.primary]}
+            tintColor={color.primary}
+          />
+        }
+        ListHeaderComponent={
+          <View className="gap-3">
+            <Text accessibilityRole="header" className="font-display text-title text-ink">
+              {TITLE}
+            </Text>
+            {header}
+            <Text accessibilityRole="header" className="font-display text-card text-ink">
+              {textos.tusAvisos}
+            </Text>
+            {banner ? (
+              <Notice
+                message={banner}
+                onRetry={banner === textos.sinActualizar ? retry.onPress : undefined}
+                retrying={query.isFetching}
+              />
+            ) : null}
+          </View>
+        }
+        ListEmptyComponent={
+          state === "loading" ? (
+            <ReportCardSkeleton />
+          ) : state === "offline" ? (
+            <StateMessage icon={WifiOff} message={textos.sinSenal} announce />
+          ) : state === "error" ? (
+            <StateMessage icon={TriangleAlert} message={textos.fallaCarga} action={retry} quiet announce />
+          ) : (
+            <StateMessage icon={ClipboardList} message={textos.misAvisosVacio} />
+          )
+        }
+        ListFooterComponent={footer ? <View className="gap-3">{footer}</View> : undefined}
+      />
+      {lost ? (
+        <View className="bg-bg px-screen pb-1 pt-3">
+          <Button label={textos.perdi} onPress={() => router.navigate("/perdi")} />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -65,8 +199,8 @@ function Cerrada({ onEnter }: { onEnter: () => void }) {
 
 function Cuenta({ userId, email }: { userId: string; email: string }) {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const online = useOnline();
+  const query = useMyReports(userId);
   const { item } = useOutbox();
   const profile = useProfile(userId);
   const [asking, setAsking] = useState(false);
@@ -91,51 +225,46 @@ function Cuenta({ userId, email }: { userId: string; email: string }) {
   }
 
   return (
-    <ScrollView
-      className="flex-1 bg-bg"
-      // El margen va fuera del contenido: al desplazar, nada pasa por debajo de la barra de estado.
-      style={{ marginTop: insets.top }}
-      contentContainerClassName="grow gap-4 px-screen"
-      contentContainerStyle={{ paddingTop: space[4], paddingBottom: space[6] }}
-    >
-      <Text accessibilityRole="header" className="font-display text-title text-ink">
-        {TITLE}
-      </Text>
-
-      <View className="gap-3 rounded-card bg-surface p-4" style={{ boxShadow: elevation.card }}>
-        <Dato label="Correo" value={email} />
-        {profile.data ? (
-          <>
-            <Dato label="Nombre" value={profile.data.display_name ?? textos.sinDato} />
-            <Dato label="WhatsApp" value={profile.data.whatsapp ?? textos.sinDato} help={textos.quienVeWhatsapp} />
-            <Button variant="secondary" label="Editar" onPress={() => router.navigate("/perfil")} />
-          </>
-        ) : profile.isError ? (
-          <Notice message={textos.fallaPerfil} onRetry={() => void profile.refetch()} retrying={profile.isFetching} />
-        ) : (
-          <Text className="font-text text-body text-ink-2">{online ? textos.cargandoPerfil : textos.cuentaSinSenal}</Text>
-        )}
-      </View>
-
-      <OutboxCard />
-      <StateMessage icon={ClipboardList} message={textos.misAvisosVacio} />
-      <Button label={textos.perdi} onPress={() => router.navigate("/perdi")} />
-
-      {blocked && item ? (
-        <Text className="font-text-semibold text-body text-ink">{textos.pendienteBloquea}</Text>
-      ) : null}
-      {problem ? <Text className="font-text-semibold text-body text-ink">{problem}</Text> : null}
-      <Button variant="tertiary" label={textos.cerrarSesion} loading={leaving} onPress={() => setAsking(true)} />
-
-      <ConfirmSheet
-        visible={asking}
-        title={textos.cerrarSesionTitulo}
-        message={textos.cerrarSesionDetalle}
-        confirmLabel={textos.cerrarSesion}
-        onCancel={() => setAsking(false)}
-        onConfirm={() => void leave()}
-      />
-    </ScrollView>
+    <Lista
+      query={query}
+      lost
+      header={
+        <>
+          <View className="gap-3 rounded-card bg-surface p-4" style={{ boxShadow: elevation.card }}>
+            <Dato label="Correo" value={email} />
+            {profile.data ? (
+              <>
+                <Dato label="Nombre" value={profile.data.display_name ?? textos.sinDato} />
+                <Dato label="WhatsApp" value={profile.data.whatsapp ?? textos.sinDato} help={textos.quienVeWhatsapp} />
+                <Button variant="secondary" label="Editar" onPress={() => router.navigate("/perfil")} />
+              </>
+            ) : profile.isError ? (
+              <Notice message={textos.fallaPerfil} onRetry={() => void profile.refetch()} retrying={profile.isFetching} />
+            ) : (
+              <Text className="font-text text-body text-ink-2">{online ? textos.cargandoPerfil : textos.cuentaSinSenal}</Text>
+            )}
+          </View>
+          <OutboxCard />
+        </>
+      }
+      footer={
+        <>
+          {blocked && item ? (
+            <Text className="font-text-semibold text-body text-ink">{textos.pendienteBloquea}</Text>
+          ) : null}
+          {problem ? <Text className="font-text-semibold text-body text-ink">{problem}</Text> : null}
+          <Button variant="tertiary" label={textos.cerrarSesion} loading={leaving} onPress={() => setAsking(true)} />
+          <ConfirmSheet
+            visible={asking}
+            title={textos.cerrarSesionTitulo}
+            message={textos.cerrarSesionDetalle}
+            confirmLabel={textos.cerrarSesion}
+            onCancel={() => setAsking(false)}
+            onConfirm={() => void leave()}
+          />
+        </>
+      }
+    />
   );
 }
 

@@ -5,8 +5,16 @@ import { FlatList, useWindowDimensions, View } from "react-native";
 
 import { RetryImage } from "./RetryImage";
 
-/** `version` cambia al refrescar: así una foto que falló se vuelve a pedir. */
-export function Gallery({ urls, name, version }: { urls: string[]; name: string; version: number }) {
+type Props = {
+  urls: string[];
+  name: string;
+  /** Cambia al refrescar: así una foto que falló se vuelve a pedir. */
+  version: number;
+  /** Qué dice el lector de pantalla si no hay ninguna. */
+  emptyLabel?: string;
+};
+
+export function Gallery({ urls, name, version, emptyLabel = `${name}, sin foto` }: Props) {
   const { width } = useWindowDimensions();
   const [index, setIndex] = useState(0);
 
@@ -15,7 +23,7 @@ export function Gallery({ urls, name, version }: { urls: string[]; name: string;
       <View
         accessible
         accessibilityRole="image"
-        accessibilityLabel={`${name}, sin foto`}
+        accessibilityLabel={emptyLabel}
         className="h-[160px] items-center justify-center rounded-b-bar bg-selected"
       >
         <Dog color={color["ink-2"]} size={64} strokeWidth={2} />

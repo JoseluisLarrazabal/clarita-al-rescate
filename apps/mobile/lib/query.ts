@@ -43,3 +43,9 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+/** Tras publicar, editar o borrar: Cerca, el detalle y "Mis avisos" se vuelven a pedir. Espera solo por los propios. */
+export function refreshReports() {
+  void queryClient.invalidateQueries({ queryKey: ["reports"] });
+  return queryClient.invalidateQueries({ queryKey: ["mine"] });
+}

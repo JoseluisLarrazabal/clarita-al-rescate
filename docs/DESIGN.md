@@ -56,7 +56,7 @@ Ordenados por luminosidad relativa (L) para distinguirse en escala de grises; ra
 - **Botón secundario:** píldora con aro 2 px Tinta, fondo transparente. **Terciario:** texto Eucalipto subrayado al presionar.
 - **Chip (1 tap):** píldora 48 px, aro `color.line`; seleccionado = `color.selected` + aro primario 2 px + check.
 - **Insignia de estado:** 28 px, radio 8, relleno + aro + icono + texto del estado.
-- **Tarjeta de aviso:** foto 84 px a la izquierda (radio 14) más pesada que el texto · nombre Gabarito 18 + insignia · "1,2 km · hace 2 h" Figtree 16/600 en Tinta 2 · barrio 14 (pendiente: la búsqueda no devuelve barrio). Toda la tarjeta es tocable (≥ 48 px).
+- **Tarjeta de aviso:** foto 84 px a la izquierda (radio 14) más pesada que el texto · nombre Gabarito 18 + insignia · "1,2 km · hace 2 h" Figtree 16/600 en Tinta 2 · barrio 14 (pendiente: la búsqueda no devuelve barrio). Toda la tarjeta es tocable (≥ 48 px). En "Mis avisos" es la misma tarjeta: sin distancia ("Visto hace X") y con una frase de la situación del aviso en 14.
 - **Pin de mapa:** 48 px, color e icono del estado, aro claro; ubicación siempre aproximada.
 - **Input:** etiqueta arriba, aro 2 px, ayuda debajo, error debajo en Perdido con icono. Sin labels flotantes.
 - **Hoja inferior (sheet):** radio 28 arriba, tirador visible, cierra con gesto y con botón.

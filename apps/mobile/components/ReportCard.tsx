@@ -10,27 +10,35 @@ type Row = Database["public"]["Functions"]["search_reports"]["Returns"][number];
 
 type Props = {
   // El generador de tipos marca todo como no nulo, pero un aviso puede no tener nombre.
-  report: Pick<Row, "id" | "kind" | "seen_at" | "distance_m"> & { name: string | null };
+  // Un aviso propio no tiene distancia.
+  report: Pick<Row, "id" | "kind" | "seen_at"> & { name: string | null; distance_m?: number };
   /** URL de la foto derivada (bucket público "photos"); null si el aviso no tiene. */
   photoUrl: string | null;
   /** Zona aproximada en palabras, si se puede nombrar. */
   zone?: string | null;
+  /** Reunido: la insignia deja de decir el tipo. */
+  reunited?: boolean;
+  /** En un aviso propio, la frase de su situación. */
+  note?: string;
   onPress: () => void;
 };
 
 const card = "flex-row gap-3 rounded-card bg-surface p-3";
 const photoStyle = { width: size.photo, height: size.photo, borderRadius: radius.photo };
 
-export function ReportCard({ report, photoUrl, zone, onPress }: Props) {
+export function ReportCard({ report, photoUrl, zone, reunited, note, onPress }: Props) {
   const name = report.name?.trim() || "Sin nombre";
-  const badge = statusForKind[report.kind];
-  const distance = formatDistance(report.distance_m);
+  const badge = reunited ? "reunited" : statusForKind[report.kind];
+  const distance = report.distance_m === undefined ? null : formatDistance(report.distance_m);
   const seen = formatTimeAgo(report.seen_at);
+  const when = distance === null ? `Visto ${seen}` : `${distance} · ${seen}`;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[name, status[badge].label, distance, seen, zone].filter(Boolean).join(", ")}
+      accessibilityLabel={[name, status[badge].label, distance, distance === null ? when : seen, zone, note]
+        .filter(Boolean)
+        .join(", ")}
       onPress={onPress}
       className={`${card} active:scale-pressed active:bg-selected`}
       style={{ boxShadow: elevation.card }}
@@ -45,10 +53,9 @@ export function ReportCard({ report, photoUrl, zone, onPress }: Props) {
           <Text className="shrink font-display text-card text-ink">{name}</Text>
           <StatusBadge name={badge} />
         </View>
-        <Text className="font-text-semibold text-body text-ink-2">
-          {distance} · {seen}
-        </Text>
+        <Text className="font-text-semibold text-body text-ink-2">{when}</Text>
         {zone ? <Text className="font-text text-meta text-ink-2">{zone.charAt(0).toUpperCase() + zone.slice(1)}</Text> : null}
+        {note ? <Text className="font-text text-meta text-ink">{note}</Text> : null}
       </View>
     </Pressable>
   );

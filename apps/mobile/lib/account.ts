@@ -21,8 +21,10 @@ import {
 // --- Quién es ---
 
 export type Account =
+  /** `id`: el de la sesión anónima, si ya publicó algo sin cuenta. */
+  | { status: "guest"; id?: string }
   /** "closed": había una cuenta y la sesión se cerró sin que la persona lo pidiera. */
-  | { status: "guest" | "closed" }
+  | { status: "closed" }
   /** `hadAccount`: el teléfono recuerda una cuenta. En "loading", undefined hasta leer la marca. */
   | { status: "loading"; hadAccount?: boolean }
   /** Hay una sesión guardada que ahora no se puede renovar. */
@@ -31,9 +33,21 @@ export type Account =
 
 let account: Account = { status: "loading" };
 const listeners = new Set<() => void>();
+let lastUser: string | undefined;
+
+/** Nada del usuario anterior queda en la caché. */
+function forgetUser() {
+  queryClient.removeQueries({ queryKey: ["profile"] });
+  queryClient.removeQueries({ queryKey: ["mine"] });
+}
 
 function set(next: Account) {
   if (JSON.stringify(next) === JSON.stringify(account)) return;
+  // También sin cerrar sesión: de anónima a una cuenta que ya existía cambia el usuario.
+  if ("id" in next && next.id) {
+    if (lastUser && next.id !== lastUser) forgetUser();
+    lastUser = next.id;
+  }
   account = next;
   listeners.forEach((listener) => listener());
 }
@@ -46,7 +60,7 @@ export const canWrite = (account: Account) =>
 const fromSession = (session: Session): Account =>
   isAccountToken(session.access_token)
     ? { status: "account", id: session.user.id, email: session.user.email ?? "" }
-    : { status: "guest" };
+    : { status: "guest", id: session.user.id };
 
 export async function readAccount() {
   if (!supabase) return set({ status: "guest" });
@@ -64,7 +78,7 @@ export async function readAccount() {
 
 supabase?.auth.onAuthStateChange((event, session) => {
   if (session) return set(fromSession(session));
-  if (event === "SIGNED_OUT") queryClient.removeQueries({ queryKey: ["profile"] });
+  if (event === "SIGNED_OUT") forgetUser();
   // Fuera del callback, que tiene el candado.
   setTimeout(() => void readAccount().catch(() => {}));
 });
@@ -242,7 +256,7 @@ export function signOut(): Promise<"ok" | "pending"> {
     // Al renovar mientras salía pudo volver a ponerse.
     await unmarkAccount();
     await forgetRequest();
-    queryClient.removeQueries({ queryKey: ["profile"] });
+    forgetUser();
     await readAccount();
     return "ok";
   });
