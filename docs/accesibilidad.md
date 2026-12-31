@@ -36,8 +36,8 @@ En cada uno: el orden de lectura sigue el orden visual, el foco entra en la hoja
 | Entrar, perfil y cuenta en "Mis avisos" | Hecho, salvo 9 en dispositivo | Pendiente |
 | "Perdí a mi perrito" | Hecho, salvo 9 en dispositivo | Pendiente |
 | Mis avisos, aviso propio y edición | Hecho, salvo 9 en dispositivo | Pendiente |
-| "Perritos parecidos" y la comparación "¿Es él?" | Pendiente en el emulador (solo revisión de código) | Pendiente |
-| Pedir contacto en el detalle de un aviso | Pendiente en el emulador (solo revisión de código) | Pendiente |
-| Solicitudes recibidas y enviadas | Pendiente en el emulador (solo revisión de código) | Pendiente |
+| "Perritos parecidos" y la comparación "¿Es él?" | Hecho, salvo 9 en dispositivo | Pendiente |
+| Pedir contacto en el detalle de un aviso | Hecho, salvo 9 en dispositivo | Pendiente |
+| Solicitudes recibidas y enviadas | Hecho, salvo 9 en dispositivo | Pendiente |
 
 **No verificado:** TalkBack y VoiceOver reales, en ninguna pantalla. No hay teléfono conectado a esta máquina; en el emulador solo se revisó el árbol de accesibilidad.

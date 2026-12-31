@@ -80,14 +80,15 @@ export function useContact(report: ReportDetail | null | undefined): { note: Rea
   }
   const request = contacts.data.sent.find((sent) => sent.report_id === target.id);
   if (request) {
-    return {
-      note: (
-        <View accessible className="rounded-photo border-2 border-line bg-surface p-4">
-          <Text className="font-text-semibold text-body text-ink">{estadoSolicitud[request.status].largo}</Text>
-        </View>
-      ),
-      action: request.status === "accepted" ? <Whatsapp key={request.id} request={request} /> : null,
-    };
+    const state = (
+      <View accessible className="rounded-photo border-2 border-line bg-surface p-4">
+        <Text className="font-text-semibold text-body text-ink">{estadoSolicitud[request.status].largo}</Text>
+      </View>
+    );
+    // Sin nada que tocar, el estado va donde estaba el botón: al enviar se ve sin desplazarse.
+    return request.status === "accepted"
+      ? { note: state, action: <Whatsapp key={request.id} request={request} /> }
+      : { note: null, action: state };
   }
   return {
     note: null,
