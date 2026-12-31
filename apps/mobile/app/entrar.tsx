@@ -59,7 +59,6 @@ export default function Entrar() {
 }
 
 function Steps({ request, onRequest }: { request: CodeRequest | null; onRequest: (next: CodeRequest | null) => void }) {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const { item } = useOutbox();
@@ -135,7 +134,8 @@ function Steps({ request, onRequest }: { request: CodeRequest | null; onRequest:
 
   // Cambiar de usuario con un aviso en cola lo publicaría con otra identidad.
   function offer(to: string) {
-    if (item) return block();
+    // Un perdido en cola no salió sin cuenta: entrar es justo lo que espera.
+    if (item && item.kind !== "lost") return block();
     Keyboard.dismiss();
     setTaken(to);
   }
@@ -189,7 +189,7 @@ function Steps({ request, onRequest }: { request: CodeRequest | null; onRequest:
         contentContainerClassName="gap-4 px-screen pb-4"
         contentContainerStyle={{ paddingTop: space[2] }}
       >
-        {closed && item && !item.discarding ? (
+        {item && !item.discarding && (closed || item.kind === "lost") ? (
           <Text className="font-text-semibold text-body text-ink">{textos.avisoConLaCuenta}</Text>
         ) : null}
         {coding ? (
@@ -261,7 +261,7 @@ function Steps({ request, onRequest }: { request: CodeRequest | null; onRequest:
         {blocked && item ? (
           <>
             <Text className="font-text-semibold text-body text-ink">{textos.pendienteBloquea}</Text>
-            <OutboxCard onFix={() => router.navigate("/vi")} />
+            <OutboxCard />
           </>
         ) : null}
       </ScrollView>

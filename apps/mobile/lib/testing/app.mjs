@@ -28,6 +28,7 @@ export const record = () => JSON.parse(world.storage.get(RECORD_KEY) ?? "null");
 export const storedSession = () => JSON.parse(world.storage.get(SESSION_KEY) ?? "null");
 
 export const draft = {
+  kind: "sighted",
   lat: -17.39,
   lng: -66.15,
   zoneId: null,
@@ -37,6 +38,21 @@ export const draft = {
   colors: [],
   hasCollar: null,
   note: "",
+};
+
+export const lost = {
+  kind: "lost",
+  lat: -17.39,
+  lng: -66.15,
+  zoneId: null,
+  seenAt: "2026-12-09T16:00:00.000Z",
+  size: null,
+  sex: null,
+  colors: [],
+  hasCollar: null,
+  name: "Toby",
+  description: "",
+  question: "",
 };
 
 /** La foto temporal que deja el procesado. */

@@ -85,12 +85,13 @@ export default function Cerca() {
 
   // Siempre a mano, debajo de la lista: no tapa ni las tarjetas ni la barra.
   const sighting = (
-    <View className="bg-bg px-screen py-3">
+    <View className="bg-bg px-screen pb-1 pt-3">
       <Button label={textos.viUnPerrito} onPress={() => router.navigate("/vi")} />
+      <Button variant="tertiary" label={textos.perdi} onPress={() => router.navigate("/perdi")} />
     </View>
   );
   // `navigate` y no `push`: un doble toque no abre dos formularios.
-  const pending = <OutboxCard onFix={() => router.navigate("/vi")} />;
+  const pending = <OutboxCard />;
 
   if (center === null) {
     return (

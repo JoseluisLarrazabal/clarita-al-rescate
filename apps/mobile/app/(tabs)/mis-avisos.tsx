@@ -22,18 +22,25 @@ const TITLE = "Mis avisos";
 export default function MisAvisos() {
   const account = useAccount();
   const requireAccount = useRequireAccount();
+  const router = useRouter();
+  const { item } = useOutbox();
 
   if (account.status === "account") return <Cuenta userId={account.id} email={account.email} />;
   if (account.status === "closed") return <Cerrada onEnter={requireAccount} />;
   if (account.status === "offline") {
     return <EmptyState title={TITLE} icon={CloudOff} message={textos.cuentaSinSenal} announce />;
   }
+  // Con un perdido esperando, la tarjeta ya ofrece "Entrar": no se repite ni se invita a cargar otro.
+  const invite = account.status === "guest" && !(item?.kind === "lost" && !item.discarding);
   return (
     <EmptyState
       title={TITLE}
       icon={ClipboardList}
+      // Tras "Seguir sin cuenta" el perdido en cola sigue esperando: se ve aquí.
+      header={item?.kind === "lost" ? <OutboxCard /> : undefined}
       message={textos.invitaEntrar}
-      action={account.status === "guest" ? { label: textos.entrarConCorreo, onPress: requireAccount } : undefined}
+      action={invite ? { label: textos.entrarConCorreo, onPress: requireAccount } : undefined}
+      secondaryAction={invite ? { label: textos.perdi, onPress: () => router.navigate("/perdi") } : undefined}
     />
   );
 }
@@ -110,15 +117,12 @@ function Cuenta({ userId, email }: { userId: string; email: string }) {
         )}
       </View>
 
+      <OutboxCard />
       <StateMessage icon={ClipboardList} message={textos.misAvisosVacio} />
+      <Button label={textos.perdi} onPress={() => router.navigate("/perdi")} />
 
       {blocked && item ? (
-        <View className="gap-3">
-          <Text className="font-text-semibold text-body text-ink">
-            {textos.pendienteBloquea}
-          </Text>
-          <OutboxCard onFix={() => router.navigate("/vi")} />
-        </View>
+        <Text className="font-text-semibold text-body text-ink">{textos.pendienteBloquea}</Text>
       ) : null}
       {problem ? <Text className="font-text-semibold text-body text-ink">{problem}</Text> : null}
       <Button variant="tertiary" label={textos.cerrarSesion} loading={leaving} onPress={() => setAsking(true)} />

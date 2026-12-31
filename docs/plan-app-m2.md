@@ -82,6 +82,21 @@ Pantallas `app/entrar.tsx` y `app/perfil.tsx`, cuenta en "Mis avisos"; lógica e
 - Aviso que ya se había intentado publicar con una cuenta que luego se cerró sola: no se puede saber si quedó publicado. Al descartarlo puede seguir publicado; con **Seguir sin cuenta** o entrando con otro correo puede quedar duplicado (la clave única es `author_id` + `client_ref`).
 - Perfil sin aviso al salir con cambios sin guardar.
 
+## Publicar perdido (fila 5, primera mitad; CLA-44, 2026-12-23)
+Pantalla `app/perdi.tsx`; lo que comparte con `vi.tsx`, en `components/ReportForm.tsx`; fotos en `components/PhotoList.tsx`. Falta la segunda mitad: Mis avisos y reunido.
+- **Cuenta:** "Entrar" se abre solo, una vez, y al volver está el formulario. Si el teléfono recuerda una cuenta (`clarita.cuenta`), el formulario se abre sin esperar a Auth (sin señal y con el token vencido tardaba 25 s en blanco) y el aviso queda en cola. La decisión es `canWrite`, en `lib/account.ts`.
+- **Obligatorio:** lo que exige la base (foto, lugar, fecha). El lugar no se toma del GPS solo: quien perdió al perro casi nunca está donde se perdió.
+- **Fecha:** opciones rápidas y "Otra fecha" escrita (dd/mm/aaaa, con la fecha en palabras debajo). Sin selector nativo: no suma dependencia, sirve igual en Android e iOS y con lector de pantalla. "Hoy" es el momento; los demás días, al mediodía.
+- **Cola:** la misma, con `kind` y 1 a 5 fotos; cada una guarda su ruta y si ya subió. Un corte no vuelve a subir las que están; no se publica hasta tenerlas todas. Un perdido nunca crea sesión anónima: sin cuenta espera (`problem: "account"`) y sale al entrar.
+- **Descartar:** la app no borra originales (`plan-storage-v1.md`): las fotos subidas y sin publicar las borra la limpieza de 24 h, así descartar no espera a la red. Solo se toca la red si se llegó a publicar. El registro guarda con qué usuarios se intentó (`triedBy`): si alguno no es el actual, se avisa que puede seguir publicado.
+- **Fotos:** un solo candado entre elegir o tomar y publicar. Al arrancar se borra `cache/ImagePicker` (originales con GPS que quedan si Android mata la app al procesarlos).
+- **Límites conocidos:**
+  - Lo escrito no se guarda en disco: se pierde si Android cierra la app (p. ej. con la cámara y poca memoria) o si se cambia el tamaño de letra del sistema con el formulario abierto (la actividad se recrea; visto en el emulador con Expo Go). También pasa en `vi.tsx`. **Medir en un teléfono real** antes de decidir si se guarda un borrador.
+  - Con un aviso que la cuenta A intentó publicar, entrar como B lo vuelve a publicar como B: puede quedar duplicado.
+  - Con una zona ya elegida, tocar "Mi ubicación", dar el permiso en Ajustes y volver deja la zona: hay que tocar de nuevo. Es a propósito: volver de la galería no puede cambiar el lugar.
+  - "Quitar" no pide confirmar: una foto de la cámara que se quita no está en la galería.
+  - `orderedSelection` es solo de iOS: en Android la selección múltiple llegó en orden inverso al tocado; la portada se elige con "Poner primera".
+
 ## Necesita al CTO
 1. Cuenta de Supabase y proyecto activo, para probar contra la nube.
 2. ~~Identificador de la app~~: `app.claritaalrescate` en Android e iOS, aprobado por el CTO el 2026-12-23. No se puede cambiar después de publicar.

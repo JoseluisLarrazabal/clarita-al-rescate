@@ -18,3 +18,39 @@ export function formatTimeAgo(iso: string, now = Date.now()): string {
   const weeks = Math.floor(days / 7);
   return weeks === 1 ? "hace 1\u00a0semana" : `hace ${weeks}\u00a0semanas`;
 }
+
+// El día en que se perdió. Se guarda al mediodía local (hoy: ahora), que es lo que la base redondea.
+const noonOrNow = (date: Date, now: number) => new Date(Math.min(date.getTime(), now)).toISOString();
+
+export function daysAgo(days: number, now = Date.now()) {
+  if (days === 0) return new Date(now).toISOString();
+  const date = new Date(now);
+  date.setDate(date.getDate() - days);
+  date.setHours(12, 0, 0, 0);
+  return noonOrNow(date, now);
+}
+
+/** Pone las barras mientras se escribe: "09122026" → "09/12/2026". */
+export function maskDay(text: string) {
+  const digits = text.replace(/\D/g, "").slice(0, 8);
+  return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join("/");
+}
+
+/** null: no es una fecha "dd/mm/aaaa", es futura o anterior a 2020 (la base no la acepta). */
+export function parseDay(input: string, now = Date.now()): string | null {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(input);
+  if (!match) return null;
+  const [day, month, year] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(year, month - 1, day, 12);
+  // 31/02 no existe: Date lo correría a marzo.
+  if (date.getDate() !== day || date.getMonth() !== month - 1 || year < 2020) return null;
+  const tomorrow = new Date(now);
+  tomorrow.setHours(24, 0, 0, 0);
+  return date < tomorrow ? noonOrNow(date, now) : null;
+}
+
+export function dayInput(iso: string) {
+  const date = new Date(iso);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${two(date.getDate())}/${two(date.getMonth() + 1)}/${date.getFullYear()}`;
+}

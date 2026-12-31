@@ -19,19 +19,21 @@ const variants = {
 
 type Props = {
   label: string;
+  /** Cuando el texto visible solo no dice sobre qué actúa ("Quitar" → "Quitar foto 2"). */
+  accessibilityLabel?: string;
   onPress: () => void;
   variant?: keyof typeof variants;
   disabled?: boolean;
   loading?: boolean;
 };
 
-export function Button({ label, onPress, variant = "primary", disabled = false, loading = false }: Props) {
+export function Button({ label, accessibilityLabel = label, onPress, variant = "primary", disabled = false, loading = false }: Props) {
   const { box, text, tint } = variants[variant];
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       disabled={disabled || loading}
       onPress={onPress}
