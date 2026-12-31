@@ -2,12 +2,12 @@ import { viewState, type MyReport } from "@clarita/shared";
 import { space } from "@clarita/shared/tokens";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { CloudOff, FileClock, TriangleAlert, WifiOff } from "lucide-react-native";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { z } from "zod";
 
 import { useAccount } from "../lib/account";
-import { useMyReports } from "../lib/mine";
+import { lastSeen, useMyReports, type Seen } from "../lib/mine";
 import { textos } from "../lib/textos";
 import { EmptyState } from "./EmptyState";
 import { ReportCardSkeleton } from "./ReportCard";
@@ -21,34 +21,37 @@ type Children = (report: MyReport, userId: string, query: ReturnType<typeof useM
 /** Lo común de las rutas de un aviso propio: el id, quién es, el aviso y por qué no está. */
 export function OwnReport({ children }: { children: Children }) {
   const params = Params.safeParse(useLocalSearchParams());
-  const account = useAccount();
-
   if (!params.success) return <ReportNotFound />;
-  if (account.status === "loading") return <Loading />;
-  if (account.status === "offline") return <EmptyState icon={CloudOff} message={textos.cuentaSinSenal} announce />;
-  const userId = "id" in account ? account.id : undefined;
-  // Sin sesión aquí solo se llega por un enlace, o al cerrarse la cuenta.
-  if (!userId) return <Redirect href="/mis-avisos" />;
-  return (
-    <Loaded userId={userId} id={params.data.id}>
-      {children}
-    </Loaded>
-  );
+  return <Loaded id={params.data.id}>{children}</Loaded>;
 }
 
-function Loaded({ userId, id, children }: { userId: string; id: string; children: Children }) {
+function Loaded({ id, children }: { id: string; children: Children }) {
   const router = useRouter();
+  const account = useAccount();
+  const userId = "id" in account ? account.id : undefined;
   const query = useMyReports(userId);
-  const report = query.data?.find((candidate) => candidate.id === id);
+  // Una vez cargado, los hijos no se desmontan aunque la cuenta falle: lo escrito no se pierde.
+  const [kept, setKept] = useState<{ seen: Seen; query: typeof query } | null>(null);
+  const seen = lastSeen(kept?.seen ?? null, account, query.data, id, query.dataUpdatedAt);
+  if (seen !== (kept?.seen ?? null)) setKept(seen && { seen, query });
+
+  if (seen) {
+    // Sin usuario la consulta está apagada: valen los datos de cuando se leyó.
+    return children(seen.report, seen.userId, userId ? query : kept!.query);
+  }
+  if (account.status === "loading") return <Loading />;
+  if (account.status === "offline") return <EmptyState icon={CloudOff} message={textos.cuentaSinSenal} announce />;
+  // Sin sesión aquí solo se llega por un enlace, o al cerrarse la cuenta.
+  if (!userId) return <Redirect href="/mis-avisos" />;
+
   const state = viewState({
     hasData: query.data !== undefined,
-    isEmpty: !report,
+    isEmpty: true,
     isError: query.isError,
     isPaused: query.fetchStatus === "paused",
   });
   const toList = { label: textos.volverMisAvisos, onPress: () => router.dismissTo("/mis-avisos") };
 
-  if (state === "content" && report) return children(report, userId, query);
   if (state === "offline") return <EmptyState icon={WifiOff} message={textos.sinSenalAviso} announce />;
   if (state === "error") {
     return (

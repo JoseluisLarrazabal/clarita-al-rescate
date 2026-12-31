@@ -3,7 +3,6 @@
 import {
   contactRequest,
   matchCandidate,
-  nextStep,
   parseRows,
   whatsappNumber,
   whatsappUrl,
@@ -85,16 +84,10 @@ export function refetchStaleContacts() {
 }
 
 export async function sendRequest(reportId: string, draft: ReturnType<typeof requestDraft>["draft"]) {
-  const insert = () =>
-    run((signal) => supabase!.from("contact_requests").insert({ report_id: reportId, ...draft }).abortSignal(signal));
   try {
-    await insert().catch(async (error) => {
-      // Un token viejo se arregla renovándolo; si es la política la que dice que no, lo repite.
-      if (nextStep(error) !== "refresh") throw error;
-      const renewed = await supabase!.auth.refreshSession();
-      if (renewed.error) throw renewed.error;
-      await insert();
-    });
+    await run((signal) =>
+      supabase!.from("contact_requests").insert({ report_id: reportId, ...draft }).abortSignal(signal),
+    );
   } finally {
     // Con la respuesta perdida pudo quedar enviada: se vuelve a leer.
     await refreshContacts();

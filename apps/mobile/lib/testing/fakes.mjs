@@ -60,6 +60,8 @@ export function reset() {
     reports: [],
     /** Cada clave que la app pidió refrescar. */
     invalidated: [],
+    /** La relectura no termina hasta que se cumpla (sin red react-query la pausa). */
+    holdRefresh: null,
     /** Lo que se escribió en las tablas y en decide_match. */
     writes: [],
     /** Solicitudes de contacto, lo que entrega contact_whatsapp y lo que se abrió fuera de la app. */
@@ -316,7 +318,11 @@ export class QueryClient {
   }
   invalidateQueries({ queryKey }) {
     world.invalidated.push(queryKey.join("/"));
-    return Promise.resolve();
+    return world.holdRefresh ?? Promise.resolve();
+  }
+  setQueriesData({ queryKey }, update) {
+    const prefix = JSON.stringify(queryKey).slice(0, -1);
+    for (const [key, value] of this.data) if (key.startsWith(prefix)) this.data.set(key, update(value));
   }
   refetchQueries() {
     return Promise.resolve();

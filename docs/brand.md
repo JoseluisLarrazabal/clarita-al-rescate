@@ -112,6 +112,7 @@ Solo se envía con la app abierta: ningún texto promete envío en segundo plano
 | No se pudo guardar en el teléfono | No pudimos guardar tu aviso en el teléfono. Libera espacio y vuelve a intentar. | |
 | Salir sin publicar | ¿Salir sin publicar? Se pierde lo que cargaste. | Seguir aquí · Salir |
 | Salir al corregir | ¿Salir sin guardar los cambios? Tu aviso queda como estaba. | Seguir aquí · Salir |
+| Salir tras un guardado que falló (Editar) | ¿Salir sin guardar los cambios? Puede que una parte ya se haya guardado. Revisa tu aviso. | Seguir aquí · Salir |
 | Descartar | ¿Descartar este aviso? Se borra de tu teléfono y no se publica. | Seguir aquí · Descartar |
 | Descartar, si ya se intentó publicar | ¿Descartar este aviso? Se borra de tu teléfono. Si ya se había publicado, intentamos borrarlo también. | Seguir aquí · Descartar |
 | Descartando | Descartando… | |

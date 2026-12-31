@@ -10,7 +10,7 @@ import {
   type Situation,
 } from "@clarita/shared";
 import { color, elevation, space, statusForKind } from "@clarita/shared/tokens";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useNavigation, useRouter } from "expo-router";
 import { CircleCheck, Clock, EyeOff, Info, type LucideIcon } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { AccessibilityInfo, RefreshControl, ScrollView, Text, View } from "react-native";
@@ -53,6 +53,7 @@ type Props = { report: MyReport; userId: string; query: ReturnType<typeof useMyR
 
 function Detail({ report, userId, query }: Props) {
   const router = useRouter();
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const online = useOnline();
   const [asking, setAsking] = useState<"reunite" | "delete" | null>(null);
@@ -99,7 +100,9 @@ function Detail({ report, userId, query }: Props) {
   }
 
   async function remove() {
-    if (await act("delete", () => deleteReport(userId, report), textos.borraste)) router.dismissTo("/mis-avisos");
+    const deleted = await act("delete", () => deleteReport(userId, report), textos.borraste);
+    // Si ya salió de aquí, no se le cambia la pantalla.
+    if (deleted && navigation.isFocused()) router.dismissTo("/mis-avisos");
   }
 
   return (

@@ -127,3 +127,98 @@ test("al entrar a una cuenta que ya existía, lo de la sesión anónima sale de 
   assert.strictEqual(await app.signOut(), "ok");
   assert.strictEqual(app.queryClient.getQueryData(["mine", "user-vieja"]), undefined);
 });
+
+/** Contesta 401 (token que la base ya no acepta) las primeras `times` veces. */
+function rejectToken(route, times = 1) {
+  world.replies.set(route, (serve) =>
+    times-- > 0 ? new Response('{"code":"PGRST301","message":"JWT expired"}', { status: 401 }) : serve(),
+  );
+}
+
+test("un 401 renueva la sesión una vez y repite, sin crear otra", async () => {
+  const { app, report } = await published();
+  const before = [calls("signup"), calls("refresh")];
+  rejectToken("patch");
+  await app.setStatus(report.id, "closed");
+  assert.strictEqual(world.reports[0].status, "closed");
+  rejectToken("mine");
+  assert.strictEqual((await app.fetchMine(userId())).length, 1);
+  assert.deepStrictEqual([calls("signup"), calls("refresh")], [before[0], before[1] + 2]);
+
+  const patches = calls("patch");
+  rejectToken("patch", Infinity);
+  await assert.rejects(app.setStatus(report.id, "active"), { code: "PGRST301", status: 401 });
+  assert.strictEqual(calls("patch"), patches + 2);
+});
+
+test("si la renovación da la sesión por muerta, falla sin repetir ni crear una anónima", async () => {
+  const { app, report } = await published();
+  const before = [calls("signup"), calls("patch")];
+  rejectToken("patch", Infinity);
+  world.replies.set("refresh", () => new Response('{"code":400,"error_code":"refresh_token_not_found","msg":"no"}', { status: 400 }));
+  await assert.rejects(app.setStatus(report.id, "closed"), { code: "PGRST301" });
+  await settle(app);
+  assert.deepStrictEqual([calls("signup"), calls("patch")], [before[0], before[1] + 1]);
+  assert.strictEqual(storedSession(), null);
+});
+
+/** true si `promise` termina sin que nada más avance. */
+const settles = (promise) =>
+  Promise.race([promise.then(() => true), new Promise((resolve) => setTimeout(resolve, 500, false))]);
+
+test("guardar y cambiar de estado no esperan la relectura, y lo confirmado se ve ya", async () => {
+  const { app, report } = await published();
+  const key = ["mine", userId()];
+  app.queryClient.setQueryData(key, [report]);
+  world.holdRefresh = new Promise(() => {});
+
+  assert.ok(await settles(app.saveEdit(report, { report: { name: "Toby" }, attributes: { size: "small" } })));
+  assert.ok(await settles(app.setStatus(report.id, "closed")));
+  const [shown] = app.queryClient.getQueryData(key);
+  assert.deepStrictEqual([shown.name, shown.status, shown.report_attributes.size], ["Toby", "closed", "small"]);
+  assert.strictEqual(shown.report_attributes.sex, "unknown");
+});
+
+test("un guardado a medias muestra lo que entró, no espera la relectura y releer sigue pedido", async () => {
+  const { app, report } = await published();
+  const key = ["mine", userId()];
+  app.queryClient.setQueryData(key, [report]);
+  world.holdRefresh = new Promise(() => {});
+  world.replies.set("attributes", () => new Response("{}", { status: 500 }));
+  world.invalidated.length = 0;
+
+  const failure = app.saveEdit(report, { report: { name: "Toby" }, attributes: { size: "small" } }).catch(() => {});
+  assert.ok(await settles(failure));
+  const [shown] = app.queryClient.getQueryData(key);
+  assert.deepStrictEqual([shown.name, shown.report_attributes], ["Toby", null]);
+  assert.ok(world.invalidated.includes("mine"));
+});
+
+test("tras un guardado que falló, salir pregunta aunque no haya cambios y no promete que quedó igual", async () => {
+  const app = await open();
+  const before = { name: "", description: "", question: "", size: null, sex: null, colors: [], hasCollar: null };
+  assert.strictEqual(app.editExit(before, before, false).dirty, false);
+  assert.strictEqual(app.editExit(before, { ...before, name: "Toby" }, false).message, "Tu aviso queda como estaba.");
+  const failed = app.editExit(before, before, true);
+  assert.strictEqual(failed.dirty, true);
+  assert.doesNotMatch(failed.message, /como estaba/);
+});
+
+test("lo cargado sigue a la vista si la cuenta falla, pero nunca para otra persona ni tras salir", async () => {
+  const { app, report } = await published();
+  const account = (id) => ({ status: "account", id, email: "" });
+  const seen = app.lastSeen(null, account("ana"), [report], report.id, 1);
+  assert.deepStrictEqual(seen, { userId: "ana", report, updatedAt: 1 });
+  assert.strictEqual(app.lastSeen(seen, account("ana"), [report], report.id, 1), seen);
+
+  for (const status of ["offline", "closed", "loading"]) {
+    assert.strictEqual(app.lastSeen(seen, { status }, undefined, report.id, 0), seen, status);
+  }
+  // La misma persona, todavía sin releer.
+  assert.strictEqual(app.lastSeen(seen, account("ana"), undefined, report.id, 0), seen);
+  // Otra persona, salida a propósito, o borrado.
+  assert.strictEqual(app.lastSeen(seen, account("luis"), undefined, report.id, 0), null);
+  assert.strictEqual(app.lastSeen(seen, account("luis"), [], report.id, 2), null);
+  assert.strictEqual(app.lastSeen(seen, { status: "guest" }, undefined, report.id, 0), null);
+  assert.strictEqual(app.lastSeen(seen, account("ana"), [], report.id, 2), null);
+});
